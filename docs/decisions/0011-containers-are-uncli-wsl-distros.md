@@ -47,6 +47,17 @@ Docker, no Podman, no container engine, on Windows.
   importing the base and running its install steps once. It keeps the result
   as an exported tarball, so a rebuild or a new copy doesn't start from
   scratch.
+- **A rebuild removes the old distro first.** WSL can't rename a distro, so
+  the new one can't be built beside the old one and swapped in without
+  either editing WSL's registry or giving each build its own distro name,
+  which everything that stops, removes or finds a container would have to
+  follow. So from its `remove` step until it's done, the container isn't
+  there. Rebuild asks first, a session started meanwhile is told the
+  container is being built, and the tray's Quit asks while a build runs.
+  Each build's steps and outcome go to `logs/containers.log` in UNCLI's
+  config folder, and why the last one failed (including UNCLI quitting in
+  the middle of it, past its downloads) is kept as `build-error.txt` beside
+  the build record, so Settings still shows it after a restart.
 - **Locked down by configuration.** Each distro's `/etc/wsl.conf` turns off
   automounting Windows drives and Windows interop (no Windows programs from
   inside). Only the session's folder is mounted. The CLI runs as an

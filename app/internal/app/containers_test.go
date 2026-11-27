@@ -46,3 +46,84 @@ func TestContainerProfiles(t *testing.T) {
 		}
 	}
 }
+
+// While a container is being built (a rebuild removes the old distro first),
+// a session there is told so, not given WSL's error for a missing distro.
+func TestSessionsWaitForAContainerBeingBuilt(t *testing.T) {
+	s := newTestService(t)
+	p, _, err := s.profileAndBase("sandbox")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.containers.mu.Lock()
+	s.containers.building["sandbox"] = "import"
+	s.containers.mu.Unlock()
+	if _, err := s.runtimeFor("wsl", "sandbox"); err == nil || !strings.Contains(err.Error(), p.Label+" is being built") {
+		t.Fatalf("while building: %v", err)
+	}
+	s.containers.mu.Lock()
+	delete(s.containers.building, "sandbox")
+	s.containers.mu.Unlock()
+	if _, err := s.runtimeFor("wsl", "sandbox"); err != nil {
+		t.Fatalf("once built: %v", err)
+	}
+}
+
+// A build's failure is kept across restarts (build-error.txt) and cleared by
+// the next build; a build UNCLI quits in the middle of is recorded as
+// stopped once past its downloads, since the old distro is gone by then; and
+// each build's steps and outcome go to logs/containers.log.
+func TestBuildFailuresOutliveARestart(t *testing.T) {
+	s := newTestService(t)
+	infoErr := func() string {
+		for _, c := range s.containersInfo().Containers {
+			if c.ID == "sandbox" {
+				return c.Error
+			}
+		}
+		t.Fatal("no sandbox")
+		return ""
+	}
+	if got := infoErr(); got != "" {
+		t.Fatalf("before any build: %q", got)
+	}
+
+	// UNCLI quits while the Sandbox is importing and the Isolated is still downloading.
+	s.containers.mu.Lock()
+	s.containers.building["sandbox"] = "import"
+	s.containers.building["isolated"] = "download"
+	s.containers.mu.Unlock()
+	if names := s.buildingLabels(); len(names) != 2 {
+		t.Fatalf("building = %v", names)
+	}
+	s.markInterruptedBuilds()
+	s.containers.mu.Lock()
+	s.containers.building = map[string]string{}
+	s.containers.mu.Unlock()
+	if got := infoErr(); !strings.Contains(got, "stopped when UNCLI quit (at import)") {
+		t.Errorf("after an interrupted import: %q", got)
+	}
+	if got := s.lastBuildError("isolated"); got != "" {
+		t.Errorf("a build stopped while downloading left the container as it was, but says %q", got)
+	}
+
+	// A new build clears it as it starts.
+	s.clearBuildError("sandbox")
+	if got := infoErr(); got != "" {
+		t.Errorf("after starting again: %q", got)
+	}
+
+	log, err := os.ReadFile(s.containersLogPath())
+	if err != nil || !strings.Contains(string(log), "sandbox stopped: UNCLI quit during the build (at import)") || !strings.Contains(string(log), "isolated stopped: UNCLI quit while downloading") {
+		t.Errorf("log = %q, %v", log, err)
+	}
+}
+
+func TestQuitDuringBuildAsks(t *testing.T) {
+	if q := quitDuringBuild([]string{"Sandbox"}); q != "Sandbox is being built. Quitting now stops the build and leaves it unbuilt until you build it again. Quit anyway?" {
+		t.Errorf("one: %q", q)
+	}
+	if q := quitDuringBuild([]string{"Sandbox", "Node"}); !strings.HasPrefix(q, "Sandbox, Node are being built.") {
+		t.Errorf("two: %q", q)
+	}
+}

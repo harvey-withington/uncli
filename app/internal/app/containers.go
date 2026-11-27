@@ -255,6 +255,9 @@ func (s *Service) containersInfo() ContainersInfo {
 	for _, p := range c.cfg.Containers {
 		ci := ContainerInfo{Builtin: builtin[p.ID], Edited: edited[p.ID], ContainerProfile: p, Built: slices.Contains(st.Distros, wsl.DistroName(p.ID)),
 			Step: c.building[p.ID], Percent: c.percent[p.ID], Error: c.failed[p.ID]}
+		if ci.Error == "" && ci.Step == "" {
+			ci.Error = s.lastBuildError(p.ID) // a failure from before UNCLI last started
+		}
 		if ci.Packages == nil {
 			ci.Packages = []string{}
 		}
@@ -336,9 +339,11 @@ func (s *Service) BuildContainer(id string) error {
 	c.building[id] = "download"
 	delete(c.failed, id)
 	c.mu.Unlock()
+	s.clearBuildError(id)
+	rec := recordFor(p, b, s.cliVersion())
+	s.logBuild(id, "build started: %s, CLI %s, packages %s", rec.Base, rec.CLIVersion, strings.Join(rec.Packages, " "))
 	s.emitContainers()
 	go func() {
-		rec := recordFor(p, b, s.cliVersion())
 		err := s.buildContainer(p, b)
 		if err == nil {
 			err = s.saveBuildRecord(id, rec)
@@ -349,6 +354,12 @@ func (s *Service) BuildContainer(id string) error {
 			c.failed[id] = err.Error()
 		}
 		c.mu.Unlock()
+		if err != nil {
+			s.saveBuildError(id, err.Error())
+			s.logBuild(id, "failed: %v", err)
+		} else {
+			s.logBuild(id, "built")
+		}
 		s.refreshContainers()
 	}()
 	return nil
@@ -358,6 +369,7 @@ func (s *Service) buildContainer(p ContainerProfile, b Base) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
 	defer cancel()
 	step := func(name string) {
+		s.logBuild(p.ID, "step: %s", name)
 		s.containers.mu.Lock()
 		s.containers.building[p.ID] = name
 		delete(s.containers.percent, p.ID)
@@ -440,7 +452,8 @@ func (s *Service) RemoveContainer(ctx context.Context, id string) error {
 		s.Sessions.StopIn(session.RuntimeWSL, id)
 	}
 	s.closeRuntime(id)
-	if err := wsl.Remove(ctx, wsl.DistroName(id)); err != nil {
+	// A distro WSL no longer has is removed already: its folder still goes.
+	if err := wsl.Remove(ctx, wsl.DistroName(id)); err != nil && !errors.Is(err, wsl.ErrNotBuilt) {
 		return err
 	}
 	_ = os.RemoveAll(filepath.Join(s.Paths.Config, "wsl", id))
@@ -483,12 +496,18 @@ func (s *Service) runtimeFor(id, ref string) (core.Runtime, error) {
 	if id != session.RuntimeWSL || s.embedded {
 		return nil, fmt.Errorf("this session runs in %s, which this UNCLI can't start", id)
 	}
-	if _, _, err := s.profileAndBase(ref); err != nil {
+	p, _, err := s.profileAndBase(ref)
+	if err != nil {
 		return nil, err
 	}
 	c := &s.containers
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	// A build removes the old distro first, so until it's done there's
+	// nothing to start: say so, rather than WSL's error for a missing distro.
+	if c.building[ref] != "" {
+		return nil, fmt.Errorf("%s is being built. It takes a few minutes; send again once Settings → Containers says it's built (its conversations are kept)", p.Label)
+	}
 	if r := c.runtimes[ref]; r != nil {
 		return r, nil
 	}
@@ -525,6 +544,7 @@ func (s *Service) closeRuntime(id string) {
 }
 
 func (s *Service) closeContainers() {
+	s.markInterruptedBuilds()
 	c := &s.containers
 	c.mu.Lock()
 	rs := c.runtimes

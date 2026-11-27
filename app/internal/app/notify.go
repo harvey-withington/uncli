@@ -274,10 +274,31 @@ func newNotifier(h notify.Handlers) notify.Notifier {
 // icon's Open shows the window and Quit calls Quit.
 func (s *Service) KeepInTray() error { return s.notifier.Keep() }
 
+// quitClicked is the tray's Quit. While a container is being built, it asks
+// first: quitting stops the build, and past its downloads that leaves the
+// container unbuilt. (An update's --quit and Windows shutting down can't
+// ask; markInterruptedBuilds records those.)
 func (s *Service) quitClicked() {
-	if s.Quit != nil {
-		s.Quit()
+	if s.Quit == nil {
+		return
 	}
+	if names := s.buildingLabels(); len(names) > 0 && s.AskQuit != nil {
+		if s.ShowWindow != nil {
+			s.ShowWindow() // the question's window is UNCLI's, which may be hidden
+		}
+		if !s.AskQuit(quitDuringBuild(names)) {
+			return
+		}
+	}
+	s.Quit()
+}
+
+func quitDuringBuild(names []string) string {
+	what := names[0] + " is"
+	if len(names) > 1 {
+		what = strings.Join(names, ", ") + " are"
+	}
+	return what + " being built. Quitting now stops the build and leaves it unbuilt until you build it again. Quit anyway?"
 }
 
 // notifyClicked shows the session a notification was about.

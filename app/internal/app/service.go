@@ -138,6 +138,9 @@ type Service struct {
 	// uses the first, the tray menu's Quit the second.
 	ShowWindow func()
 	Quit       func()
+	// AskQuit asks the user a yes-or-no question before the tray's Quit
+	// goes on (set by the bridge); true to quit.
+	AskQuit func(question string) bool
 
 	embedded      bool // a host's own UNCLI (Options.Embedded)
 	stagedMu      sync.Mutex

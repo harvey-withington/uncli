@@ -427,19 +427,47 @@ func execRunner(ctx context.Context, stdin io.Reader, args ...string) ([]byte, e
 		if msg == "" {
 			msg = strings.TrimSpace(string(out))
 		}
-		if msg != "" {
-			return out, fmt.Errorf("%w: %s", err, lastLine(msg))
-		}
+		return out, wslError(err, msg)
 	}
-	return out, err
+	return out, nil
 }
 
-func lastLine(s string) string {
-	lines := strings.Split(strings.ReplaceAll(s, "\r", ""), "\n")
-	for i := len(lines) - 1; i >= 0; i-- {
-		if t := strings.TrimSpace(lines[i]); t != "" {
-			return t
-		}
+// wslError is wsl.exe's failure with what it said: ErrNotBuilt for a distro
+// WSL doesn't have, else its message without the footer.
+func wslError(err error, msg string) error {
+	if strings.Contains(msg, "WSL_E_DISTRO_NOT_FOUND") {
+		return notBuilt{err}
 	}
-	return ""
+	if msg = wslMessage(msg); msg != "" {
+		return fmt.Errorf("%w: %s", err, msg)
+	}
+	return err
+}
+
+// ErrNotBuilt: WSL has no distro for the container. It was never built, a
+// rebuild stopped between removing the old one and importing the new one,
+// or WSL lost it. Its conversations are kept apart (wsl-data), so building
+// it again brings them back.
+var ErrNotBuilt = errors.New("this container isn't built: WSL has no distro for it. Build it in Settings → Containers (its conversations are kept)")
+
+// notBuilt is ErrNotBuilt, keeping wsl.exe's exit error too.
+type notBuilt struct{ exit error }
+
+func (e notBuilt) Error() string   { return ErrNotBuilt.Error() }
+func (e notBuilt) Unwrap() []error { return []error{ErrNotBuilt, e.exit} }
+
+// wslMessage is what wsl.exe said went wrong, on one line, without the
+// footer WSL 3 adds to every error ("If this error was unexpected, please
+// consider searching for existing issues…"), which comes last and used to be
+// all that showed.
+func wslMessage(s string) string {
+	var keep []string
+	for _, l := range strings.Split(s, "\n") {
+		l = strings.TrimSpace(l)
+		if l == "" || strings.HasPrefix(l, "If this error was unexpected") {
+			continue
+		}
+		keep = append(keep, l)
+	}
+	return strings.Join(keep, " ")
 }

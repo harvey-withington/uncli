@@ -121,6 +121,21 @@ func Run(assets fs.FS, opts Options) error {
 			wruntime.Quit(ctx)
 		}
 	}
+	// A native question (Windows gives it Yes and No); no window yet, or
+	// no answer, keeps UNCLI running.
+	svc.AskQuit = func(question string) bool {
+		ctx := a.context()
+		if ctx == nil {
+			return false
+		}
+		answer, err := wruntime.MessageDialog(ctx, wruntime.MessageDialogOptions{
+			Type:          wruntime.QuestionDialog,
+			Title:         "Quit UNCLI?",
+			Message:       question,
+			DefaultButton: "No", // Enter keeps it running
+		})
+		return err == nil && answer == "Yes"
+	}
 	// The phone app is the frontend's dist/m, served at /m/.
 	pwa, err := fs.Sub(assets, "m")
 	if err != nil {

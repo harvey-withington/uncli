@@ -10,6 +10,12 @@ async function openSettings(tab: string) {
   return dialog
 }
 
+// Answers Rebuild's question: rebuild.
+async function confirmRebuild() {
+  const ask = within(await screen.findByRole('dialog', { name: /^Rebuild .+\?$/ }))
+  await fireEvent.click(ask.getByRole('button', { name: 'Rebuild' }))
+}
+
 describe('Containers', () => {
   afterEach(() => history.replaceState(null, '', '/'))
 
@@ -101,7 +107,15 @@ describe('Containers', () => {
     const settings = await openSettings('Containers')
     expect(await settings.findByText('Changed')).toBeInTheDocument()
     expect(settings.getByText('Changed since it was built: its packages. Rebuild to update it.')).toBeInTheDocument()
+    // A rebuild removes the container first, so it asks; Cancel builds nothing.
     await fireEvent.click(settings.getByRole('button', { name: 'Rebuild' }))
+    const ask = within(await screen.findByRole('dialog', { name: 'Rebuild Sandbox?' }))
+    expect(ask.getByText(/stops Sandbox's sessions and removes it, then builds it again/)).toBeInTheDocument()
+    await fireEvent.click(ask.getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Rebuild Sandbox?' })).not.toBeInTheDocument())
+    expect(settings.getByText('Changed')).toBeInTheDocument()
+    await fireEvent.click(settings.getByRole('button', { name: 'Rebuild' }))
+    await confirmRebuild()
     await waitFor(() => expect(settings.getByText('Built')).toBeInTheDocument(), { timeout: 6000 })
     expect(settings.queryByText(/Changed since it was built/)).not.toBeInTheDocument()
   }, 10000)
@@ -117,6 +131,7 @@ describe('Containers', () => {
     expect(tab).toHaveAttribute('aria-selected', 'true')
     expect(tab).toHaveAccessibleDescription(/Something in Settings needs you. A container needs a rebuild/)
     await fireEvent.click(dialog.getByRole('button', { name: 'Rebuild' }))
+    await confirmRebuild()
     await waitFor(() => expect(screen.queryByRole('button', { name: /Something in Settings needs you/ })).not.toBeInTheDocument(), { timeout: 6000 })
   }, 10000)
 
@@ -125,6 +140,7 @@ describe('Containers', () => {
     render(App, { props: { backend: mockBackend() } })
     const settings = await openSettings('Containers')
     await fireEvent.click(await settings.findByRole('button', { name: 'Rebuild' }))
+    await confirmRebuild()
     await waitFor(() => expect(settings.getByText('Built')).toBeInTheDocument(), { timeout: 6000 })
 
     await fireEvent.click(settings.getByRole('button', { name: 'Edit Sandbox' }))

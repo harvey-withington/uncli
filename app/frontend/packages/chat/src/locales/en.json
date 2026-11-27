@@ -633,6 +633,8 @@
   "containers.notBuilt": "Not built",
   "containers.build": "Build",
   "containers.rebuild": "Rebuild",
+  "containers.rebuildTitle": "Rebuild {label}?",
+  "containers.rebuildMessage": "This stops {label}'s sessions and removes it, then builds it again, which takes a few minutes. Sessions can't run there until it's built, and quitting UNCLI before then leaves it unbuilt until you build it again. Conversations and pages are kept.",
   "containers.remove": "Remove",
   "containers.removeTitle": "Remove {label}?",
   "containers.removeMessage": "This deletes the container and everything in it. Sessions that ran there keep their pages, and can run again once it's rebuilt.",

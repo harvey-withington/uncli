@@ -9,6 +9,7 @@
   import ContainerLocal from './ContainerLocal.svelte'
   import Icon from '@uncli/chat/components/Icon.svelte'
   import { useShell } from '@uncli/chat/lib/shell.svelte'
+  import { confirmRebuild } from '../lib/rebuild'
 
   const shell = useShell()
 
@@ -78,6 +79,7 @@
   async function save(build = false) {
     addTyped()
     if (wrong.length || saving) return
+    if (build && container?.built && !(await confirmRebuild(shell, draft.label.trim() || container.label))) return
     saving = true
     try {
       const p = tidy($state.snapshot(draft) as ContainerProfile)

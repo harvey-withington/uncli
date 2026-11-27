@@ -7,6 +7,7 @@
   import ImportFromProject from './ImportFromProject.svelte'
   import Icon from '@uncli/chat/components/Icon.svelte'
   import { useShell } from '@uncli/chat/lib/shell.svelte'
+  import { confirmRebuild } from '../lib/rebuild'
 
   const shell = useShell()
 
@@ -27,6 +28,7 @@
 
   async function build(c: ContainerInfo) {
     if (busy(c)) return
+    if (c.built && !(await confirmRebuild(shell, c.label))) return
     starting[c.id] = true
     try {
       await app.backend.buildContainer(c.id)

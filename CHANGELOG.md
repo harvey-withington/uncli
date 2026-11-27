@@ -4,6 +4,12 @@ What changed in each release of UNCLI, newest first. The release workflow
 publishes a version's section as its release notes, so each heading is
 `## <version>` exactly as tagged, without the v.
 
+## Unreleased
+
+- A container WSL no longer has (a rebuild that stopped between removing the old distro and importing the new one, say) says so and to build it in Settings → Containers, instead of WSL's generic "If this error was unexpected…" line; other WSL errors show what WSL said went wrong rather than only that line. Removing such a container works too.
+- Rebuilding a container asks first, saying it stops the container's sessions and removes it before building it again (a few minutes; quitting UNCLI meanwhile leaves it unbuilt). A session started while its container is being built says so, rather than failing with WSL's error.
+- Quitting UNCLI from the tray while a container is being built asks first, since it stops the build and leaves the container unbuilt. Each build's steps and outcome are written to `logs\containers.log` in UNCLI's folder (`%AppData%\uncli`), and why the last build failed, including UNCLI quitting in the middle of it, still shows in Settings → Containers after UNCLI restarts.
+
 ## 0.14.0-alpha
 
 Updating and installing on locked-down work PCs: UNCLI says when updating from it can't work and why, and warns when it or its installer runs as administrator.
