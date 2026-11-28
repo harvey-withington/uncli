@@ -4,13 +4,15 @@ What changed in each release of UNCLI, newest first. The release workflow
 publishes a version's section as its release notes, so each heading is
 `## <version>` exactly as tagged, without the v.
 
-## Unreleased
+## 0.16.0-alpha
 
-- With the Antigravity CLI, the page's list of tool calls sometimes didn't say who allowed a tool or why ("allowed by you" on its card, or by a rule, the session type or Full mode): the answer could come before the CLI reported the tool, and was lost. It's kept until the tool shows up now.
-- **The phone's Settings in tabs.** The phone's Settings has the desktop's tabs (General, Application, AI Providers, Remote access) instead of one long list, and can now change summaries and Smart Bookmark on the PC, as well as carrying on cut-off answers. The PC's other preferences stay the PC's to change.
+Smart Bookmark, the phone's Settings in tabs, an Application tab in Settings, and smaller pastes as placeholders.
+
 - **Smart Bookmark.** UNCLI can bookmark answers worth coming back to as they finish, so you don't have to page back for them later. Switch it on in Settings → General and tick what to look for: numbered steps, commands to run, tables and long explanations to start with, plus code snippets, links and sources, plans, and how-to questions. Short answers, and ones reporting work the AI has just finished, are left alone. A page it bookmarked says "Smart Bookmark", and its tooltip says why; your own bookmarks work as before, and removing one it made sticks.
-- A smaller paste now shows as a placeholder in the message box: 5 lines or 500 characters (it was 20 lines or 2,000 characters).
+- **The phone's Settings in tabs.** The phone's Settings has the desktop's tabs (General, Application, AI Providers, Remote access) instead of one long list, and can now change summaries and Smart Bookmark on the PC, as well as carrying on cut-off answers. The PC's other preferences stay the PC's to change.
 - **Settings has an Application tab.** Notifications, Tray and startup, and Updates moved there from General, which keeps Appearance, Editor and Quick tasks.
+- A smaller paste now shows as a placeholder in the message box: 5 lines or 500 characters (it was 20 lines or 2,000 characters).
+- With the Antigravity CLI, the page's list of tool calls sometimes didn't say who allowed a tool or why ("allowed by you" on its card, or by a rule, the session type or Full mode): the answer could come before the CLI reported the tool, and was lost. It's kept until the tool shows up now.
 
 ## 0.15.0-alpha
 
