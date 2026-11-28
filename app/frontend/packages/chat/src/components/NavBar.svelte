@@ -2,6 +2,7 @@
   import { useChat } from '../lib/chatcontext'
   import { t } from '../lib/i18n.svelte'
   import { back, forward, nextBookmark, prevBookmark } from '../lib/nav'
+  import { bookmarkTitle } from '../lib/smartmark'
   import Icon from './Icon.svelte'
   import { useShell } from '../lib/shell.svelte'
 
@@ -14,6 +15,8 @@
   const i = $derived(chat.currentIndex)
   const n = $derived(pages.length)
   const page = $derived(chat.currentPage)
+  // The bookmark's tooltip says why Smart Bookmark made it, if it did.
+  const bmTitle = $derived([t('nav.toggleBookmark'), bookmarkTitle(page?.bookmarkReason)].filter(Boolean).join('\n'))
 
   async function toggle() {
     try {
@@ -61,7 +64,7 @@
     disabled={!page}
     aria-pressed={page?.bookmarked ?? false}
     aria-label={t('nav.toggleBookmark')}
-    title={t('nav.toggleBookmark')}
+    title={bmTitle}
   >
     <Icon name="bookmark" fill={page?.bookmarked ?? false} size={15} />
   </button>

@@ -15,6 +15,7 @@ import (
 	"github.com/harvey-withington/uncli/app/internal/ide"
 	"github.com/harvey-withington/uncli/app/internal/runtime/local"
 	"github.com/harvey-withington/uncli/app/internal/session"
+	"github.com/harvey-withington/uncli/app/internal/smartmark"
 	"github.com/harvey-withington/uncli/app/internal/store"
 )
 
@@ -57,6 +58,9 @@ type Preferences struct {
 	// ResumeCutOff carries on, as UNCLI starts, the turns its last quit
 	// (an update, a restart) or crash cut off (resume.go).
 	ResumeCutOff bool `json:"resumeCutOff"`
+	// SmartBookmark bookmarks finished pages of the kinds ticked
+	// (internal/smartmark): off to start with.
+	SmartBookmark smartmark.Settings `json:"smartBookmark"`
 }
 
 // Conversation cache lifetimes. Auto leaves it to the CLI: Claude Code
@@ -94,7 +98,8 @@ const settingPrefs = "prefs"
 
 func defaultPreferences() Preferences {
 	return Preferences{QuickTaskModel: ModelRef{Provider: "claude", Model: "haiku"}, AutoSummary: SummaryOff, UnknownCommands: session.UnknownModel,
-		DecisionModel: DecisionModel{Provider: DeciderQuickTask}, Notifications: NotifyAll, Editor: ide.Auto, PromptCache: CacheAuto, UpdateCheck: UpdateAuto}
+		DecisionModel: DecisionModel{Provider: DeciderQuickTask}, Notifications: NotifyAll, Editor: ide.Auto, PromptCache: CacheAuto, UpdateCheck: UpdateAuto,
+		SmartBookmark: smartmark.Default()}
 }
 
 func (s *Service) Preferences() Preferences {
@@ -131,6 +136,7 @@ func (s *Service) Preferences() Preferences {
 	if !validCache(p.PromptCache) {
 		p.PromptCache = CacheAuto
 	}
+	p.SmartBookmark.Kinds = smartmark.Clean(p.SmartBookmark.Kinds)
 	return p
 }
 
@@ -174,6 +180,12 @@ func (s *Service) SetPreferences(p Preferences) (Preferences, error) {
 	if !validCache(p.PromptCache) {
 		return s.Preferences(), fmt.Errorf("unknown conversation cache setting %q", p.PromptCache)
 	}
+	for _, k := range p.SmartBookmark.Kinds {
+		if !smartmark.Valid(k) {
+			return s.Preferences(), fmt.Errorf("unknown Smart Bookmark kind %q", k)
+		}
+	}
+	p.SmartBookmark.Kinds = smartmark.Clean(p.SmartBookmark.Kinds)
 	if p.UpdateCheck == "" {
 		p.UpdateCheck = UpdateAuto
 	}

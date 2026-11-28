@@ -14,6 +14,7 @@
   import { questionLine as lineOf, unwrapPastes } from '../lib/pastedtext'
   import SignInFailed from './SignInFailed.svelte'
   import { signInFailed } from '../lib/signin'
+  import { bookmarkTitle } from '../lib/smartmark'
   import TraceStrip from './TraceStrip.svelte'
 
   interface Props {
@@ -63,7 +64,7 @@
       {:else}
         <div class="q-head">
           <span class="seq">{t('page.number', { n: page.seq })}</span>
-          {#if page.bookmarked}<span class="marked"><Icon name="bookmark-check" size={13} />{t('nav.bookmarked')}</span>{/if}
+          {#if page.bookmarked}<span class="marked" title={bookmarkTitle(page.bookmarkReason)}><Icon name="bookmark-check" size={13} />{t(page.bookmarkReason ? 'smart.title' : 'nav.bookmarked')}</span>{/if}
           <span class="q-gap"></span>
           {#if page.question}<span class="q-copy"><CopyButton text={unwrapPastes(page.question)} label={t('copy.question')} /></span>{/if}
           {@render toggle()}

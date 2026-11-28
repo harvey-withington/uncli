@@ -335,7 +335,7 @@ export function mockBackend(opts: { cli?: Partial<CLIStatus>; signInFailed?: boo
       page('s-old', 1, 'Compare these three standing desks for a small flat.', 'The **Flexi Pro** is the best fit: it is the narrowest and the quietest of the three.', { pinned: true, startedAt: Date.now() - 9 * 86400000 }),
     ],
     's-cowork': [
-      page('s-cowork', 1, 'What are the three decisions in these notes?', 'The notes record three decisions:\n\n1. Ship the **desktop app first**; mobile waits.\n2. Keep pricing flat for the first year.\n3. Hire a designer before the public beta.', { bookmarked: true, pinned: true }),
+      page('s-cowork', 1, 'What are the three decisions in these notes?', 'The notes record three decisions:\n\n1. Ship the **desktop app first**; mobile waits.\n2. Keep pricing flat for the first year.\n3. Hire a designer before the public beta.', { bookmarked: true, bookmarkReason: 'steps', pinned: true }),
       page('s-cowork', 2, 'Who owns each one?', '- Desktop first: **Priya**\n- Pricing: **Tom**\n- Designer hire: still open', { modifiers: ['efficiency'] }),
       page('s-cowork', 3, 'Draft a two-line update for the team.', 'We\'re shipping desktop first, keeping pricing flat for a year, and hiring a designer before the beta. Owners are in the planning doc.', { modifiers: ['efficiency'] }),
     ],

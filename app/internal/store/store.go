@@ -110,7 +110,7 @@ func migrate(db *sql.DB) error {
 		return false
 	}
 	for _, c := range []struct{ table, col, def string }{
-		{"pages", "outline", "TEXT"}, {"pages", "attachments", "TEXT"}, {"pages", "origin", "TEXT"}, {"pages", "head_move", "TEXT"}, {"pages", "explanation", "TEXT"},
+		{"pages", "outline", "TEXT"}, {"pages", "attachments", "TEXT"}, {"pages", "origin", "TEXT"}, {"pages", "head_move", "TEXT"}, {"pages", "explanation", "TEXT"}, {"pages", "bookmark_reason", "TEXT"},
 		{"sessions", "mode", "TEXT"}, {"sessions", "shares", "TEXT"},
 		{"risk_judgements", "decider", "TEXT"}, {"risk_judgements", "confidence", "REAL"},
 		{"safe_list", "label", "TEXT NOT NULL DEFAULT ''"},
@@ -392,16 +392,19 @@ type Page struct {
 	Status       string            `json:"status"`    // open | done | error | interrupted
 	Error        string            `json:"error,omitempty"`
 	Bookmarked   bool              `json:"bookmarked"`
-	Pinned       bool              `json:"pinned"`
-	InputTokens  int               `json:"inputTokens"`
-	OutputTokens int               `json:"outputTokens"`
-	CacheRead    int               `json:"cacheRead"`
-	CacheWrite   int               `json:"cacheWrite"`
-	CostUSD      float64           `json:"costUsd"`
-	DurationMS   int               `json:"durationMs"`
-	StartedAt    int64             `json:"startedAt"`
-	FinishedAt   int64             `json:"finishedAt"`
-	Outline      *PageOutline      `json:"outline,omitempty"` // a summary table of contents, if one was made
+	// BookmarkReason says why Smart Bookmark bookmarked the page (its
+	// detectors, comma-separated); empty when the user did, or it isn't.
+	BookmarkReason string       `json:"bookmarkReason,omitempty"`
+	Pinned         bool         `json:"pinned"`
+	InputTokens    int          `json:"inputTokens"`
+	OutputTokens   int          `json:"outputTokens"`
+	CacheRead      int          `json:"cacheRead"`
+	CacheWrite     int          `json:"cacheWrite"`
+	CostUSD        float64      `json:"costUsd"`
+	DurationMS     int          `json:"durationMs"`
+	StartedAt      int64        `json:"startedAt"`
+	FinishedAt     int64        `json:"finishedAt"`
+	Outline        *PageOutline `json:"outline,omitempty"` // a summary table of contents, if one was made
 	// Explanation is a model's explanation of the page's changes, for the
 	// walkthrough (decision 0029), if one was asked for.
 	Explanation *PageExplanation `json:"explanation,omitempty"`
@@ -539,7 +542,7 @@ func (s *Store) SetPageFiles(pageID string, touched []TouchedFile, artifacts []A
 
 const pageColumns = `id, session_id, seq, question, directives, model, modifiers, answer_md, trace,
 		touched_files, status, bookmarked, pinned, input_tokens, output_tokens, cache_read, cache_write, cost_usd,
-		duration_ms, started_at, finished_at, outline, attachments, artifacts, origin, head_move, explanation`
+		duration_ms, started_at, finished_at, outline, attachments, artifacts, origin, head_move, explanation, bookmark_reason`
 
 // Page reads one page.
 func (s *Store) Page(pageID string) (Page, error) {
@@ -574,9 +577,9 @@ func scanPages(rows *sql.Rows) ([]Page, error) {
 		var bm, pin sql.NullBool
 		var in, outT, cr, cw, dur, st, fin sql.NullInt64
 		var cost sql.NullFloat64
-		var outline, attached, artifacts, origin, head, explained sql.NullString
+		var outline, attached, artifacts, origin, head, explained, reason sql.NullString
 		if err := rows.Scan(&p.ID, &p.SessionID, &p.Seq, &p.Question, &directives, &p.Model, &mods, &answer, &trace,
-			&touched, &status, &bm, &pin, &in, &outT, &cr, &cw, &cost, &dur, &st, &fin, &outline, &attached, &artifacts, &origin, &head, &explained); err != nil {
+			&touched, &status, &bm, &pin, &in, &outT, &cr, &cw, &cost, &dur, &st, &fin, &outline, &attached, &artifacts, &origin, &head, &explained, &reason); err != nil {
 			return nil, err
 		}
 		p.Origin = origin.String
@@ -610,6 +613,9 @@ func scanPages(rows *sql.Rows) ([]Page, error) {
 		_ = json.Unmarshal([]byte(touched.String), &p.TouchedFiles)
 		p.TouchedFiles = nonNil(p.TouchedFiles)
 		p.Bookmarked, p.Pinned = bm.Bool, pin.Bool
+		if p.Bookmarked {
+			p.BookmarkReason = reason.String
+		}
 		p.InputTokens, p.OutputTokens, p.CacheRead, p.CacheWrite = int(in.Int64), int(outT.Int64), int(cr.Int64), int(cw.Int64)
 		p.CostUSD, p.DurationMS, p.StartedAt, p.FinishedAt = cost.Float64, int(dur.Int64), st.Int64, fin.Int64
 		out = append(out, p)
@@ -617,8 +623,10 @@ func scanPages(rows *sql.Rows) ([]Page, error) {
 	return out, rows.Err()
 }
 
+// SetBookmark bookmarks a page for the user, or removes its bookmark,
+// whoever made it; either way it's no longer Smart Bookmark's.
 func (s *Store) SetBookmark(pageID string, on bool) error {
-	res, err := s.db.Exec(`UPDATE pages SET bookmarked=? WHERE id=?`, on, pageID)
+	res, err := s.db.Exec(`UPDATE pages SET bookmarked=?, bookmark_reason=NULL WHERE id=?`, on, pageID)
 	if err != nil {
 		return err
 	}
@@ -626,6 +634,17 @@ func (s *Store) SetBookmark(pageID string, on bool) error {
 		return errors.New("page not found")
 	}
 	return nil
+}
+
+// SmartBookmark bookmarks a page for Smart Bookmark, saying why, unless
+// it's bookmarked already. It reports whether it did.
+func (s *Store) SmartBookmark(pageID, reason string) (bool, error) {
+	res, err := s.db.Exec(`UPDATE pages SET bookmarked=1, bookmark_reason=? WHERE id=? AND COALESCE(bookmarked, 0)=0`, reason, pageID)
+	if err != nil {
+		return false, err
+	}
+	n, _ := res.RowsAffected()
+	return n > 0, nil
 }
 
 // SetPinned pins or unpins a page.

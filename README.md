@@ -125,7 +125,10 @@ apply changes.
   (decision 0014): Grok Build is one (`app/testdata/providers/grok`), signed
   in with a code you approve on any device.
 - Each question and its answer is a **page**. Page with ← and →, bookmark
-  with B, and jump between bookmarks with the double arrows. Hover any
+  with B, and jump between bookmarks with the double arrows. Smart
+  Bookmark (Settings → General) can bookmark answers worth keeping for
+  you as they finish: numbered steps, commands, tables, long
+  explanations and more, as you tick them. Hover any
   paragraph, code block or the question to copy it (paragraphs copy their
   original markdown).
 - The toolbar switches model mid-conversation, toggles modifiers (Use

@@ -6,6 +6,7 @@ publishes a version's section as its release notes, so each heading is
 
 ## Unreleased
 
+- **Smart Bookmark.** UNCLI can bookmark answers worth coming back to as they finish, so you don't have to page back for them later. Switch it on in Settings → General and tick what to look for: numbered steps, commands to run, tables and long explanations to start with, plus code snippets, links and sources, plans, and how-to questions. Short answers, and ones reporting work the AI has just finished, are left alone. A page it bookmarked says "Smart Bookmark", and its tooltip says why; your own bookmarks work as before, and removing one it made sticks.
 - **Settings has an Application tab.** Notifications, Tray and startup, and Updates moved there from General, which keeps Appearance, Editor and Quick tasks.
 
 ## 0.15.0-alpha

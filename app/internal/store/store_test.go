@@ -210,6 +210,36 @@ func TestSavePageKeepsMarks(t *testing.T) {
 	}
 }
 
+// Smart Bookmark marks only an unbookmarked page, with its reason, which
+// the user's own bookmark (or removing it) clears.
+func TestSmartBookmark(t *testing.T) {
+	s, _ := open(t)
+	_ = s.CreateSession(&Session{ID: "s1", Adapter: "claude", Runtime: "local", ProfileID: "chat", Workdir: "/w", Model: "m"})
+	for i, id := range []string{"p1", "p2"} {
+		if err := s.SavePage(&Page{ID: id, SessionID: "s1", Seq: i + 1, Question: "q", Model: "m", Status: "done"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if ok, err := s.SmartBookmark("p1", "steps,tables"); !ok || err != nil {
+		t.Fatalf("SmartBookmark = %v, %v", ok, err)
+	}
+	if got, _ := s.Page("p1"); !got.Bookmarked || got.BookmarkReason != "steps,tables" {
+		t.Errorf("p1 = %v %q", got.Bookmarked, got.BookmarkReason)
+	}
+	_ = s.SetBookmark("p2", true)
+	if ok, _ := s.SmartBookmark("p2", "steps"); ok {
+		t.Error("re-marked a page the user bookmarked")
+	}
+	if got, _ := s.Page("p2"); got.BookmarkReason != "" {
+		t.Errorf("p2 reason = %q", got.BookmarkReason)
+	}
+	_ = s.SetBookmark("p1", false)
+	_ = s.SetBookmark("p1", true)
+	if got, _ := s.Page("p1"); got.BookmarkReason != "" {
+		t.Errorf("the user's bookmark kept Smart Bookmark's reason %q", got.BookmarkReason)
+	}
+}
+
 // Opening the store drops MCP status events an older UNCLI logged: they
 // carried each server's config, request headers (tokens) included.
 func TestOpenDropsLoggedMCPStatus(t *testing.T) {

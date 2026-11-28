@@ -76,6 +76,11 @@ type Session struct {
 	runningTools int
 	notice       string // last notice on the open page, used if the answer is empty
 	pendingModel string // set_model waiting for the turn to end
+	// planned: the CLI asked to approve a plan on the open page; userMarked:
+	// the user bookmarked or unbookmarked it while it was open. Both are
+	// for Smart Bookmark as the page closes (smartBookmarkLocked).
+	planned      bool
+	userMarked   bool
 	interrupting *time.Timer
 	lastMods     []string // modifiers sent with the previous turn
 	lastSeq      int
@@ -637,6 +642,8 @@ func (s *Session) closePage(status, errText string) {
 			p.Trace[i].Done = true
 		}
 	}
+	s.smartBookmarkLocked(p)
+	s.planned, s.userMarked = false, false
 	s.savePage()
 	if t := s.files; t != nil && t.tools {
 		go s.finishFiles(t, p)

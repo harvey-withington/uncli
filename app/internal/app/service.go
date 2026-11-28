@@ -32,6 +32,7 @@ import (
 	"github.com/harvey-withington/uncli/app/internal/runtime/local"
 	"github.com/harvey-withington/uncli/app/internal/runtime/wsl"
 	"github.com/harvey-withington/uncli/app/internal/session"
+	"github.com/harvey-withington/uncli/app/internal/smartmark"
 	"github.com/harvey-withington/uncli/app/internal/store"
 )
 
@@ -238,7 +239,8 @@ func NewWith(paths Paths, emit Emitter, opts Options) (*Service, error) {
 		Runtime: local.New(), Runtimes: s.runtimeFor, Profiles: set,
 		Binary: s.binaryOf, Sink: sink, ScratchDir: paths.Scratch, Artifacts: s.artifactStore,
 		Judge: s.judgeCommand, JudgeTools: s.judgeTools, Unknown: func() string { return s.Preferences().UnknownCommands }, DeciderKey: s.deciderKey,
-		Online: netcheck.Online, PromptCache: func() string { return s.Preferences().PromptCacheTTL() }, HostMCP: opts.HostMCP, HostTool: opts.HostTool,
+		Online: netcheck.Online, PromptCache: func() string { return s.Preferences().PromptCacheTTL() },
+		SmartBookmark: func() smartmark.Settings { return s.Preferences().SmartBookmark }, HostMCP: opts.HostMCP, HostTool: opts.HostTool,
 	})
 	if err != nil {
 		db.Close()

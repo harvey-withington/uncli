@@ -202,6 +202,7 @@ export interface Page {
   status: PageStatus
   error?: string
   bookmarked: boolean
+  bookmarkReason?: string // Smart Bookmark's detectors, comma-separated, when it bookmarked the page
   pinned: boolean
   inputTokens: number
   outputTokens: number
@@ -543,6 +544,15 @@ export interface ModelRef {
   model: string
 }
 
+// Smart Bookmark: finished pages of the kinds ticked bookmark themselves
+// (internal/smartmark).
+export type SmartKind = 'steps' | 'commands' | 'code' | 'tables' | 'explainer' | 'links' | 'plan' | 'howto'
+
+export interface SmartBookmark {
+  on: boolean
+  kinds: SmartKind[]
+}
+
 // Which answers summarise themselves as they finish.
 export type AutoSummary = 'off' | 'long' | 'always'
 
@@ -558,6 +568,7 @@ export interface Preferences {
   startWithWindows?: boolean // start at sign-in, minimised to the tray (Windows only)
   resumeCutOff?: boolean // carry on, at start, the turns UNCLI's last quit or crash cut off
   updateCheck?: 'auto' | 'off' // look for newer releases by itself (default auto)
+  smartBookmark?: SmartBookmark // bookmark finished pages of these kinds (off by default)
 }
 
 // UNCLI's own updates (decision 0025): the newest release found on GitHub,

@@ -1,0 +1,68 @@
+package session
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/harvey-withington/uncli/app/internal/smartmark"
+	"github.com/harvey-withington/uncli/app/internal/store"
+)
+
+// Smart Bookmark bookmarks a finished page of a ticked kind as it closes,
+// saying why, and leaves pages the user marked, failed pages and pages of
+// other kinds alone.
+func TestSmartBookmark(t *testing.T) {
+	h := newHarness(t, "multi-turn-partial")
+	v, _ := h.m.Create("chat", "", "")
+	pages := h.send(v.ID, "Remember 42")
+	s, _ := h.m.get(v.ID)
+	settings := smartmark.Settings{On: true, Kinds: []string{smartmark.Steps, smartmark.Plan}}
+	h.m.d.SmartBookmark = func() smartmark.Settings { return settings }
+	steps := "1. Open it.\n2. Change it.\n3. Save it.\n\n" + strings.Repeat("word ", 50)
+
+	closeAs := func(status, answer string, planned, userMarked bool) store.Page {
+		t.Helper()
+		_, _ = h.m.SetBookmark(v.ID, pages[0].ID, false)
+		p := pages[0]
+		p.Status, p.AnswerMD, p.Bookmarked, p.BookmarkReason = status, answer, false, ""
+		s.mu.Lock()
+		s.planned, s.userMarked = planned, userMarked
+		s.smartBookmarkLocked(&p)
+		s.mu.Unlock()
+		saved, err := h.db.Page(p.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if saved.Bookmarked != p.Bookmarked || saved.BookmarkReason != p.BookmarkReason {
+			t.Errorf("stored %v %q, the open copy %v %q", saved.Bookmarked, saved.BookmarkReason, p.Bookmarked, p.BookmarkReason)
+		}
+		return saved
+	}
+
+	if p := closeAs("done", steps, false, false); !p.Bookmarked || p.BookmarkReason != "steps" {
+		t.Errorf("steps: %v %q", p.Bookmarked, p.BookmarkReason)
+	}
+	if p := closeAs("done", "Here's the plan.", true, false); p.BookmarkReason != "plan" {
+		t.Errorf("plan: %q", p.BookmarkReason)
+	}
+	if p := closeAs("done", steps, false, true); p.Bookmarked {
+		t.Error("bookmarked a page the user unbookmarked while it was open")
+	}
+	if p := closeAs("error", steps, false, false); p.Bookmarked {
+		t.Error("bookmarked a failed page")
+	}
+	if p := closeAs("done", "| a | b |\n|---|---|\n\n"+strings.Repeat("word ", 50), false, false); p.Bookmarked {
+		t.Error("bookmarked a table with tables unticked")
+	}
+	settings.On = false
+	if p := closeAs("done", steps, false, false); p.Bookmarked {
+		t.Error("bookmarked with Smart Bookmark off")
+	}
+
+	// The user's own bookmark carries no reason.
+	settings.On = true
+	closeAs("done", steps, false, false)
+	if p, _ := h.m.SetBookmark(v.ID, pages[0].ID, true); !p.Bookmarked || p.BookmarkReason != "" {
+		t.Errorf("the user's bookmark: %v %q", p.Bookmarked, p.BookmarkReason)
+	}
+}

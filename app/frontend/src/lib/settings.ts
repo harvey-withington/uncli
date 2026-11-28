@@ -14,6 +14,7 @@ const SECTION_TAB: Record<string, SettingsTab> = {
   updates: 'application',
   editor: 'general',
   quick: 'general',
+  smartbookmark: 'general',
   safe: 'approvals',
   decider: 'approvals',
   provider: 'providers',

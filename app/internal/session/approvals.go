@@ -199,6 +199,9 @@ func (s *Session) askLocked(a core.ApprovalAsked) bool {
 	if action.Kind == "" { // an adapter that doesn't say: nothing known about it
 		action = core.ToolAction{Kind: core.ActOther, Tool: a.Tool, Input: a.Input}
 	}
+	if action.Kind == core.ActPlan {
+		s.planned = true // for Smart Bookmark
+	}
 	v := s.verdictLocked(s.policyLocked(), action)
 	if s.settleLocked(a.RequestID, a.ToolUseID, action, a.Input, v) {
 		return false

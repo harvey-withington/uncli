@@ -21,6 +21,7 @@ import (
 	"github.com/harvey-withington/uncli/app/internal/core"
 	"github.com/harvey-withington/uncli/app/internal/gitinfo"
 	"github.com/harvey-withington/uncli/app/internal/profile"
+	"github.com/harvey-withington/uncli/app/internal/smartmark"
 	"github.com/harvey-withington/uncli/app/internal/store"
 )
 
@@ -72,6 +73,9 @@ type Deps struct {
 	// PromptCache is the user's conversation cache lifetime for the next
 	// launch ("" = provider default, "5m", "1h"); nil: provider default.
 	PromptCache func() string
+	// SmartBookmark is the user's Smart Bookmark setting, read as each page
+	// finishes (smartmark.go); nil: off.
+	SmartBookmark func() smartmark.Settings
 	// HostMCP is a host's own MCP servers for a session (decision 0027),
 	// as --mcp-config values, asked for each time its CLI starts: a host
 	// can give each session the servers for what it's about, with a
@@ -470,7 +474,10 @@ func (m *Manager) SetBookmark(sessionID, pageID string, on bool) (store.Page, er
 	if err := m.d.Store.SetBookmark(pageID, on); err != nil {
 		return store.Page{}, err
 	}
-	return m.marked(sessionID, pageID, func(p *store.Page) { p.Bookmarked = on })
+	return m.marked(sessionID, pageID, func(s *Session) {
+		s.page.Bookmarked, s.page.BookmarkReason = on, ""
+		s.userMarked = true // the user's say, so Smart Bookmark leaves it
+	})
 }
 
 // SetPinned pins or unpins a page (Pinned lists them across sessions).
@@ -478,7 +485,7 @@ func (m *Manager) SetPinned(sessionID, pageID string, on bool) (store.Page, erro
 	if err := m.d.Store.SetPinned(pageID, on); err != nil {
 		return store.Page{}, err
 	}
-	return m.marked(sessionID, pageID, func(p *store.Page) { p.Pinned = on })
+	return m.marked(sessionID, pageID, func(s *Session) { s.page.Pinned = on })
 }
 
 // Pinned lists the pinned pages of every session, newest first.
@@ -487,11 +494,11 @@ func (m *Manager) Pinned() ([]store.PinnedPage, error) { return m.d.Store.Pinned
 // marked applies a bookmark or pin to the session's open page too, when
 // it is that page (the session saves and sends its own copy as the answer
 // streams), and returns the page as stored.
-func (m *Manager) marked(sessionID, pageID string, set func(*store.Page)) (store.Page, error) {
+func (m *Manager) marked(sessionID, pageID string, set func(*Session)) (store.Page, error) {
 	if s, err := m.get(sessionID); err == nil {
 		s.mu.Lock()
 		if s.page != nil && s.page.ID == pageID {
-			set(s.page)
+			set(s) // s.page is the page
 		}
 		s.mu.Unlock()
 	}

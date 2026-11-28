@@ -14,6 +14,7 @@
   import PeersSection from './PeersSection.svelte'
   import RemoteSection from './RemoteSection.svelte'
   import SafeSection from './SafeSection.svelte'
+  import SmartBookmarkSection from './SmartBookmarkSection.svelte'
   import StartupSection from './StartupSection.svelte'
   import UpdateSection from './UpdateSection.svelte'
   import type { Preferences } from '@uncli/chat/lib/api'
@@ -23,7 +24,7 @@
   const shell = useShell()
 
   // Settings, in tabs down the left (lib/settings.ts): General (appearance,
-  // editor, quick tasks), Application (notifications, tray and start-up,
+  // editor, quick tasks, Smart Bookmark), Application (notifications, tray and start-up,
   // updates), Approvals (safe and unsafe, the
   // decision model), AI Providers (each CLI's version, account and
   // container sign-in), Remote access and, on Windows, Containers. It opens on the last
@@ -103,6 +104,7 @@
         {#if prefs}
           <EditorSection {prefs} {savePrefs} />
           <QuickSection {prefs} {savePrefs} />
+          <SmartBookmarkSection {prefs} {savePrefs} />
         {/if}
       {:else if tab === 'application'}
         {#if prefs}
