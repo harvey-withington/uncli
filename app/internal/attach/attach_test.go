@@ -103,8 +103,18 @@ func TestFromData(t *testing.T) {
 	if err != nil || a.MediaType != "image/png" || a.Name != "Pasted image" || a.Path != "" {
 		t.Errorf("png = %+v, %v", a, err)
 	}
-	if _, err := FromData("x", "text/plain", []byte("hi")); err == nil {
-		t.Error("only images can be pasted as data")
+	// Pasted text goes as a document, within the text limit, if it's text.
+	if a, err := FromData("", "text/plain", []byte("line one\nline two")); err != nil || a.Name != "Pasted text" || string(a.Data) != "line one\nline two" {
+		t.Errorf("text = %+v, %v", a, err)
+	}
+	if _, err := FromData("x", "text/plain", []byte{0xff, 0xfe}); err == nil {
+		t.Error("text that isn't UTF-8 must be refused")
+	}
+	if _, err := FromData("x", "text/plain", bytes.Repeat([]byte("a"), MaxText+1)); err == nil {
+		t.Error("oversized text must be refused")
+	}
+	if _, err := FromData("x", "application/zip", []byte("PK\x03\x04")); err == nil {
+		t.Error("only images and text can be pasted as data")
 	}
 	if _, err := FromData("x", "image/png", bytes.Repeat([]byte{1}, MaxImage+1)); err == nil {
 		t.Error("an oversized image must be refused")

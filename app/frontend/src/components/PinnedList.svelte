@@ -3,6 +3,7 @@
   import { useApp } from '../lib/context'
   import { t } from '@uncli/chat/lib/i18n.svelte'
   import { tintStyle } from '@uncli/chat/lib/tint'
+  import { questionLine } from '@uncli/chat/lib/pastedtext'
   import Icon from '@uncli/chat/components/Icon.svelte'
   import { useShell } from '@uncli/chat/lib/shell.svelte'
 
@@ -17,7 +18,7 @@
 
   const sessionOf = (p: PinnedPage) => app.sessions.find(s => s.id === p.sessionId)
   const profileOf = (p: PinnedPage) => app.boot?.profiles.find(x => x.id === p.profileId)
-  const line = (q: string) => q.replace(/\s+/g, ' ').trim()
+  const line = (q: string) => questionLine(q) // pastes as placeholders
 
   async function unpin(p: PinnedPage) {
     try {

@@ -80,7 +80,32 @@ MOCK_ASKS.push({
 
 // A question with a single and a multiple choice ("ask me"), and a plan
 // to approve ("plan"), as the CLI asks them (fixtures ask-user-question,
-// exit-plan-mode).
+// exit-plan-mode). "ask me everything" asks as much as the CLI does at
+// most: four questions, four options each, with longer descriptions.
+MOCK_ASKS.push({
+  match: /\bask me everything\b/i, tool: 'AskUserQuestion', ask: 'question',
+  input: { questions: [
+    { question: 'Where should the cache live?', header: 'Cache', multiSelect: false, options: [
+      { label: 'In memory', description: 'Fastest, but lost when the process restarts' },
+      { label: 'On disk', description: 'Survives restarts; a little slower on first read' },
+      { label: 'Redis', description: 'Shared between instances; needs a Redis server' },
+      { label: 'No cache', description: 'Simplest; every request goes to the source' }] },
+    { question: 'How long should entries be kept?', header: 'Expiry', multiSelect: false, options: [
+      { label: '5 minutes', description: 'Fresh data, more requests' }, { label: '1 hour', description: 'A balance for most pages' },
+      { label: '1 day', description: 'Few requests; stale data for longer' }, { label: 'Until changed', description: 'Cleared when the source says it changed' }] },
+    { question: 'Which responses should be cached?', header: 'Scope', multiSelect: true, options: [
+      { label: 'Search results' }, { label: 'Profiles' }, { label: 'Images', description: 'The largest, and the slowest to fetch' }, { label: 'Settings' }] },
+    { question: 'Should I add tests for it?', header: 'Tests', multiSelect: false, options: [
+      { label: 'Yes, unit tests', description: 'For the cache on its own' }, { label: 'Yes, and an integration test', description: 'Against a real store too' },
+      { label: 'Not now' }] },
+  ] },
+  class: { write: false, source: 'built-in' }, why: { by: 'looks' }, learn: { kind: 'tool', words: 'AskUserQuestion' },
+  answers: {
+    allow: "Thanks. I'll build the cache the way you picked.",
+    deny: "No problem, I'll keep it simple: an in-memory cache for an hour.",
+    away: "You're away, so I'll keep it simple for now.",
+  },
+})
 MOCK_ASKS.push({
   match: /\bask me\b/i, tool: 'AskUserQuestion', ask: 'question',
   input: { questions: [

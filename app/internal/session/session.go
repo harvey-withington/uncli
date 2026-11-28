@@ -356,12 +356,15 @@ func (s *Session) Send(ctx context.Context, text string, files []core.Attachment
 		extra = append(extra, d)
 	}
 	directives := set.RenderDirectives(s.rec.Model, active, s.lastMods, extra...)
-	for _, f := range files {
+	// Text goes in the message to a CLI that can't take documents; the page
+	// still shows the question as typed and the attachment.
+	sendText, sendFiles := inlineText(text, files, caps.Documents)
+	for _, f := range sendFiles {
 		if strings.HasPrefix(f.MediaType, "image/") && !caps.Images || !strings.HasPrefix(f.MediaType, "image/") && !caps.Documents {
 			return fmt.Errorf("this CLI can't take %s as an attachment", f.Name)
 		}
 	}
-	line, err := s.encodeTurn(core.UserTurn{Text: text, Directives: directives, Attachments: files})
+	line, err := s.encodeTurn(core.UserTurn{Text: sendText, Directives: directives, Attachments: sendFiles})
 	if err != nil {
 		return err
 	}
@@ -443,6 +446,8 @@ func (s *Session) continueLocked() {
 const OriginCLI = "cli"
 
 func titleFrom(text string) string {
+	// A large paste (the composer's <pasted-text> block) is named, not shown.
+	text = pastedBlock.ReplaceAllString(text, " [pasted text] ")
 	t := strings.Join(strings.Fields(text), " ")
 	if utf8.RuneCountInString(t) > 60 {
 		r := []rune(t)

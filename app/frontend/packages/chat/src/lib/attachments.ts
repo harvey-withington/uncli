@@ -1,7 +1,8 @@
 // Files waiting in the message box to go with the next turn, and how they
 // look. A file from disk travels as its path (the app reads it); a file a
 // remote client sent to its server travels as the upload's id; a pasted
-// image has no file behind it, so it travels as data.
+// image, or a large block of pasted text (lib/pastedtext), has no file
+// behind it, so it travels as data.
 import type { AttachmentKind, AttachmentRef } from './api'
 
 export interface Pending {
@@ -12,7 +13,7 @@ export interface Pending {
   path?: string
   upload?: string // an upload's id, on the server
   mediaType?: string
-  data?: string // base64, pasted images only
+  data?: string // base64: a pasted image, or pasted text as UTF-8
   preview?: string // a data: or blob: URL for an image thumbnail
 }
 

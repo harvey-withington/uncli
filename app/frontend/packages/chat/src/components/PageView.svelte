@@ -10,6 +10,8 @@
   import FilesStrip from './FilesStrip.svelte'
   import Icon from './Icon.svelte'
   import PageChips from './PageChips.svelte'
+  import QuestionText from './QuestionText.svelte'
+  import { questionLine as lineOf, unwrapPastes } from '../lib/pastedtext'
   import SignInFailed from './SignInFailed.svelte'
   import { signInFailed } from '../lib/signin'
   import TraceStrip from './TraceStrip.svelte'
@@ -30,7 +32,7 @@
   // A turn the CLI started by itself (a background task finished) has no
   // question: the header says so instead.
   const byCli = $derived(page.origin === 'cli')
-  const questionLine = $derived(byCli ? t('page.byCli', names) : page.question || (page.attachments ?? []).map(f => f.name).join(', '))
+  const questionLine = $derived(byCli ? t('page.byCli', names) : lineOf(page.question) || (page.attachments ?? []).map(f => f.name).join(', '))
   // The outline's entries, marked beside their blocks in the left margin.
   const markers = $derived(new Map(chat.outlineFor(page).entries.map(e => [e.block, e])))
 </script>
@@ -55,7 +57,7 @@
         <div class="q-head">
           <p class="q-line" title={questionLine}>{questionLine}</p>
           <span class="seq">{t('page.number', { n: page.seq })}</span>
-          {#if page.question}<span class="q-copy"><CopyButton text={page.question} label={t('copy.question')} /></span>{/if}
+          {#if page.question}<span class="q-copy"><CopyButton text={unwrapPastes(page.question)} label={t('copy.question')} /></span>{/if}
           {@render toggle()}
         </div>
       {:else}
@@ -63,12 +65,12 @@
           <span class="seq">{t('page.number', { n: page.seq })}</span>
           {#if page.bookmarked}<span class="marked"><Icon name="bookmark-check" size={13} />{t('nav.bookmarked')}</span>{/if}
           <span class="q-gap"></span>
-          {#if page.question}<span class="q-copy"><CopyButton text={page.question} label={t('copy.question')} /></span>{/if}
+          {#if page.question}<span class="q-copy"><CopyButton text={unwrapPastes(page.question)} label={t('copy.question')} /></span>{/if}
           {@render toggle()}
         </div>
         {#if byCli}
           <p class="q-text by-cli"><Icon name="history" size={15} />{t('page.byCli', names)}</p>
-        {:else if page.question}<p class="q-text">{page.question}</p>{/if}
+        {:else if page.question}<p class="q-text"><QuestionText text={page.question} /></p>{/if}
         {#if page.attachments?.length}
           <ul class="q-files" aria-label={t('page.attachments')}>
             {#each page.attachments as f, i (i)}

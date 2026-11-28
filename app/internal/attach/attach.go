@@ -112,16 +112,29 @@ func Load(path string) (core.Attachment, error) {
 	return core.Attachment{Name: info.Name, Path: path, MediaType: info.MediaType, Data: data}, nil
 }
 
-// FromData makes an attachment from bytes with no file behind them (a
-// pasted screenshot). Only images.
+// FromData makes an attachment from bytes with no file behind them: a
+// pasted screenshot, or a large block of pasted text (text/plain), which
+// goes as a document as Claude Desktop sends one.
 func FromData(name, mediaType string, data []byte) (core.Attachment, error) {
+	if mediaType == "text/plain" {
+		if !utf8.Valid(data) {
+			return core.Attachment{}, errors.New("the pasted text isn't valid text")
+		}
+		if len(data) > MaxText {
+			return core.Attachment{}, fmt.Errorf("the pasted text is larger than the %s limit", size(MaxText))
+		}
+		if name == "" {
+			name = "Pasted text"
+		}
+		return core.Attachment{Name: name, MediaType: mediaType, Data: data}, nil
+	}
 	if !strings.HasPrefix(mediaType, "image/") {
 		mediaType = http.DetectContentType(data)
 	}
 	switch mediaType {
 	case "image/png", "image/jpeg", "image/gif", "image/webp":
 	default:
-		return core.Attachment{}, errors.New("only images can be pasted as attachments")
+		return core.Attachment{}, errors.New("only images and text can be pasted as attachments")
 	}
 	if len(data) > MaxImage {
 		return core.Attachment{}, fmt.Errorf("the pasted image is larger than the %s limit", size(MaxImage))

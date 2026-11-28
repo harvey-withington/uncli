@@ -480,20 +480,23 @@ func TestAttachments(t *testing.T) {
 		{Name: "Pasted image", MediaType: "image/png", Data: base64.StdEncoding.EncodeToString(solid(color.RGBA{0, 0, 220, 255}))},
 		{Path: write("brief.pdf", pdf)},
 		{Path: write("notes.md", []byte("# Notes\n\nSecond code word: MARMALADE.\n"))},
+		// A large paste, attached as text with no file behind it.
+		{Name: "Pasted text (2 lines)", MediaType: "text/plain", Data: base64.StdEncoding.EncodeToString([]byte("Third code word: QUINCE.\nEnd of paste."))},
 	}
-	q := "Reply on one line: the colour of each of the two images in order, then the code word in brief.pdf, then the one in notes.md."
+	q := "Reply on one line: the colour of each of the two images in order, then the code word in brief.pdf, then the one in notes.md, then the one in the pasted text."
 	if err := svc.Send(ctx, v.ID, q, refs); err != nil {
 		t.Fatal(err)
 	}
 	waitIdle(t, svc, v.ID)
 	p := last(t, svc, v.ID)
 	ans := strings.ToLower(p.AnswerMD)
-	for _, want := range []string{"red", "blue", "pelican", "marmalade"} {
+	for _, want := range []string{"red", "blue", "pelican", "marmalade", "quince"} {
 		if !strings.Contains(ans, want) {
 			t.Errorf("answer lacks %q: %s", want, p.AnswerMD)
 		}
 	}
-	if len(p.Attachments) != 4 || p.Attachments[1].Name != "Pasted image" || p.Attachments[1].Path != "" || p.Attachments[3].MediaType != "text/plain" {
+	if len(p.Attachments) != 5 || p.Attachments[1].Name != "Pasted image" || p.Attachments[1].Path != "" || p.Attachments[3].MediaType != "text/plain" ||
+		p.Attachments[4].Name != "Pasted text (2 lines)" || p.Attachments[4].Path != "" || p.Question != q {
 		t.Errorf("attachments = %+v", p.Attachments)
 	}
 	// A folder can't go.

@@ -90,7 +90,8 @@ type UserTurn struct {
 
 // Attachment is a file sent with a turn. The adapter picks the provider's
 // form from the media type: image/* (Images), application/pdf or
-// text/plain (Documents).
+// text/plain (Documents). An adapter without Documents never sees text: the
+// session puts it at the end of the message instead (session/inline.go).
 type Attachment struct {
 	Name      string `json:"name"`           // shown to the model as the document title
 	Path      string `json:"path,omitempty"` // where it came from; empty for pasted data

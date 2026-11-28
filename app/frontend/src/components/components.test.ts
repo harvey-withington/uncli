@@ -859,6 +859,52 @@ describe('Dropping files and folders', () => {
     await waitFor(() => expect(chips()).toEqual([]))
   })
 
+  const log = Array.from({ length: 30 }, (_, i) => `2026-11-28 01:00:${String(i).padStart(2, '0')} ERROR step ${i} failed`).join('\n')
+
+  it('shows a large paste as a token in the box and sends it in the message, wrapped; a short paste and Ctrl+Shift+V paste as usual', async () => {
+    const backend = mockBackend()
+    const send = vi.spyOn(backend, 'send')
+    render(App, { props: { backend } })
+    const box = (await screen.findByRole('textbox', { name: 'Your message' })) as HTMLTextAreaElement
+
+    const short = paste(['text/plain'], [], 'a short line')
+    box.dispatchEvent(short)
+    expect(short.defaultPrevented).toBe(false)
+    await fireEvent.keyDown(box, { key: 'V', ctrlKey: true, shiftKey: true })
+    const plain = paste(['text/plain'], [], log)
+    box.dispatchEvent(plain)
+    expect(plain.defaultPrevented).toBe(false) // Ctrl+Shift+V: into the box
+
+    await fireEvent.input(box, { target: { value: 'Why does step 3 fail?' } })
+    box.setSelectionRange(box.value.length, box.value.length)
+    const big = paste(['text/plain'], [], log)
+    box.dispatchEvent(big)
+    expect(big.defaultPrevented).toBe(true)
+    await waitFor(() => expect(box).toHaveValue('Why does step 3 fail? [Pasted text #1 · 30 lines]'))
+    expect(chips()).toEqual([]) // not an attachment
+    await fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    await waitFor(() => expect(send).toHaveBeenCalledWith(expect.any(String), `Why does step 3 fail? <pasted-text lines="30">\n${log}\n</pasted-text>`, []))
+    // The page shows it as a placeholder that opens to the text.
+    const chip = await screen.findByRole('button', { name: /Pasted text · 30 lines/ })
+    expect(screen.queryByText(/ERROR step 3 failed/)).toBeNull()
+    await fireEvent.click(chip)
+    expect(await screen.findByText(/ERROR step 3 failed/)).toBeInTheDocument()
+  })
+
+  it('attaches the clipboard’s text with Ctrl+Alt+V', async () => {
+    const w = globalThis as { runtime?: unknown }
+    w.runtime = { ClipboardGetText: async () => log }
+    try {
+      render(App, { props: { backend: mockBackend() } })
+      const box = (await screen.findByRole('textbox', { name: 'Your message' })) as HTMLTextAreaElement
+      await fireEvent.keyDown(box, { key: 'v', ctrlKey: true, altKey: true })
+      await waitFor(() => expect(chips()).toEqual(['Pasted text (30 lines)']))
+      expect(box).toHaveValue('')
+    } finally {
+      delete w.runtime
+    }
+  })
+
   it('attaches files dropped on the message box, puts folders and others in as paths, and sends the rest', async () => {
     const backend = mockBackend()
     const send = vi.spyOn(backend, 'send')

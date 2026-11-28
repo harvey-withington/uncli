@@ -5,6 +5,7 @@
   import { reveal } from '@uncli/chat/lib/scrollmemory'
   import { groupHits, RANGE_DAYS, snippetParts, type SearchRange } from '@uncli/chat/lib/search'
   import { tintStyle } from '@uncli/chat/lib/tint'
+  import { questionLine } from '@uncli/chat/lib/pastedtext'
   import Icon from '@uncli/chat/components/Icon.svelte'
   import { useShell } from '@uncli/chat/lib/shell.svelte'
 
@@ -178,7 +179,7 @@
             >
               <span class="hhead">
                 <span class="pnum">{t('search.page', { n: h.seq })}</span>
-                <span class="hq">{h.question}</span>
+                <span class="hq">{questionLine(h.question)}</span>
                 {#if h.bookmarked}<Icon name="bookmark-check" size={12} />{/if}
               </span>
               <span class="snip">

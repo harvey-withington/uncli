@@ -18,6 +18,8 @@
   import ProfilePicker from './ProfilePicker.svelte'
   import SharesField from './SharesField.svelte'
   import WhereField from './WhereField.svelte'
+  import { serverOf } from '@uncli/chat/lib/servers'
+  import { recentFolders, sameFolder } from '../lib/recentfolders'
 
   const shell = useShell()
 
@@ -112,6 +114,13 @@
     })
   })
 
+  // The folders sessions on this place used last (lib/recentfolders), one
+  // click each, above the folder and Choose.
+  const recent = $derived(recentFolders(
+    app.sessions.filter(s => serverOf(s.id) === where),
+    new Set(profiles.filter(p => p.folder === 'scratch').map(p => p.id)),
+  ))
+
   // A container the folder's repository suggests, being imported (decision 0028).
   let importing = $state<{ s: SuggestedContainer; repo: string; name: string } | null>(null)
   let imported = $state(0)
@@ -179,6 +188,15 @@
     {#if needsFolder}
       <div class="field">
         <span class="flabel">{profile?.folder === 'repo' ? t('newSession.repo') : t('newSession.folder')}</span>
+        {#if recent.length}
+          <div class="recent" role="group" aria-label={t('newSession.recent')}>
+            {#each recent as f (f.path)}
+              <button class="btn small chip" class:on={sameFolder(f.path, folder)} aria-pressed={sameFolder(f.path, folder)} title={f.path} onclick={() => picked(f.path)}>
+                <Icon name="folder" size={13} />{f.name}
+              </button>
+            {/each}
+          </div>
+        {/if}
         <div class="folder">
           <span class="path" class:placeholder={!folder} title={folder}>{folder || t('newSession.noFolder')}</span>
           <button class="btn" onclick={pick}><Icon name="folder-open" size={14} />{t('newSession.choose')}</button>
@@ -271,6 +289,25 @@
   .flabel {
     font-size: var(--text-sm);
     font-weight: 500;
+  }
+  .recent {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+  }
+  .recent .chip {
+    max-width: 200px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .recent .chip :global(svg) {
+    flex: none;
+    color: var(--text-muted);
+  }
+  .recent .chip.on {
+    border-color: var(--accent);
+    background: var(--accent-soft);
   }
   .folder {
     display: flex;

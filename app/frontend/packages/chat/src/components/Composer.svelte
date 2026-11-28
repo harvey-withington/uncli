@@ -4,6 +4,7 @@
   import { useChat } from '../lib/chatcontext'
   import { t } from '../lib/i18n.svelte'
   import { attachmentIcon, formatSize, fromRefs, pendingKey, readImage, releasePreviews, shrinkPhoto, toRefs, type Pending } from '../lib/attachments'
+  import { collapsePastes, expandTokens, isLargePaste, lineCount, MAX_PASTED_TEXT, pasteToken, questionLine, textBytes, toBase64 } from '../lib/pastedtext'
   import { ATTACH_EVENT, INSERT_EVENT, quotePath } from '../lib/composerevents'
   import { loadDraft, saveDraft } from '../lib/keep'
   import { atServer } from '../lib/remoteonly'
@@ -28,6 +29,9 @@
   let menu: SlashMenu | undefined = $state() // the slash-command menu, which sees keys first
   let mentions: MentionMenu | undefined = $state() // a host's @mentions, next
   let attachments = $state<Pending[]>([]) // files going with the next turn
+  // Large pastes kept aside, by their token's number (lib/pastedtext); the
+  // box shows "[Pasted text #n · N lines]" for each.
+  let pastes = $state<string[]>([])
   // A remote client picks files (a photo, from the camera or gallery) and
   // sends each to the server first; the turn names them by upload id.
   const remote = $derived(!atServer(chat.backend))
@@ -52,14 +56,18 @@
     const id = session.id
     if (id !== shownFor) {
       if (shownFor) drafts.set(shownFor, attachments)
-      text = loadDraft(id)
+      // A draft is kept as it would be sent, its pastes in their tags; the
+      // box shows them as tokens again.
+      const draft = collapsePastes(loadDraft(id))
+      text = draft.text
+      pastes = draft.pastes
       attachments = drafts.get(id) ?? []
       shownFor = id
       queueMicrotask(() => focusBox(true))
     }
   })
   $effect(() => {
-    if (shownFor) saveDraft(shownFor, text)
+    if (shownFor) saveDraft(shownFor, expandTokens(text, pastes))
   })
 
   // attach adds files to a session's draft: the one shown, or, when the
@@ -77,13 +85,14 @@
   // the two go together.
   const queueing = $derived(session.busy || !!session.queued)
   async function send() {
-    const q = text.trim()
+    const q = expandTokens(text, pastes).trim()
     if ((!q && attachments.length === 0) || sending) return
     sending = true
     try {
       if (queueing) await chat.queue(q, toRefs(attachments))
       else await chat.send(q, toRefs(attachments))
       text = ''
+      pastes = []
       releasePreviews(attachments)
       attachments = []
       drafts.delete(session.id)
@@ -100,7 +109,13 @@
   async function editQueued() {
     try {
       const q = await chat.client.session(session.id).unqueue()
-      if (q.text) text = text.trim() ? `${q.text}\n\n${text}` : q.text
+      if (q.text) {
+        // Both as they'd be sent, then back to tokens, numbered afresh.
+        const now = expandTokens(text, pastes)
+        const both = collapsePastes(now.trim() ? `${q.text}\n\n${now}` : q.text)
+        text = both.text
+        pastes = both.pastes
+      }
       if (q.attachments.length) attachments = [...fromRefs(q.attachments), ...attachments]
       focusBox()
     } catch (e) {
@@ -213,13 +228,58 @@
     return () => el.removeEventListener(INSERT_EVENT, insert)
   })
 
+  // Large pastes (lib/pastedtext). Ctrl+V: a token in the box, the text kept
+  // aside and put back, wrapped, on Send. Ctrl+Shift+V: the text in the box.
+  // Ctrl+Alt+V: the text as an attachment.
+  let pasteAsText = false
+  function insertPaste(el: HTMLTextAreaElement, paste: string) {
+    pastes = [...pastes, paste]
+    el.dispatchEvent(new CustomEvent(INSERT_EVENT, { detail: pasteToken(pastes.length, lineCount(paste)) }))
+  }
+  // The clipboard's text without a paste event (Ctrl+Alt+V): the app's own
+  // runtime, else the browser's (a remote client).
+  async function clipboardText(): Promise<string> {
+    const wails = (globalThis as { runtime?: { ClipboardGetText?: () => Promise<string> } }).runtime
+    if (wails?.ClipboardGetText) return wails.ClipboardGetText()
+    return navigator.clipboard.readText()
+  }
+  async function pasteAsAttachment() {
+    try {
+      const text = await clipboardText()
+      if (text) attachText(text)
+    } catch (err) {
+      shell.toast(String(err), 'error')
+    }
+  }
+  function attachText(text: string) {
+    const bytes = textBytes(text)
+    if (bytes.length > MAX_PASTED_TEXT) {
+      shell.toast(t('composer.pasteTooLarge', { limit: formatSize(MAX_PASTED_TEXT) }), 'error')
+      return
+    }
+    const lines = lineCount(text)
+    const name = lines === 1 ? t('composer.pastedTextOne') : t('composer.pastedText', { n: lines })
+    attachments = [...attachments, { key: pendingKey(), name, size: bytes.length, kind: 'text', mediaType: 'text/plain', data: toBase64(bytes) }]
+  }
+
   // Pasting files attaches them, as a drop does. Files copied in Explorer
   // reach the page only as their names, so their paths come from the OS
   // clipboard; an image with no file behind it (a screenshot) attaches as
-  // data. Anything else pastes as usual.
+  // data. A large block of text goes in as a token. Anything else pastes as
+  // usual.
   function onpaste(e: ClipboardEvent) {
     const data = e.clipboardData
-    if (!data || !(Array.from(data.types).includes('Files') || data.files.length > 0)) return
+    const asText = pasteAsText
+    pasteAsText = false
+    if (!data) return
+    if (!(Array.from(data.types).includes('Files') || data.files.length > 0)) {
+      const text = data.getData('text/plain')
+      if (!asText && isLargePaste(text)) {
+        e.preventDefault()
+        insertPaste(e.currentTarget as HTMLTextAreaElement, text)
+      }
+      return
+    }
     e.preventDefault()
     const el = e.currentTarget as HTMLTextAreaElement
     const pasted = data.getData('text/plain')
@@ -232,6 +292,8 @@
         } catch (err) {
           shell.toast(String(err), 'error')
         }
+      } else if (pasted && !asText && isLargePaste(pasted)) {
+        insertPaste(el, pasted)
       } else if (pasted) {
         el.dispatchEvent(new CustomEvent(INSERT_EVENT, { detail: pasted }))
       }
@@ -252,6 +314,15 @@
   )
 
   function onkeydown(e: KeyboardEvent) {
+    // Ctrl+Shift+V: the paste it starts goes in the box, however long.
+    if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'v') pasteAsText = true
+    // Ctrl+Alt+V: the clipboard's text as an attachment. Where Ctrl+Alt is
+    // AltGr and makes a character, e.key is that character, so it types.
+    if (e.ctrlKey && e.altKey && !e.shiftKey && e.key.toLowerCase() === 'v') {
+      e.preventDefault()
+      void pasteAsAttachment()
+      return
+    }
     if (menu?.onkey(e) || mentions?.onkey(e)) return
     if (e.key !== 'Enter' || e.isComposing) return
     const sends = enter === 'send' ? !e.shiftKey : e.ctrlKey || e.metaKey
@@ -272,7 +343,7 @@
       <Icon name={q.held ? 'circle-pause' : 'clock'} size={13} />
       <span class="qbody">
         <span class="qlabel">{q.held ? t('composer.queuedHeld') : t('composer.queued')}</span>
-        <span class="qtext">{q.text}{#if q.files?.length}{q.text ? ' · ' : ''}{t('composer.queuedFiles', { n: q.files.length })}{/if}</span>
+        <span class="qtext">{questionLine(q.text)}{#if q.files?.length}{q.text ? ' · ' : ''}{t('composer.queuedFiles', { n: q.files.length })}{/if}</span>
       </span>
       {#if q.held && !session.busy}<button class="btn small primary" onclick={sendQueued}>{t('composer.sendNow')}</button>{/if}
       <button class="btn small ghost" onclick={editQueued} title={t('composer.editQueuedHint')}><Icon name="pencil" size={12} />{t('composer.editQueued')}</button>
