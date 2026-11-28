@@ -10,8 +10,8 @@
 // Ctrl+Alt+V: the text attaches as a text document instead (a chip, like a
 // file), sent as Claude Desktop sends one.
 
-export const LARGE_PASTE_LINES = 20
-export const LARGE_PASTE_CHARS = 2000
+export const LARGE_PASTE_LINES = 5
+export const LARGE_PASTE_CHARS = 500
 // The backend's limit for text attachments (attach.MaxText).
 export const MAX_PASTED_TEXT = 512 << 10
 
