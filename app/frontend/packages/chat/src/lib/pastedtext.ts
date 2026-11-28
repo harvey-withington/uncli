@@ -83,6 +83,50 @@ export function pasteToken(n: number, lines: number): string {
 }
 const TOKEN = /\[Pasted text #(\d+) · \d+ lines?\]/g
 
+// tokenSpans are where the box's tokens are: [start, end) of each.
+export function tokenSpans(text: string): [number, number][] {
+  return [...text.matchAll(TOKEN)].map(m => [m.index, m.index + m[0].length])
+}
+
+// keepTokensWhole makes an edit of the box treat each token as one block:
+// a deletion that reaches into a token takes the whole token, and text
+// typed inside one goes after it. prev is the box before the edit, next
+// after it; the edit is what differs between them. null when the edit
+// left every token whole.
+export function keepTokensWhole(prev: string, next: string): { text: string; caret: number } | null {
+  const spans = tokenSpans(prev)
+  if (!spans.length || prev === next) return null
+  // The edit: prev[start, end) became next[start, nextEnd).
+  let start = 0
+  while (start < prev.length && start < next.length && prev[start] === next[start]) start++
+  let end = prev.length
+  let nextEnd = next.length
+  while (end > start && nextEnd > start && prev[end - 1] === next[nextEnd - 1]) {
+    end--
+    nextEnd--
+  }
+  const typed = next.slice(start, nextEnd)
+  let from = start
+  let to = end
+  let touched = false
+  for (const [ts, te] of spans) {
+    if (to > from && from < te && to > ts) {
+      // A deletion (or a replacement) reaching into the token: all of it.
+      from = Math.min(from, ts)
+      to = Math.max(to, te)
+      touched = true
+    } else if (to === from && from > ts && from < te) {
+      // Typing inside the token: after it instead.
+      from = to = te
+      touched = true
+    }
+  }
+  if (!touched) return null
+  // A token taken out from between two spaces leaves one.
+  if (!typed && prev[from - 1] === ' ' && prev[to] === ' ') to++
+  return { text: prev.slice(0, from) + typed + prev.slice(to), caret: from + typed.length }
+}
+
 // expandTokens is the message to send from the box: each token still there
 // becomes its paste, wrapped; a token without a paste stays as typed.
 export function expandTokens(text: string, pastes: readonly string[]): string {

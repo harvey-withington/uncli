@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { collapsePastes, expandTokens, hasPaste, isLargePaste, lineCount, pasteToken, questionLine, questionParts, textBytes, toBase64, unwrapPastes, wrapPaste } from './pastedtext'
+import { collapsePastes, expandTokens, hasPaste, keepTokensWhole, tokenSpans, isLargePaste, lineCount, pasteToken, questionLine, questionParts, textBytes, toBase64, unwrapPastes, wrapPaste } from './pastedtext'
 
 const log = Array.from({ length: 30 }, (_, i) => `line ${i + 1}`).join('\n')
 
@@ -44,5 +44,41 @@ describe('pasted text', () => {
     expect(toBase64(textBytes('héllo ✓'))).toBe(btoa(String.fromCharCode(...new TextEncoder().encode('héllo ✓'))))
     const big = 'log line\n'.repeat(60000) // over 500 KB
     expect(atob(toBase64(textBytes(big))).length).toBe(textBytes(big).length)
+  })
+})
+
+describe('a token in the box is one block', () => {
+  const tok = '[Pasted text #1 · 30 lines]'
+  const box = `Why? ${tok} thanks`
+  const at = box.indexOf(tok)
+  const end = at + tok.length
+
+  it('deletes the whole token when a deletion reaches into it', () => {
+    // Backspace just after it (its last character).
+    expect(keepTokensWhole(box, box.slice(0, end - 1) + box.slice(end))).toEqual({ text: `Why? thanks`, caret: at })
+    // Delete just before it (its first character).
+    expect(keepTokensWhole(box, box.slice(0, at) + box.slice(at + 1))).toEqual({ text: `Why? thanks`, caret: at })
+    // A selection across part of it and the text before.
+    expect(keepTokensWhole(box, 'Wh' + box.slice(at + 5))).toEqual({ text: `Wh thanks`, caret: 2 })
+    // A selection replaced by typing.
+    expect(keepTokensWhole(box, box.slice(0, at + 3) + 'X' + box.slice(at + 9))).toEqual({ text: `Why? X thanks`, caret: at + 1 })
+  })
+
+  it('puts text typed inside a token after it', () => {
+    expect(keepTokensWhole(box, box.slice(0, at + 4) + 'z' + box.slice(at + 4))).toEqual({ text: `Why? ${tok}z thanks`, caret: end + 1 })
+  })
+
+  it('leaves edits beside a token, and boxes without tokens, alone', () => {
+    expect(keepTokensWhole(box, box + '!')).toBeNull()
+    expect(keepTokensWhole(box, 'W' + box)).toBeNull()
+    expect(keepTokensWhole(box, box.replace(' thanks', ' thank'))).toBeNull()
+    expect(keepTokensWhole('plain', 'plai')).toBeNull()
+    // Typing right at its edges is beside it, not inside.
+    expect(keepTokensWhole(box, box.slice(0, at) + 'a' + box.slice(at))).toBeNull()
+    expect(keepTokensWhole(box, box.slice(0, end) + 'a' + box.slice(end))).toBeNull()
+  })
+
+  it('finds every token', () => {
+    expect(tokenSpans(`${tok} and [Pasted text #2 · 1 line]`)).toEqual([[0, tok.length], [tok.length + 5, tok.length + 5 + '[Pasted text #2 · 1 line]'.length]])
   })
 })

@@ -62,8 +62,12 @@ A path below (`lib/actions.ts`, `styles/theme.css`) is in whichever of the two h
   `<pasted-text lines="N">…</pasted-text>`; wherever a question shows
   (`QuestionText` on the page, the queued message, pins, search) the block
   is a "Pasted text · N lines" placeholder that opens to the text, and
-  session titles say "[pasted text]". Drafts keep the wrapped text and show
-  tokens again. Ctrl+Shift+V pastes the text into the box as text;
+  session titles say "[pasted text]". A token is one block: an edit that
+  reaches into it (Backspace, Delete, a selection) takes the whole token,
+  and text typed inside it goes after it (`keepTokensWhole`, run on each
+  input against the box as `beforeinput` saw it, so phone keyboards that
+  send no key events behave the same; a word being composed is left until
+  it's done). Drafts keep the wrapped text and show tokens again. Ctrl+Shift+V pastes the text into the box as text;
   Ctrl+Alt+V attaches it as a text document ("Pasted text (N lines)"), sent
   as a document, or at the end of the message to a CLI that can't take
   documents. Controls inside a draggable item carry

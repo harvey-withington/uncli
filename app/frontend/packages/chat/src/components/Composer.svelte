@@ -4,7 +4,7 @@
   import { useChat } from '../lib/chatcontext'
   import { t } from '../lib/i18n.svelte'
   import { attachmentIcon, formatSize, fromRefs, pendingKey, readImage, releasePreviews, shrinkPhoto, toRefs, type Pending } from '../lib/attachments'
-  import { collapsePastes, expandTokens, isLargePaste, lineCount, MAX_PASTED_TEXT, pasteToken, questionLine, textBytes, toBase64 } from '../lib/pastedtext'
+  import { collapsePastes, expandTokens, isLargePaste, keepTokensWhole, lineCount, MAX_PASTED_TEXT, pasteToken, questionLine, textBytes, toBase64 } from '../lib/pastedtext'
   import { ATTACH_EVENT, INSERT_EVENT, quotePath } from '../lib/composerevents'
   import { loadDraft, saveDraft } from '../lib/keep'
   import { atServer } from '../lib/remoteonly'
@@ -243,6 +243,24 @@
     if (wails?.ClipboardGetText) return wails.ClipboardGetText()
     return navigator.clipboard.readText()
   }
+  // A token is one block (lib/pastedtext keepTokensWhole): an edit that cuts
+  // into one is put right as soon as it's made. The box before the edit is
+  // read at beforeinput, which phone keyboards send even when they send no
+  // key events; a word still being composed is left until it's done.
+  let beforeEdit: string | null = null
+  function onbeforeinput(e: InputEvent) {
+    if (!e.isComposing) beforeEdit = (e.currentTarget as HTMLTextAreaElement).value
+  }
+  function keepWhole(e: Event) {
+    const el = e.currentTarget as HTMLTextAreaElement
+    if ((e as InputEvent).isComposing || beforeEdit === null) return
+    const fixed = keepTokensWhole(beforeEdit, el.value)
+    beforeEdit = null
+    if (!fixed) return
+    el.value = fixed.text
+    text = fixed.text
+    el.setSelectionRange(fixed.caret, fixed.caret)
+  }
   async function pasteAsAttachment() {
     try {
       const text = await clipboardText()
@@ -377,6 +395,10 @@
       aria-label={t('composer.label')}
       {onkeydown}
       {onpaste}
+      {onbeforeinput}
+      oninput={keepWhole}
+      oncompositionstart={e => (beforeEdit = e.currentTarget.value)}
+      oncompositionend={keepWhole}
     ></textarea>
   </div>
   <!-- The right-hand column: a host's own controls above Attach and Send,

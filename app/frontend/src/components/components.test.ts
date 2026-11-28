@@ -891,6 +891,24 @@ describe('Dropping files and folders', () => {
     expect(await screen.findByText(/ERROR step 3 failed/)).toBeInTheDocument()
   })
 
+  it('treats a paste’s token as one block: deleting into it deletes the paste', async () => {
+    const backend = mockBackend()
+    const send = vi.spyOn(backend, 'send')
+    render(App, { props: { backend } })
+    const box = (await screen.findByRole('textbox', { name: 'Your message' })) as HTMLTextAreaElement
+    await fireEvent.input(box, { target: { value: 'Why?' } })
+    box.setSelectionRange(4, 4)
+    box.dispatchEvent(paste(['text/plain'], [], log))
+    await waitFor(() => expect(box).toHaveValue('Why? [Pasted text #1 · 30 lines]'))
+    // Backspace from the end, as a phone keyboard sends it: beforeinput, then input.
+    await fireEvent(box, new InputEvent('beforeinput', { inputType: 'deleteContentBackward', bubbles: true, cancelable: true }))
+    box.value = box.value.slice(0, -1)
+    await fireEvent.input(box)
+    expect(box).toHaveValue('Why? ')
+    await fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    await waitFor(() => expect(send).toHaveBeenCalledWith(expect.any(String), 'Why?', []))
+  })
+
   it('attaches the clipboard’s text with Ctrl+Alt+V', async () => {
     const w = globalThis as { runtime?: unknown }
     w.runtime = { ClipboardGetText: async () => log }
