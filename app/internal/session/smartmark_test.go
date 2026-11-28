@@ -81,3 +81,31 @@ func TestSmartBookmark(t *testing.T) {
 		t.Errorf("the user's bookmark: %v %q", p.Bookmarked, p.BookmarkReason)
 	}
 }
+
+// An answer that comes before the CLI's stream shows its tool use keeps
+// its marks until the tool use is added to the trace.
+func TestMarksBeforeTheToolUse(t *testing.T) {
+	h := newHarness(t, "multi-turn-partial")
+	v, _ := h.m.Create("chat", "", "")
+	s, _ := h.m.get(v.ID)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.page = &store.Page{ID: "early-p", SessionID: v.ID, Seq: 99, Status: "open"}
+	s.markApprovedLocked("tu-1", "you", nil)
+	s.markDeviceLocked("tu-1", "phone")
+	s.markDeniedLocked("tu-2", nil)
+	s.page.Trace = append(s.page.Trace, store.TraceItem{ID: "tu-1", Name: "write_file"})
+	s.applyMarksLocked()
+	s.page.Trace = append(s.page.Trace, store.TraceItem{ID: "tu-3", Name: "read_file"})
+	s.applyMarksLocked()
+	if it := s.page.Trace[0]; it.Approved != "you" || it.Device != "phone" || it.Denied {
+		t.Errorf("tu-1 = %+v", it)
+	}
+	if it := s.page.Trace[1]; it.Approved != "" || it.Denied {
+		t.Errorf("a mark went to another tool use: %+v", it)
+	}
+	if len(s.earlyMarks) != 1 || len(s.earlyMarks["tu-2"]) != 1 {
+		t.Errorf("waiting marks = %v", s.earlyMarks)
+	}
+	s.page = nil
+}

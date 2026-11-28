@@ -79,9 +79,12 @@ type Session struct {
 	// planned: the CLI asked to approve a plan on the open page; userMarked:
 	// the user bookmarked or unbookmarked it while it was open. Both are
 	// for Smart Bookmark as the page closes (smartBookmarkLocked).
-	planned      bool
-	userMarked   bool
-	finalAt      int // where the open page's last text block starts in its answer
+	planned    bool
+	userMarked bool
+	finalAt    int // where the open page's last text block starts in its answer
+	// earlyMarks are answers' marks for tool uses the trace doesn't have
+	// yet, by tool use id (markTraceLocked).
+	earlyMarks   map[string][]func(*store.TraceItem)
 	interrupting *time.Timer
 	lastMods     []string // modifiers sent with the previous turn
 	lastSeq      int
@@ -644,7 +647,7 @@ func (s *Session) closePage(status, errText string) {
 		}
 	}
 	s.smartBookmarkLocked(p)
-	s.planned, s.userMarked, s.finalAt = false, false, 0
+	s.planned, s.userMarked, s.finalAt, s.earlyMarks = false, false, 0, nil
 	s.savePage()
 	if t := s.files; t != nil && t.tools {
 		go s.finishFiles(t, p)
@@ -836,6 +839,7 @@ func (s *Session) handle(gen int, ev core.Event) {
 		if turnOpen {
 			t, _ := core.Decode[core.ToolStarted](ev)
 			s.page.Trace = append(s.page.Trace, store.TraceItem{ID: t.ID, Name: t.Name, Summary: t.Summary})
+			s.applyMarksLocked()
 			s.runningTools++
 			if s.files != nil {
 				s.files.tools = true

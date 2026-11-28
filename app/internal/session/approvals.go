@@ -563,44 +563,64 @@ func (s *Session) toldLocked() {
 // markApprovedLocked records on the trace who let a tool use run, and
 // why for each part.
 func (s *Session) markApprovedLocked(toolUseID, by string, why []store.TraceReason) {
-	if s.page == nil || toolUseID == "" {
-		return
-	}
-	for k := range s.page.Trace {
-		if s.page.Trace[k].ID == toolUseID {
-			s.page.Trace[k].Approved, s.page.Trace[k].Why = by, why
-		}
-	}
-	s.savePage()
+	s.markTraceLocked(toolUseID, func(it *store.TraceItem) { it.Approved, it.Why = by, why })
 }
 
 // markDeviceLocked records the paired device the user answered on; nothing
 // for an answer in this machine's window.
 func (s *Session) markDeviceLocked(toolUseID, device string) {
-	if s.page == nil || toolUseID == "" || device == "" {
+	if device == "" {
 		return
 	}
+	s.markTraceLocked(toolUseID, func(it *store.TraceItem) { it.Device = device })
+}
+
+func (s *Session) markDeniedLocked(toolUseID string, why []store.TraceReason) {
+	s.markTraceLocked(toolUseID, func(it *store.TraceItem) {
+		it.Denied = true
+		if why != nil {
+			it.Why = why
+		}
+	})
+}
+
+// markTraceLocked applies a mark to a tool use on the open page's trace.
+// An answer can come before the CLI's stream shows the tool use (a hook
+// asks as the tool is about to run, and the stream may say so a moment
+// later): the mark then waits for it, and applyMarksLocked puts it on as
+// the tool use is added, so who allowed it isn't lost.
+func (s *Session) markTraceLocked(toolUseID string, set func(*store.TraceItem)) {
+	if s.page == nil || toolUseID == "" {
+		return
+	}
+	found := false
 	for k := range s.page.Trace {
 		if s.page.Trace[k].ID == toolUseID {
-			s.page.Trace[k].Device = device
+			set(&s.page.Trace[k])
+			found = true
 		}
+	}
+	if !found {
+		if s.earlyMarks == nil {
+			s.earlyMarks = map[string][]func(*store.TraceItem){}
+		}
+		s.earlyMarks[toolUseID] = append(s.earlyMarks[toolUseID], set)
+		return
 	}
 	s.savePage()
 }
 
-func (s *Session) markDeniedLocked(toolUseID string, why []store.TraceReason) {
-	if s.page == nil || toolUseID == "" {
+// applyMarksLocked puts the marks that came before a tool use on it, as
+// it's added to the trace (the last item). Caller holds s.mu.
+func (s *Session) applyMarksLocked() {
+	if s.page == nil || len(s.page.Trace) == 0 || len(s.earlyMarks) == 0 {
 		return
 	}
-	for k := range s.page.Trace {
-		if s.page.Trace[k].ID == toolUseID {
-			s.page.Trace[k].Denied = true
-			if why != nil {
-				s.page.Trace[k].Why = why
-			}
-		}
+	it := &s.page.Trace[len(s.page.Trace)-1]
+	for _, set := range s.earlyMarks[it.ID] {
+		set(it)
 	}
-	s.savePage()
+	delete(s.earlyMarks, it.ID)
 }
 
 // denyPendingLocked answers every waiting request with a denial (the turn
