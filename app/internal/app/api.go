@@ -10,6 +10,7 @@ import (
 	"github.com/harvey-withington/uncli/app/internal/core"
 	"github.com/harvey-withington/uncli/app/internal/ide"
 	"github.com/harvey-withington/uncli/app/internal/session"
+	"github.com/harvey-withington/uncli/app/internal/smartmark"
 	"github.com/harvey-withington/uncli/app/internal/store"
 	filewatch "github.com/harvey-withington/uncli/app/internal/watch"
 )
@@ -118,11 +119,29 @@ func (a *API) Send(sessionID, text string, attachments []AttachmentRef) error {
 }
 
 // SetResumeCutOff turns carrying on answers cut off by a restart on or
-// off (Preferences.ResumeCutOff): the one preference a paired device may
-// change, since the phone is where a cut-off answer is noticed.
+// off (Preferences.ResumeCutOff). It, SetSmartBookmark and SetAutoSummary
+// are the preferences a paired device may change: how answers are kept
+// and read, which the phone notices as much as the PC. The rest (an
+// editor command, starting with Windows, the decision model) stay the PC's.
 func (a *API) SetResumeCutOff(on bool) (Preferences, error) {
 	p := a.svc.Preferences()
 	p.ResumeCutOff = on
+	return a.svc.SetPreferences(p)
+}
+
+// SetSmartBookmark sets which finished pages bookmark themselves
+// (Preferences.SmartBookmark).
+func (a *API) SetSmartBookmark(s smartmark.Settings) (Preferences, error) {
+	p := a.svc.Preferences()
+	p.SmartBookmark = s
+	return a.svc.SetPreferences(p)
+}
+
+// SetAutoSummary sets which answers summarise themselves as they finish
+// (Preferences.AutoSummary: off, long or always).
+func (a *API) SetAutoSummary(mode string) (Preferences, error) {
+	p := a.svc.Preferences()
+	p.AutoSummary = mode
 	return a.svc.SetPreferences(p)
 }
 

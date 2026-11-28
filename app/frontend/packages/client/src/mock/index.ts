@@ -1019,6 +1019,14 @@ export function mockBackend(opts: { cli?: Partial<CLIStatus>; signInFailed?: boo
       prefs = { ...prefs, resumeCutOff: on }
       return structuredClone(prefs)
     },
+    async setSmartBookmark(s) {
+      prefs = { ...prefs, smartBookmark: structuredClone(s) }
+      return structuredClone(prefs)
+    },
+    async setAutoSummary(mode) {
+      prefs = { ...prefs, autoSummary: mode }
+      return structuredClone(prefs)
+    },
     async setPreferences(p) {
       const d = p.decisionModel
       if (d?.provider === 'systemone' && !/^https?:\/\/./.test(d.endpoint ?? '')) {

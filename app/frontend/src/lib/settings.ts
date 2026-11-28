@@ -33,6 +33,13 @@ export function tabOf(section: string): SettingsTab | null {
   return SECTION_TAB[section] ?? null
 }
 
+// The phone's Settings has the desktop's tabs, in the same order, less
+// those with nothing a phone may change (Approvals, Containers): General
+// (appearance, summaries, Smart Bookmark), Application (notifications,
+// updates), AI Providers (signing the PC's CLI in again) and Remote access
+// (this device and its pairing).
+export const PHONE_TABS: SettingsTab[] = ['general', 'application', 'providers', 'remote']
+
 // tabsFor is the tabs shown: Containers only where they run (Windows).
 export function tabsFor(platform: string | undefined): SettingsTab[] {
   return SETTINGS_TABS.filter(t => t !== 'containers' || platform === 'windows')
@@ -58,13 +65,14 @@ export function saveSettingsTab(tab: SettingsTab) {
   }
 }
 
-// nextTab is where an arrow key, Home or End moves in a vertical tab list.
-export function nextTab(tabs: SettingsTab[], current: SettingsTab, key: string): SettingsTab | null {
+// nextTab is where an arrow key, Home or End moves in a tab list: ↑ / ↓
+// down the desktop's, ← / → along the phone's.
+export function nextTab(tabs: SettingsTab[], current: SettingsTab, key: string, across = false): SettingsTab | null {
   const i = tabs.indexOf(current)
   if (i < 0 || tabs.length === 0) return null
   switch (key) {
-    case 'ArrowDown': return tabs[(i + 1) % tabs.length] ?? null
-    case 'ArrowUp': return tabs[(i - 1 + tabs.length) % tabs.length] ?? null
+    case across ? 'ArrowRight' : 'ArrowDown': return tabs[(i + 1) % tabs.length] ?? null
+    case across ? 'ArrowLeft' : 'ArrowUp': return tabs[(i - 1 + tabs.length) % tabs.length] ?? null
     case 'Home': return tabs[0] ?? null
     case 'End': return tabs[tabs.length - 1] ?? null
   }

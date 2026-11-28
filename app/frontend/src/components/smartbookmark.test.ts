@@ -17,7 +17,7 @@ async function openGeneral() {
 describe('Smart Bookmark', () => {
   it('is off to start with, its kinds in one dropdown, and saves what is ticked', async () => {
     const backend = mockBackend()
-    const save = vi.spyOn(backend, 'setPreferences')
+    const save = vi.spyOn(backend, 'setSmartBookmark')
     render(App, { props: { backend } })
     const dialog = await openGeneral()
     expect(dialog.getByRole('heading', { name: 'Smart Bookmark' })).toBeInTheDocument()
@@ -28,7 +28,7 @@ describe('Smart Bookmark', () => {
     expect(kinds).toHaveTextContent('Numbered steps, Commands to run and 2 more')
 
     await fireEvent.click(on)
-    await waitFor(() => expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ smartBookmark: { on: true, kinds: ['steps', 'commands', 'tables', 'explainer'] } })))
+    await waitFor(() => expect(save).toHaveBeenLastCalledWith({ on: true, kinds: ['steps', 'commands', 'tables', 'explainer'] }))
     await waitFor(() => expect(kinds).toBeEnabled())
 
     await fireEvent.click(kinds)
@@ -40,7 +40,7 @@ describe('Smart Bookmark', () => {
     expect(list.getByRole('checkbox', { name: /Tables/ })).toBeChecked()
     expect(list.getByRole('checkbox', { name: /Plans/ })).not.toBeChecked()
     await fireEvent.click(list.getByRole('checkbox', { name: /Plans/ }))
-    await waitFor(() => expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ smartBookmark: { on: true, kinds: ['steps', 'commands', 'tables', 'explainer', 'plan'] } })))
+    await waitFor(() => expect(save).toHaveBeenLastCalledWith({ on: true, kinds: ['steps', 'commands', 'tables', 'explainer', 'plan'] }))
 
     // Escape closes the list, not Settings.
     await fireEvent.keyDown(list.getByRole('checkbox', { name: /Plans/ }), { key: 'Escape' })

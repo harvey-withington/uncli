@@ -234,6 +234,7 @@ describe('the phone app', () => {
     render(MobileApp, { props: { backend } })
     await screen.findByRole('list', { name: 'Sessions' })
     await fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
+    await fireEvent.click(screen.getByRole('tab', { name: 'AI Providers' }))
     const section = within(document.getElementById('settings-signin') as HTMLElement)
     expect(section.getByRole('heading', { name: 'Claude Code on the PC' })).toBeInTheDocument()
     expect(section.getByText(/Signed in as you@example\.com/)).toBeInTheDocument()
@@ -254,6 +255,7 @@ describe('the phone app', () => {
     await screen.findByRole('list', { name: 'Sessions' })
     expect(document.querySelector('.server')?.textContent).toBe(SERVER)
     await fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
+    await fireEvent.click(screen.getByRole('tab', { name: 'Remote access' }))
     const box = screen.getByRole('textbox', { name: 'Nickname for the PC' })
     await fireEvent.change(box, { target: { value: 'Home PC' } })
     expect(document.querySelector('.server')?.textContent).toBe('Home PC')
@@ -262,12 +264,13 @@ describe('the phone app', () => {
     expect(document.querySelector('.server')?.textContent).toBe(SERVER)
   })
 
-  it('turns carrying on cut-off answers on and off from the phone, the one PC preference it may change', async () => {
+  it('turns carrying on cut-off answers on and off from the phone, one of the PC preferences it may change', async () => {
     const backend = phoneBackend()
     const set = vi.spyOn(backend, 'setResumeCutOff')
     render(MobileApp, { props: { backend } })
     await screen.findByRole('list', { name: 'Sessions' })
     await fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
+    await fireEvent.click(screen.getByRole('tab', { name: 'Application' }))
     const box = screen.getByRole('checkbox', { name: 'Carry on answers cut off by a restart' })
     expect(box).not.toBeChecked()
     expect(box).toHaveAccessibleDescription(/Answers you stopped yourself stay stopped/)
@@ -276,6 +279,42 @@ describe('the phone app', () => {
     await waitFor(() => expect(box).toBeChecked())
     // The PC's other preferences stay the PC's: no automatic updates box here.
     expect(screen.queryByRole('checkbox', { name: 'Check for updates automatically' })).toBeNull()
+  })
+
+  it('has the desktop\u2019s Settings tabs, less those with nothing for a phone, and remembers the last', async () => {
+    render(MobileApp, { props: { backend: phoneBackend() } })
+    await screen.findByRole('list', { name: 'Sessions' })
+    await fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
+    const tabs = screen.getAllByRole('tab')
+    expect(tabs.map(x => x.textContent)).toEqual(['General', 'Application', 'AI Providers', 'Remote access'])
+    expect(screen.getByRole('tab', { name: 'General' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('heading', { name: 'Appearance' })).toBeInTheDocument()
+    await fireEvent.keyDown(screen.getByRole('tab', { name: 'General' }), { key: 'ArrowRight' })
+    expect(screen.getByRole('tab', { name: 'Application' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('heading', { name: 'Updates' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Appearance' })).toBeNull()
+    expect(localStorage.getItem('uncli-settings-tab')).toBe('application')
+  })
+
+  it('sets summaries and Smart Bookmark from the phone, through calls of their own', async () => {
+    const backend = phoneBackend()
+    const smart = vi.spyOn(backend, 'setSmartBookmark')
+    const summary = vi.spyOn(backend, 'setAutoSummary')
+    const prefs = vi.spyOn(backend, 'setPreferences')
+    render(MobileApp, { props: { backend } })
+    await screen.findByRole('list', { name: 'Sessions' })
+    await fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
+    await fireEvent.click(screen.getByRole('tab', { name: 'General' }))
+    await fireEvent.change(screen.getByRole('combobox', { name: 'Summaries' }), { target: { value: 'long' } })
+    await waitFor(() => expect(summary).toHaveBeenCalledWith('long'))
+    await fireEvent.click(screen.getByRole('checkbox', { name: 'Bookmark useful answers automatically' }))
+    await waitFor(() => expect(smart).toHaveBeenCalledWith({ on: true, kinds: ['steps', 'commands', 'tables', 'explainer'] }))
+    const kinds = screen.getByRole('button', { name: /^Answers to bookmark:/ })
+    await waitFor(() => expect(kinds).toBeEnabled())
+    await fireEvent.click(kinds)
+    await fireEvent.click(within(screen.getByRole('group', { name: /^Answers to bookmark:/ })).getByRole('checkbox', { name: /Links and sources/ }))
+    await waitFor(() => expect(smart).toHaveBeenLastCalledWith({ on: true, kinds: ['steps', 'commands', 'tables', 'explainer', 'links'] }))
+    expect(prefs).not.toHaveBeenCalled() // the PC's other preferences stay the PC's
   })
 
   it('says when the server can\u2019t be reached', async () => {

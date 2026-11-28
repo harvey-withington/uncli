@@ -19,9 +19,9 @@ var pinnedMethods = []string{
 	"ListFolder", "MCPCallback", "MCPCancel", "MCPReconnect", "MCPSignIn",
 	"MCPSignOut", "MCPToggle", "MarkSafe", "MoveSafeEntry", "PageChanges", "Pages", "Pinned",
 	"PreviewClasses", "ProviderChannels", "ProviderStatus", "PushKey", "PushState", "PushSubscribe", "PushUnsubscribe", "Queue", "ReadArtifact",
-	"Rename", "Restart", "SafeList", "Search", "Send", "SendQueued", "SendWith", "SessionAllowlist", "SetBookmark",
+	"Rename", "Restart", "SafeList", "Search", "Send", "SendQueued", "SendWith", "SessionAllowlist", "SetAutoSummary", "SetBookmark",
 	"SetMode", "SetModel", "SetPinned", "SetPushNotifications", "SetResumeCutOff", "SetSafeEntry", "SetSafeLabel",
-	"SetShares", "SetSortOrder", "SetUnattended", "SignIn", "SubmitLoginCode", "SuggestedContainers", "SummarisePage", "Teach", "TestPush",
+	"SetShares", "SetSmartBookmark", "SetSortOrder", "SetUnattended", "SignIn", "SubmitLoginCode", "SuggestedContainers", "SummarisePage", "Teach", "TestPush",
 	"ToggleModifier", "Transcripts", "Unqueue", "UpdateStatus", "UploadLink", "Usage", "UsageReport",
 	"WatchFiles", "WatchRead",
 }

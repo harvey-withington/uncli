@@ -1004,9 +1004,11 @@ export interface Backend {
   archive(sessionId: string, on: boolean): Promise<SessionView> // archive (stops its CLI) or restore
   focus(sessionId: string): Promise<void>
   setPreferences(p: Preferences): Promise<Preferences>
-  // setResumeCutOff is the one preference a paired device may change:
-  // carrying on answers a restart cut off.
+  // The preferences a paired device may change, each on its own: carrying
+  // on answers a restart cut off, Smart Bookmark and automatic summaries.
   setResumeCutOff(on: boolean): Promise<Preferences>
+  setSmartBookmark(s: SmartBookmark): Promise<Preferences>
+  setAutoSummary(mode: AutoSummary): Promise<Preferences>
   setDecisionKey(key: string): Promise<void> // the decision model's API key; never read back
   hasDecisionKey(): Promise<boolean>
   testDecisionModel(): Promise<DecisionTest> // a sample question to the decision model

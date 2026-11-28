@@ -87,6 +87,7 @@ describe('the phone’s Settings', () => {
     render(MobileApp, { props: { backend } })
     await screen.findByRole('list', { name: 'Sessions' })
     await fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
+    await fireEvent.click(screen.getByRole('tab', { name: 'Application' }))
     const section = (await screen.findByRole('heading', { name: 'Updates' })).closest('section') as HTMLElement
     expect(within(section).getByText(/The PC runs UNCLI 0.3.0-alpha/)).toBeInTheDocument()
     // Not the PC's automatic box; only carrying on cut-off answers, the one it may change.

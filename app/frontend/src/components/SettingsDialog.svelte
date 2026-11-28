@@ -104,7 +104,7 @@
         {#if prefs}
           <EditorSection {prefs} {savePrefs} />
           <QuickSection {prefs} {savePrefs} />
-          <SmartBookmarkSection {prefs} {savePrefs} />
+          <SmartBookmarkSection />
         {/if}
       {:else if tab === 'application'}
         {#if prefs}

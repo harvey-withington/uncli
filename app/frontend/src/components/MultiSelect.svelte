@@ -26,7 +26,7 @@
   let open = $state(false)
   let button: HTMLButtonElement | undefined = $state()
   let list: HTMLElement | undefined = $state()
-  let place = $state({ left: 0, top: 0, width: 0, up: false })
+  let place = $state({ left: 0, top: 0, width: 0, up: false, narrow: false })
 
   // Below the button, or above it when there's no room below.
   function measure() {
@@ -35,13 +35,15 @@
     const below = innerHeight - r.bottom
     const want = Math.min(420, 44 * options.length + 12)
     const up = below < want + 12 && r.top > below
-    place = { left: r.left, top: up ? r.top - 4 : r.bottom + 4, width: r.width, up }
+    place = { left: r.left, top: up ? r.top - 4 : r.bottom + 4, width: r.width, up, narrow: innerWidth < 600 }
   }
 
   async function show() {
     measure()
     open = true
     await tick()
+    // Kept on screen: a list wider than the room right of the button moves left.
+    if (list) place.left = Math.max(8, Math.min(place.left, innerWidth - 8 - list.offsetWidth))
     list?.querySelector<HTMLInputElement>('input')?.focus()
   }
 
@@ -105,6 +107,7 @@
       style:left="{place.left}px"
       style:top="{place.top}px"
       style:min-width="{place.width}px"
+      style:width={place.narrow ? `${place.width}px` : undefined}
     >
       {#each options as o (o.value)}
         <label class="opt">
@@ -146,6 +149,7 @@
     position: fixed;
     z-index: 60;
     max-height: 420px;
+    max-width: calc(100vw - 16px);
     overflow: auto;
     padding: var(--space-1);
     border: 1px solid var(--border-strong);
@@ -180,5 +184,18 @@
     color: var(--text-muted);
     font-size: var(--text-xs);
     line-height: 1.3;
+  }
+  /* Fingers: rows and the button tall enough to tap. */
+  @media (pointer: coarse) {
+    .trigger,
+    .opt {
+      min-height: 44px;
+    }
+    .opt {
+      align-items: center;
+    }
+    .opt input {
+      margin-top: 0;
+    }
   }
 </style>

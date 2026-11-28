@@ -2,20 +2,27 @@
   import AppearanceSection from '../components/AppearanceSection.svelte'
   import Modal from '@uncli/chat/components/Modal.svelte'
   import SignInSection from '../components/SignInSection.svelte'
+  import SmartBookmarkSection from '../components/SmartBookmarkSection.svelte'
+  import SummarySection from '../components/SummarySection.svelte'
   import UpdateSection from '../components/UpdateSection.svelte'
   import { t } from '@uncli/chat/lib/i18n.svelte'
   import type { Snippet } from 'svelte'
   import { useShell } from '@uncli/chat/lib/shell.svelte'
+  import { PHONE_TABS, loadSettingsTab, nextTab, saveSettingsTab, type SettingsTab } from '../lib/settings'
+  import { providerOf } from '@uncli/chat/lib/api'
+  import { useApp } from '../lib/context'
 
   const shell = useShell()
 
-  // The phone's Settings: this device and the server it's paired with,
-  // its look, what it's told about (notifications, from the slot), the
-  // PC's CLI sign-in (Sign in again: decision 0034), the PC's updates
-  // (Check now, Update now: decision 0025), and
-  // Forget this device, which drops its token here (the server keeps it
-  // listed until it's revoked there). The server's nickname, if any, is
-  // shown instead of its address everywhere but here.
+  // The phone's Settings, in the desktop's tabs (lib/settings.ts, PHONE_TABS)
+  // along the top: General (its look, summaries and Smart Bookmark, the
+  // PC's preferences it may change), Application (what it's told about:
+  // notifications, from the slot; the PC's updates, decision 0025), AI
+  // Providers (the PC's CLI sign-in: Sign in again, decision 0034) and
+  // Remote access (this device and the server it's paired with, its
+  // nickname, and Forget this device, which drops its token here; the
+  // server keeps it listed until it's revoked there). The server's
+  // nickname, if any, is shown instead of its address everywhere but here.
 
   interface Props {
     server: string
@@ -30,6 +37,28 @@
 
   let { server, nickname, onrename, deviceName, version, onforget, onclose, notifications }: Props = $props()
 
+  const app = useApp()
+  // AI Providers only when the PC's CLI signs in by link, which the phone can do.
+  const shown = (link: boolean) => PHONE_TABS.filter(k => k !== 'providers' || link)
+  const tabs = $derived(shown(providerOf(app.boot)?.signIn === 'link'))
+  let tab = $state<SettingsTab>(loadSettingsTab(shown(providerOf(app.boot)?.signIn === 'link')))
+  let panel: HTMLElement | undefined = $state()
+
+  function choose(next: SettingsTab) {
+    tab = next
+    saveSettingsTab(next)
+    panel?.scrollTo?.({ top: 0 })
+  }
+
+  // ← / → / Home / End move between the tabs (one tab stop).
+  function onkeydown(e: KeyboardEvent) {
+    const next = nextTab(tabs, tab, e.key, true)
+    if (!next) return
+    e.preventDefault()
+    choose(next)
+    ;(e.currentTarget as HTMLElement).querySelector<HTMLElement>(`[data-tab="${next}"]`)?.focus()
+  }
+
   async function forget() {
     const ok = await shell.confirm({ title: t('mobile.forgetTitle'), message: t('mobile.forgetBody', { server: nickname || server }), confirmLabel: t('mobile.forget'), danger: true })
     if (ok) onforget()
@@ -37,39 +66,102 @@
 </script>
 
 <Modal title={t('mobile.settings')} width={480} {onclose}>
-  <section>
-    <h3>{t('mobile.thisDevice')}</h3>
-    <dl>
-      <dt>{t('mobile.deviceName')}</dt>
-      <dd>{deviceName || '–'}</dd>
-      <dt>{t('mobile.server')}</dt>
-      <dd>{server}</dd>
-      <dt>{t('mobile.serverVersion')}</dt>
-      <dd>{version || '–'}</dd>
-    </dl>
-  </section>
-  {@render notifications?.()}
-  <SignInSection />
-  <UpdateSection />
-  <AppearanceSection />
-  <section>
-    <h3>{t('mobile.pairing')}</h3>
-    <label class="field">
-      <span>{t('mobile.nickname')}</span>
-      <input class="input" value={nickname} onchange={e => onrename(e.currentTarget.value)} maxlength="40" autocomplete="off" placeholder={t('mobile.nicknamePlaceholder')} aria-describedby="nickname-hint" />
-    </label>
-    <p class="muted" id="nickname-hint">{t('mobile.nicknameHint')}</p>
-    <p class="muted">{t('mobile.forgetHint')}</p>
-    <button class="btn danger-outline" onclick={forget}>{t('mobile.forget')}</button>
-  </section>
+  <div class="tabs" role="tablist" aria-label={t('settings.tabs')} tabindex="-1" {onkeydown}>
+    {#each tabs as k (k)}
+      <button
+        role="tab"
+        data-tab={k}
+        id="settings-tab-{k}"
+        aria-selected={tab === k}
+        aria-controls="settings-panel"
+        tabindex={tab === k ? 0 : -1}
+        class:on={tab === k}
+        onclick={() => choose(k)}
+      >{t(`settings.tab.${k}`)}</button>
+    {/each}
+  </div>
+  <div class="panel" id="settings-panel" role="tabpanel" aria-labelledby="settings-tab-{tab}" tabindex="-1" bind:this={panel}>
+    {#if tab === 'general'}
+      <AppearanceSection />
+      <SummarySection />
+      <SmartBookmarkSection />
+    {:else if tab === 'application'}
+      {@render notifications?.()}
+      <UpdateSection />
+    {:else if tab === 'providers'}
+      <SignInSection />
+    {:else}
+      <section>
+        <h3>{t('mobile.thisDevice')}</h3>
+        <dl>
+          <dt>{t('mobile.deviceName')}</dt>
+          <dd>{deviceName || '–'}</dd>
+          <dt>{t('mobile.server')}</dt>
+          <dd>{server}</dd>
+          <dt>{t('mobile.serverVersion')}</dt>
+          <dd>{version || '–'}</dd>
+        </dl>
+      </section>
+      <section>
+        <h3>{t('mobile.pairing')}</h3>
+        <label class="field">
+          <span>{t('mobile.nickname')}</span>
+          <input class="input" value={nickname} onchange={e => onrename(e.currentTarget.value)} maxlength="40" autocomplete="off" placeholder={t('mobile.nicknamePlaceholder')} aria-describedby="nickname-hint" />
+        </label>
+        <p class="muted" id="nickname-hint">{t('mobile.nicknameHint')}</p>
+        <p class="muted">{t('mobile.forgetHint')}</p>
+        <button class="btn danger-outline" onclick={forget}>{t('mobile.forget')}</button>
+      </section>
+    {/if}
+  </div>
 </Modal>
 
 <style>
+  /* The tabs along the top, sharing the width; sideways scrolling only
+     if a translation can't fit. */
+  .tabs {
+    display: flex;
+    gap: 0;
+    margin: 0 0 var(--space-3);
+    overflow-x: auto;
+    scrollbar-width: none;
+    border-bottom: 1px solid var(--border);
+  }
+  .tabs button {
+    flex: 1 0 auto;
+    min-height: 44px;
+    padding: 0 6px;
+    border: none;
+    border-bottom: 2px solid transparent;
+    background: none;
+    color: var(--text-muted);
+    font-size: var(--text-sm);
+    white-space: nowrap;
+  }
+  .tabs button.on {
+    color: var(--accent);
+    border-bottom-color: var(--accent);
+    font-weight: 500;
+  }
+  .panel {
+    /* One height for every tab, so switching doesn't make the sheet jump;
+       a tab longer than that scrolls. */
+    height: min(560px, calc(100dvh - 230px));
+    overflow-x: hidden;
+    overflow-y: auto;
+    outline: none;
+  }
   section + section,
   :global(section) + section {
     margin-top: var(--space-5);
     padding-top: var(--space-4);
     border-top: 1px solid var(--border);
+  }
+  /* The first section of a tab needs no divider above it. */
+  .panel > :global(section:first-child) {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
   }
   h3 {
     margin: 0 0 var(--space-2);

@@ -1,23 +1,26 @@
 <script lang="ts">
-  import type { Preferences, SmartBookmark, SmartKind } from '@uncli/chat/lib/api'
+  import type { SmartBookmark, SmartKind } from '@uncli/chat/lib/api'
   import { t } from '@uncli/chat/lib/i18n.svelte'
   import { SMART_DEFAULT, SMART_KINDS, kindList, toggled } from '@uncli/chat/lib/smartmark'
+  import { useShell } from '@uncli/chat/lib/shell.svelte'
+  import { useApp } from '../lib/context'
   import MultiSelect from './MultiSelect.svelte'
 
   // Settings → General → Smart Bookmark: finished pages of the kinds ticked
   // bookmark themselves (internal/smartmark), with why on the bookmark's
-  // tooltip. A switch, and the kinds in one dropdown of checkboxes.
-  interface Props {
-    prefs: Preferences
-    savePrefs: (next: Preferences) => Promise<boolean>
-  }
-
-  let { prefs, savePrefs }: Props = $props()
-  const smart = $derived(prefs.smartBookmark ?? SMART_DEFAULT)
+  // tooltip. A switch, and the kinds in one dropdown of checkboxes. Saved
+  // through its own call, so the phone's Settings has it too.
+  const app = useApp()
+  const shell = useShell()
+  const smart = $derived(app.boot?.preferences.smartBookmark ?? SMART_DEFAULT)
   const options = $derived(SMART_KINDS.map(k => ({ value: k, label: t(`smart.kind.${k}`), hint: t(`smart.hint.${k}`) })))
 
-  function save(next: SmartBookmark) {
-    void savePrefs({ ...prefs, smartBookmark: next })
+  async function save(next: SmartBookmark) {
+    try {
+      app.patchBoot({ preferences: await app.backend.setSmartBookmark($state.snapshot(next)) }) // plain data, not reactive proxies
+    } catch (e) {
+      shell.toast(String(e), 'error')
+    }
   }
 </script>
 
@@ -64,7 +67,7 @@
   }
   .grid {
     display: grid;
-    grid-template-columns: auto 1fr;
+    grid-template-columns: auto minmax(0, 1fr);
     gap: var(--space-2) var(--space-3);
     align-items: center;
     margin-top: var(--space-3);

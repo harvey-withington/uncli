@@ -79,10 +79,15 @@
   }
   .grid {
     display: grid;
-    grid-template-columns: auto 1fr;
+    grid-template-columns: fit-content(40%) minmax(0, 1fr);
     gap: var(--space-2) var(--space-3);
     align-items: center;
     font-size: var(--text-sm);
+  }
+  /* A select as wide as its column, not its longest option (the phone). */
+  .grid select {
+    width: 100%;
+    min-width: 0;
   }
   .file {
     display: flex;

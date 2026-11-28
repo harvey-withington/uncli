@@ -63,19 +63,23 @@ var rpcMethods = []string{
 	"PushKey", "PushState", "PushSubscribe", "PushUnsubscribe", "SetPushNotifications", "TestPush",
 	// UNCLI's own updates (decision 0025): the phone can start one, as a
 	// session on the PC could.
-	"UpdateStatus", "CheckForUpdates", "InstallUpdate", "SetResumeCutOff",
+	"UpdateStatus", "CheckForUpdates", "InstallUpdate",
+	// The preferences for how answers are kept and read (app/api.go).
+	"SetResumeCutOff", "SetSmartBookmark", "SetAutoSummary",
 }
 
 // EmbeddedMethods is what a host's own UNCLI offers its page (decision
 // 0027): a paired device's methods, less push notifications (the host
 // notifies its users itself), UNCLI's updates (the host ships its UNCLI
-// with its own releases) and containers (they belong to the whole Windows
+// with its own releases), the PC's preferences (the host's are its own to
+// set) and containers (they belong to the whole Windows
 // user, not one host), plus setting up the CLIs: the host's page is its
 // users' only way to install and sign in to them.
 func EmbeddedMethods() []string {
 	m := slices.DeleteFunc(slices.Clone(rpcMethods), func(m string) bool {
 		return strings.HasPrefix(m, "Push") || m == "SetPushNotifications" || m == "TestPush" ||
-			m == "UpdateStatus" || m == "CheckForUpdates" || m == "InstallUpdate" || m == "SetResumeCutOff" ||
+			m == "UpdateStatus" || m == "CheckForUpdates" || m == "InstallUpdate" ||
+			m == "SetResumeCutOff" || m == "SetSmartBookmark" || m == "SetAutoSummary" ||
 			m == "SuggestedContainers" || m == "ImportContainer" || m == "BuildContainer"
 	})
 	for _, s := range setupMethods {

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { loadSettingsTab, nextTab, saveSettingsTab, tabOf, tabsFor } from './settings'
+import { PHONE_TABS, loadSettingsTab, nextTab, saveSettingsTab, tabOf, tabsFor } from './settings'
 
 describe('settings tabs', () => {
   afterEach(() => localStorage.clear())
@@ -36,5 +36,11 @@ describe('settings tabs', () => {
     expect(nextTab(tabs, 'approvals', 'End')).toBe('containers')
     expect(nextTab(tabs, 'containers', 'Home')).toBe('general')
     expect(nextTab(tabs, 'general', 'ArrowLeft')).toBeNull()
+  })
+
+  it("moves along the phone's tabs with ← and →", () => {
+    expect(nextTab(PHONE_TABS, 'general', 'ArrowRight', true)).toBe('application')
+    expect(nextTab(PHONE_TABS, 'general', 'ArrowLeft', true)).toBe('remote')
+    expect(nextTab(PHONE_TABS, 'general', 'ArrowDown', true)).toBeNull()
   })
 })

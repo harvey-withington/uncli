@@ -152,6 +152,8 @@ export function remoteBackend(tr: Transport): Backend {
     focus: s => call('Focus', s),
     setPreferences: only('setPreferences'),
     setResumeCutOff: on => call('SetResumeCutOff', on),
+    setSmartBookmark: s => call('SetSmartBookmark', s),
+    setAutoSummary: m => call('SetAutoSummary', m),
     setDecisionKey: only('setDecisionKey'),
     hasDecisionKey: () => call('HasDecisionKey'),
     testDecisionModel: only('testDecisionModel'),

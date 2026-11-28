@@ -127,6 +127,8 @@ export function wailsBackend(): Backend {
     focus: id => call('Focus', id),
     setPreferences: p => call('SetPreferences', p),
     setResumeCutOff: on => call('SetResumeCutOff', on),
+    setSmartBookmark: s => call('SetSmartBookmark', s),
+    setAutoSummary: m => call('SetAutoSummary', m),
     setDecisionKey: k => call('SetDecisionKey', k),
     hasDecisionKey: () => call('HasDecisionKey'),
     testDecisionModel: () => call('TestDecisionModel'),

@@ -11,9 +11,9 @@
   // there's one. A development build says it's updated another way. The
   // phone's Settings has it without prefs: the PC's version, Check now and
   // Update now, but not the automatic box (the PC's preferences are set at
-  // the PC); it does have "Carry on answers cut off by a restart", the one
-  // the phone may change (on the desktop it's under Tray and startup), since
-  // the phone is where a cut-off answer gets noticed.
+  // the PC); it does have "Carry on answers cut off by a restart", one of
+  // the few the phone may change (on the desktop it's under Tray and
+  // startup), since the phone is where a cut-off answer gets noticed.
 
   interface Props {
     prefs?: Preferences
