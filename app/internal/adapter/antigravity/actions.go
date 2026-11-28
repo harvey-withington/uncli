@@ -14,7 +14,9 @@ import (
 // seen are read defensively and fall back to "other", which prompts. 1.5.6
 // calls read_file and write_file (and has edit_file) where 1.3.1 called
 // view_file and write_to_file, though init still lists the old names; both
-// are known.
+// are known. 1.5.19 calls update_steps (its own step list, {"steps":
+// [{"title","status"}]}) around the others, through the hook too, though
+// init doesn't list it.
 
 var toolKinds = map[string]string{
 	"run_command": core.ActShell,
@@ -28,6 +30,7 @@ var toolKinds = map[string]string{
 	"invoke_subagent": core.ActAgent, "define_subagent": core.ActAgent, "manage_subagents": core.ActAgent, "browser_subagent": core.ActAgent,
 	"send_message": core.ActInternal, "wait": core.ActInternal, "wait_5_seconds": core.ActInternal, "finish": core.ActInternal,
 	"manage_task": core.ActInternal, "manage_inbox": core.ActInternal, "list_permissions": core.ActInternal,
+	"update_steps": core.ActInternal,
 }
 
 // shellDialect is the shell run_command uses: PowerShell on Windows

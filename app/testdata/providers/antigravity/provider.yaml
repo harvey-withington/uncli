@@ -10,13 +10,13 @@ account: Google
 signin: elsewhere
 
 install:
-  pinned: 1.5.9
+  pinned: 1.5.19
   binary: agy
   builds:
-    1.5.9:
+    1.5.19:
       windows/amd64:
-        url: https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.9-4515810895593472/windows-x64/cli_windows_x64.exe
-        sha512: 539a9415a686d9ec45f5c59fe7d32c485c6fa9abaea50208ae8ede4ed3622b9fb2bfd6680c87dc52344981172a96ddacb261ff4231276b5572fb5b62a9b0221e
+        url: https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.19-4821414830800896/windows-x64/cli_windows_x64.exe
+        sha512: 122ce5ed90a0f0ec8a87fd3383e167ba4ab39afeb40ed8a302393f5da74c62883d915efa9fe8071eb2f00b37a1384354225b230ff345fac8d9d5bf70983ce1b8
   # The latest build, as the CLI's own installer finds it.
   latest:
     url: https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/{platform}.json
@@ -132,6 +132,7 @@ tools:
     manage_task: internal
     manage_inbox: internal
     list_permissions: internal
+    update_steps: internal
   command: [CommandLine]
   path: [AbsolutePath, TargetFile, File, FilePath, Path, DirectoryPath, SearchPath, SearchDirectory]
   mcp: {server: [ServerName, Server], tool: [ToolName, Tool, Name]}

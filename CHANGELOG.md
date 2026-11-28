@@ -4,16 +4,19 @@ What changed in each release of UNCLI, newest first. The release workflow
 publishes a version's section as its release notes, so each heading is
 `## <version>` exactly as tagged, without the v.
 
-## Unreleased
+## 0.15.0-alpha
 
-- **No prompt-level line under the header.** The line saying when Claude prompts you (and the one for Unattended) repeated the buttons right beside it. The buttons' tooltips say what they do; on the phone, Options says it in a line under the switch, and while Options is closed its button carries a small ⚡ for Never and ☕ for Unattended.
+Large pastes as placeholders, paste as an attachment, recent folders in New session, a more compact question card, clearer container errors, and newer CLIs.
+
+- **No prompt-level line under the header.** The line saying when the AI prompts you (and the one for Unattended) repeated the buttons right beside it. The buttons' tooltips say what they do; on the phone, Options says it in a line under the switch, and while Options is closed its button carries a small ⚡ for Never and ☕ for Unattended.
 - **Large pastes show as a placeholder.** Pasting a big block of text (a log, a stack trace, a data file: 20 lines or 2,000 characters) puts "[Pasted text #1 · 240 lines]" in the message box instead of the text, and the page shows "Pasted text · 240 lines", which opens to the text. The message still carries the text where you pasted it, marked as pasted for the AI. The placeholder in the box is one block: deleting into it deletes the whole paste, and typing inside it types after it. Ctrl+Shift+V pastes it as text, as before. On the phone too.
-- **Paste as an attachment: Ctrl+Alt+V.** Attaches the clipboard's text as a text document instead, as Claude Desktop sends one. With a CLI that can't take documents (Antigravity, the plugin CLIs), its text goes at the end of the message, and dropped text files now work with those CLIs too.
+- **Paste as an attachment: Ctrl+Alt+V.** Attaches the clipboard's text as a text document instead. With a CLI that can't take documents (Antigravity, the plugin CLIs), its text goes at the end of the message, and dropped text files now work with those CLIs too.
 - **Recent folders in New session.** Above the folder and Choose…, the folders you used last on that PC (up to five, by name; hover for the full path). One click chooses one.
 - **A more compact question card.** When the AI asks you questions, the card uses smaller type, puts "Other" beside the options instead of on a row of its own, and ticks each question once it's answered.
 - A container WSL no longer has (a rebuild that stopped between removing the old distro and importing the new one, say) says so and to build it in Settings → Containers, instead of WSL's generic "If this error was unexpected…" line; other WSL errors show what WSL said went wrong rather than only that line. Removing such a container works too.
 - Rebuilding a container asks first, saying it stops the container's sessions and removes it before building it again (a few minutes; quitting UNCLI meanwhile leaves it unbuilt). A session started while its container is being built says so, rather than failing with WSL's error.
 - Quitting UNCLI from the tray while a container is being built asks first, since it stops the build and leaves the container unbuilt. Each build's steps and outcome are written to `logs\containers.log` in UNCLI's folder (`%AppData%\uncli`), and why the last build failed, including UNCLI quitting in the middle of it, still shows in Settings → Containers after UNCLI restarts.
+- **Newer CLIs.** UNCLI now runs Claude Code 2.1.332 (was 2.1.325) and the Antigravity CLI 1.5.19 (was 1.5.9), downloaded and checked as before. Antigravity 1.5.19 keeps a step list of its own as it works; updating it never asks for approval.
 
 ## 0.14.0-alpha
 

@@ -91,7 +91,12 @@ apply changes.
 ## Use
 
 - **New session** (Ctrl+N): pick Chat, Co-work (a folder) or Code (a
-  repository), the AI provider and a model.
+  repository), the AI provider and a model. The folders you used last on
+  that PC are a click away above Choose….
+- **Large pastes** (20 lines or 2,000 characters) show as a placeholder in
+  the message box and as "Pasted text · N lines" on the page, which opens to
+  the text; the message still carries it. Ctrl+Shift+V pastes as plain
+  text, and Ctrl+Alt+V attaches it as a text document.
 - **Chat** reads none of your CLI settings or instructions. Each chat can
   still use your MCP servers (the ones added for the CLI everywhere,
   `claude mcp add -s user`) and claude.ai connectors, and your skills: tick
@@ -109,8 +114,9 @@ apply changes.
   → AI Providers installs each one's pinned CLI and says whether it's
   signed in. The Antigravity CLI uses the Google sign-in of the Antigravity
   app on the same computer. Its tool calls are approved on the same cards
-  through a hook UNCLI gives it (decision 0012); it can't be sent files,
-  and stopping an answer stops its process.
+  through a hook UNCLI gives it (decision 0012); it can't be sent images
+  or PDFs (a text file goes at the end of the message), and stopping an
+  answer stops its process.
 - **Provider plugins** add more CLIs without code: a `provider.yaml` in the
   config folder's `providers/<id>/` describes the CLI, and UNCLI runs it
   (decision 0013, [docs/PLUGINS.md](docs/PLUGINS.md)). A plugin does nothing

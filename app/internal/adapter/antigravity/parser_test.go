@@ -112,18 +112,23 @@ func TestToolsThroughTheHook(t *testing.T) {
 	evs := parseFixture(t, "tools-hook-allow")
 	conv := of[core.SessionReady](t, evs, core.EvSessionReady)[0].ProviderSID
 	started := of[core.ToolStarted](t, evs, core.EvToolStarted)
-	names := []string{}
-	for _, s := range started {
-		names = append(names, s.Name)
+	// 1.5.19 updates its own step list (update_steps) around each tool.
+	names, at := []string{}, map[string]int{}
+	for i, s := range started {
+		if s.Name != "update_steps" {
+			names = append(names, s.Name)
+			at[s.Name] = i
+		}
 	}
-	if strings.Join(names, ",") != "read_file,write_file,run_command" || started[2].ID != ToolID(conv, 6) {
+	if strings.Join(names, ",") != "read_file,write_file,run_command" {
 		t.Fatalf("started = %+v", started)
 	}
-	if started[2].Summary != "Get-Content colour.txt" {
-		t.Errorf("summary = %q", started[2].Summary)
+	shellStep := started[at["run_command"]]
+	if shellStep.ID != ToolID(conv, 9) || shellStep.Summary != "Get-Content colour.txt" {
+		t.Errorf("run_command = %+v", shellStep)
 	}
 	fin := of[core.ToolFinished](t, evs, core.EvToolFinished)
-	if len(fin) != 3 || !fin[0].OK || !fin[2].OK || !strings.Contains(fin[2].Output, "teal") {
+	if len(fin) != len(started) || !fin[at["read_file"]].OK || !fin[at["run_command"]].OK || !strings.Contains(fin[at["run_command"]].Output, "teal") {
 		t.Errorf("finished = %+v", fin)
 	}
 	files := of[core.FileTouched](t, evs, core.EvFileTouched)
@@ -131,10 +136,14 @@ func TestToolsThroughTheHook(t *testing.T) {
 		t.Errorf("files = %+v", files)
 	}
 
-	// The hook's calls name the same steps, so a card belongs to its tool.
+	// The hook's calls name the same steps, so a card belongs to its tool;
+	// the step list is the CLI's own, so it never asks.
 	calls := readHookCalls(t, "tools-hook-allow")
+	if len(calls) != len(started) {
+		t.Fatalf("%d hook calls for %d tools", len(calls), len(started))
+	}
 	a := &Adapter{}
-	want := map[string]string{"read_file": core.ActRead, "write_file": core.ActWrite, "run_command": core.ActShell}
+	want := map[string]string{"read_file": core.ActRead, "write_file": core.ActWrite, "run_command": core.ActShell, "update_steps": core.ActInternal}
 	for i, raw := range calls {
 		c, err := a.ReadHook(EventPreTool, raw)
 		if err != nil {
@@ -145,15 +154,14 @@ func TestToolsThroughTheHook(t *testing.T) {
 			t.Errorf("call %d = %+v (stream id %s)", i, ap, started[i].ID)
 		}
 	}
-	shell, _ := a.ReadHook(EventPreTool, calls[2])
+	shell, _ := a.ReadHook(EventPreTool, calls[at["run_command"]])
 	if shell.Approval.Action.Command != "Get-Content colour.txt" || (runtime.GOOS == "windows" && shell.Approval.Action.Dialect != "powershell") {
 		t.Errorf("shell = %+v", shell.Approval.Action)
 	}
-	if write, _ := a.ReadHook(EventPreTool, calls[1]); write.Approval.Action.Path != `C:\uncli-spike\colour.txt` {
+	if write, _ := a.ReadHook(EventPreTool, calls[at["write_file"]]); write.Approval.Action.Path != `C:\uncli-spike\colour.txt` {
 		t.Errorf("write = %+v", write.Approval.Action)
 	}
 }
-
 func TestDeniedByTheHook(t *testing.T) {
 	evs := parseFixture(t, "tools-hook-deny")
 	fin := of[core.ToolFinished](t, evs, core.EvToolFinished)

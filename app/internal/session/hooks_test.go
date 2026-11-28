@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -89,6 +90,35 @@ func newAgyHarness(t *testing.T, profileID string) *agyHarness {
 	return h
 }
 
+// call is the first recorded hook call for a tool. The CLI calls its own
+// tools (update_steps) between the ones a test is about, so calls are found
+// by name, not position.
+func (h *agyHarness) call(tool string) json.RawMessage {
+	h.t.Helper()
+	for _, c := range h.calls {
+		var in struct {
+			ToolCall struct{ Name string } `json:"toolCall"`
+		}
+		if json.Unmarshal(c, &in) == nil && in.ToolCall.Name == tool {
+			return c
+		}
+	}
+	h.t.Fatalf("no recorded hook call for %s", tool)
+	return nil
+}
+
+// step is the stream's step index for a tool's first hook call.
+func (h *agyHarness) step(tool string) string {
+	h.t.Helper()
+	var in struct {
+		StepIdx int `json:"stepIdx"`
+	}
+	if err := json.Unmarshal(h.call(tool), &in); err != nil {
+		h.t.Fatal(err)
+	}
+	return strconv.Itoa(in.StepIdx)
+}
+
 // start sends the turn and waits until its shell command is running.
 func (h *agyHarness) start() {
 	h.t.Helper()
@@ -158,10 +188,10 @@ func TestHookAskedOnACard(t *testing.T) {
 		t.Fatal(err)
 	}
 	h.start()
-	res := h.ask(0, antigravity.EventPreTool, h.calls[1])
+	res := h.ask(0, antigravity.EventPreTool, h.call("write_file"))
 	v := h.until(func(v View) bool { return len(v.Approvals) == 1 }, "no card")
 	a := v.Approvals[0]
-	if a.Tool != "write_file" || a.Action.Path != `C:\uncli-spike\colour.txt` || !strings.HasSuffix(a.ToolUseID, ":4") {
+	if a.Tool != "write_file" || a.Action.Path != `C:\uncli-spike\colour.txt` || !strings.HasSuffix(a.ToolUseID, ":"+h.step("write_file")) {
 		t.Errorf("card = %+v", a)
 	}
 	if err := h.m.Answer(h.id, a.RequestID, Allow, ""); err != nil {
@@ -189,7 +219,7 @@ func TestHookDeniedOnACard(t *testing.T) {
 		t.Fatal(err)
 	}
 	h.start()
-	res := h.ask(0, antigravity.EventPreTool, h.calls[1])
+	res := h.ask(0, antigravity.EventPreTool, h.call("write_file"))
 	v := h.until(func(v View) bool { return len(v.Approvals) == 1 }, "no card")
 	if err := h.m.Answer(h.id, v.Approvals[0].RequestID, Deny, ""); err != nil {
 		t.Fatal(err)
@@ -201,14 +231,14 @@ func TestHookDeniedOnACard(t *testing.T) {
 }
 
 // Reading runs at every level without a card: a file, and a command that
-// only reads.
+// only reads; so does the CLI's own step list (update_steps, 1.5.19).
 func TestHookSafeRunsUnasked(t *testing.T) {
 	h := newAgyHarness(t, "code")
 	if _, err := h.m.SetMode(h.id, ModeAlways); err != nil {
 		t.Fatal(err)
 	}
 	h.start()
-	for _, call := range []json.RawMessage{h.calls[0], h.calls[2]} {
+	for _, call := range []json.RawMessage{h.call("read_file"), h.call("run_command"), h.call("update_steps")} {
 		out, code := wait(t, h.ask(0, antigravity.EventPreTool, call))
 		if code != "0" || out != `{"decision":"allow"}` {
 			t.Errorf("hook printed %q, exit %s", out, code)
@@ -227,7 +257,7 @@ func TestHookReleasedWhenStopped(t *testing.T) {
 		t.Fatal(err)
 	}
 	h.start()
-	res := h.ask(0, antigravity.EventPreTool, h.calls[1])
+	res := h.ask(0, antigravity.EventPreTool, h.call("write_file"))
 	h.until(func(v View) bool { return len(v.Approvals) == 1 }, "no card")
 	if err := h.m.Interrupt(h.id); err != nil {
 		t.Fatal(err)
@@ -235,7 +265,7 @@ func TestHookReleasedWhenStopped(t *testing.T) {
 	if out, _ := wait(t, res); !strings.Contains(out, `"decision":"deny"`) {
 		t.Errorf("hook printed %q", out)
 	}
-	if out, code := wait(t, h.ask(0, antigravity.EventPreTool, h.calls[0])); code != "1" || out != "" {
+	if out, code := wait(t, h.ask(0, antigravity.EventPreTool, h.call("read_file"))); code != "1" || out != "" {
 		t.Errorf("after stopping: %q, exit %s", out, code)
 	}
 }
