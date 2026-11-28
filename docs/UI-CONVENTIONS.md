@@ -55,8 +55,8 @@ A path below (`lib/actions.ts`, `styles/theme.css`) is in whichever of the two h
   turn as chips (files copied in Explorer and pasted there too, and pasted
   screenshots; folders and files that can't be attached go in as their path,
   with a note saying why), a folder anywhere
-  else starts a new session there. A large paste (20 lines or 2,000
-  characters; `lib/pastedtext.ts`) shows as a placeholder instead of its
+  else starts a new session there. A large paste (5 lines or 500 characters;
+  `lib/pastedtext.ts`) shows as a placeholder instead of its
   text: with Ctrl+V the box gets a token "[Pasted text #n · N lines]" and,
   on Send, the message carries the text where the token was, wrapped in
   `<pasted-text lines="N">…</pasted-text>`; wherever a question shows

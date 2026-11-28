@@ -12,9 +12,10 @@ describe('pasted text', () => {
 
   it('takes a paste long in lines or characters as large, not a sentence or a short snippet', () => {
     expect(isLargePaste('Fix the parser test.')).toBe(false)
-    expect(isLargePaste('a\n'.repeat(19))).toBe(false)
-    expect(isLargePaste('a\n'.repeat(20))).toBe(true)
-    expect(isLargePaste('x'.repeat(2000))).toBe(true)
+    expect(isLargePaste('a\n'.repeat(4))).toBe(false)
+    expect(isLargePaste('a\n'.repeat(5))).toBe(true)
+    expect(isLargePaste('x'.repeat(499))).toBe(false)
+    expect(isLargePaste('x'.repeat(500))).toBe(true)
   })
 
   it('sends a paste in the message, wrapped, where its token was; a token without a paste stays', () => {

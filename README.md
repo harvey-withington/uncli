@@ -93,7 +93,7 @@ apply changes.
 - **New session** (Ctrl+N): pick Chat, Co-work (a folder) or Code (a
   repository), the AI provider and a model. The folders you used last on
   that PC are a click away above Choose….
-- **Large pastes** (20 lines or 2,000 characters) show as a placeholder in
+- **Large pastes** (5 lines or 500 characters) show as a placeholder in
   the message box and as "Pasted text · N lines" on the page, which opens to
   the text; the message still carries it. Ctrl+Shift+V pastes as plain
   text, and Ctrl+Alt+V attaches it as a text document.

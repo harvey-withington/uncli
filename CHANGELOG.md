@@ -6,6 +6,7 @@ publishes a version's section as its release notes, so each heading is
 
 ## Unreleased
 
+- A smaller paste now shows as a placeholder in the message box: 5 lines or 500 characters (it was 20 lines or 2,000 characters).
 - **Settings has an Application tab.** Notifications, Tray and startup, and Updates moved there from General, which keeps Appearance, Editor and Quick tasks.
 
 ## 0.15.0-alpha
