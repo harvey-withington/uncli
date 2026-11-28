@@ -81,6 +81,7 @@ type Session struct {
 	// for Smart Bookmark as the page closes (smartBookmarkLocked).
 	planned      bool
 	userMarked   bool
+	finalAt      int // where the open page's last text block starts in its answer
 	interrupting *time.Timer
 	lastMods     []string // modifiers sent with the previous turn
 	lastSeq      int
@@ -643,7 +644,7 @@ func (s *Session) closePage(status, errText string) {
 		}
 	}
 	s.smartBookmarkLocked(p)
-	s.planned, s.userMarked = false, false
+	s.planned, s.userMarked, s.finalAt = false, false, 0
 	s.savePage()
 	if t := s.files; t != nil && t.tools {
 		go s.finishFiles(t, p)
@@ -827,6 +828,7 @@ func (s *Session) handle(gen int, ev core.Event) {
 			if s.page.AnswerMD != "" {
 				s.page.AnswerMD += "\n\n"
 			}
+			s.finalAt = len(s.page.AnswerMD)
 			s.page.AnswerMD += b.Text
 			s.savePage()
 		}

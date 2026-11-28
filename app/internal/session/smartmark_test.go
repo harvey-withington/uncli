@@ -54,6 +54,21 @@ func TestSmartBookmark(t *testing.T) {
 	if p := closeAs("done", "| a | b |\n|---|---|\n\n"+strings.Repeat("word ", 50), false, false); p.Bookmarked {
 		t.Error("bookmarked a table with tables unticked")
 	}
+	// A turn that changed files and ends with a report after its progress
+	// notes: judged on the last text block, it's left alone.
+	report := "Done. I've changed three files:\n\n1. a.go\n2. b.go\n3. c.go\n\n" + strings.Repeat("word ", 50)
+	_, _ = h.m.SetBookmark(v.ID, pages[0].ID, false)
+	p := pages[0]
+	p.Status, p.AnswerMD, p.Bookmarked = "done", "Checking the tests first.\n\n"+report, false
+	p.TouchedFiles = []store.TouchedFile{{Path: "a.go", How: "edit"}}
+	s.mu.Lock()
+	s.planned, s.userMarked, s.finalAt = false, false, len("Checking the tests first.\n\n")
+	s.smartBookmarkLocked(&p)
+	s.mu.Unlock()
+	if p.Bookmarked {
+		t.Errorf("bookmarked a report of finished work as %q", p.BookmarkReason)
+	}
+
 	settings.On = false
 	if p := closeAs("done", steps, false, false); p.Bookmarked {
 		t.Error("bookmarked with Smart Bookmark off")

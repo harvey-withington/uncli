@@ -35,6 +35,19 @@ func TestDetect(t *testing.T) {
 		{"several at once", Page{Question: "Explain the setup", Answer: steps + "\n\n```bash\nmake\n```"}, "steps,commands,howto"},
 		{"a report of changes is skipped", Page{Answer: "Done. I've changed three files:\n\n1. a.go\n2. b.go\n3. c.go\n\n" + words(50), ChangedFiles: 3}, ""},
 		{"the same list without changed files", Page{Answer: "Done. Three things:\n\n1. a\n2. b\n3. c\n\n" + words(50)}, Steps},
+		// An agentic turn: progress notes between tools, then the report. The
+		// report is judged on the final block, not the turn's first line.
+		{"a report after progress notes is skipped", Page{
+			Answer:       "Checking the tests first.\n\nAll pass. Committing.\n\nDone. I've changed three files:\n\n1. a.go\n2. b.go\n3. c.go\n\n" + words(50),
+			Final:        "Done. I've changed three files:\n\n1. a.go\n2. b.go\n3. c.go\n\n" + words(50),
+			ChangedFiles: 3}, ""},
+		{"the same, judged on the whole answer, slipped through", Page{
+			Answer:       "Checking the tests first.\n\nAll pass. Committing.\n\nDone. I've changed three files:\n\n1. a.go\n2. b.go\n3. c.go\n\n" + words(50),
+			ChangedFiles: 3}, Steps},
+		{"a final reply of steps after progress notes counts", Page{
+			Answer:       "Looking at the config.\n\n" + steps,
+			Final:        steps,
+			ChangedFiles: 1}, Steps},
 		{"a long report still counts", Page{Answer: "I've updated it.\n\n1. a\n2. b\n3. c\n\n" + words(300), ChangedFiles: 1}, Steps},
 	}
 	for _, c := range cases {

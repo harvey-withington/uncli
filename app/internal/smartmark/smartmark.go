@@ -57,10 +57,15 @@ func Clean(kinds []string) []string {
 
 // Page is what the detectors look at.
 type Page struct {
-	Question     string
-	Answer       string // markdown
-	ChangedFiles int    // files the turn touched
-	Planned      bool   // the CLI asked to approve a plan during the turn
+	Question string
+	Answer   string // markdown: all the turn said
+	// Final is the turn's last text block, its reply after any progress
+	// notes between tool calls ("Checking…", "Running the tests."); "" =
+	// the whole answer. Whether the page reports finished work is judged on
+	// it, since that's where a report is.
+	Final        string
+	ChangedFiles int  // files the turn touched
+	Planned      bool // the CLI asked to approve a plan during the turn
 }
 
 // Thresholds.
@@ -84,10 +89,14 @@ func Detect(p Page, s Settings) string {
 	if f.words < minWords && !p.Planned {
 		return ""
 	}
-	// A turn that changed files and opens by saying so ("Done.", "I've
+	// A turn that changed files and ends by saying so ("Done.", "I've
 	// updated…") is a report of the work, not something to keep, even when
-	// it lists the changes as numbered points; unless it's long.
-	if p.ChangedFiles > 0 && f.words < reportWords && reports(p.Answer) {
+	// it lists the changes as numbered points; unless the report is long.
+	final := p.Final
+	if final == "" {
+		final = p.Answer
+	}
+	if p.ChangedFiles > 0 && scan(final).words < reportWords && reports(final) {
 		return ""
 	}
 	match := map[string]bool{

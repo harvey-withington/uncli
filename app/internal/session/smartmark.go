@@ -15,8 +15,12 @@ func (s *Session) smartBookmarkLocked(p *store.Page) {
 	if get == nil || p.Status != "done" || p.Bookmarked || s.userMarked {
 		return
 	}
+	final := ""
+	if s.finalAt > 0 && s.finalAt <= len(p.AnswerMD) {
+		final = p.AnswerMD[s.finalAt:]
+	}
 	why := smartmark.Detect(smartmark.Page{
-		Question: p.Question, Answer: p.AnswerMD, ChangedFiles: len(p.TouchedFiles), Planned: s.planned,
+		Question: p.Question, Answer: p.AnswerMD, Final: final, ChangedFiles: len(p.TouchedFiles), Planned: s.planned,
 	}, get())
 	if why == "" {
 		return
