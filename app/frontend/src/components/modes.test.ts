@@ -21,12 +21,12 @@ describe('Prompt me', () => {
     await ask('push')
     await screen.findByRole('alertdialog', { name: 'Run a command' }, { timeout: 2000 })
     expect(level('When unsafe')).toBeInTheDocument()
-    expect(screen.getByText('Claude prompts you before anything unsafe; reading and safe work just run.')).toBeInTheDocument()
+    expect(level('When unsafe').title).toContain('Claude prompts you before anything unsafe')
 
     await fireEvent.click(level('When unsafe')) // one click on: Never
     expect(setMode).toHaveBeenCalledWith('s-code', 'never')
     await waitFor(() => expect(card()).toBeNull())
-    expect(screen.getByText(/Claude runs everything without prompting you/)).toBeInTheDocument()
+    expect(level('Never').title).toContain('Everything runs without prompting you')
     expect(await screen.findByText(/Pushed/, {}, { timeout: 3000 })).toBeInTheDocument()
     await ask('push again')
     expect(await screen.findByText('Page 3', { selector: '.seq' }, { timeout: 3000 })).toBeInTheDocument()
@@ -51,7 +51,7 @@ describe('Prompt me', () => {
 
   it('under Always a card says why, and offers no "This is safe"', async () => {
     render(App, { props: { backend: mockBackend({ mode: 'always' }) } })
-    expect(await screen.findByText('Claude prompts you before anything except reading.')).toBeInTheDocument()
+    expect((await screen.findByRole('button', { name: 'Prompt me: Always' })).title).toContain('Prompt before anything except reading')
     await ask('push')
     const c = await screen.findByRole('alertdialog', {}, { timeout: 2000 })
     expect(within(c).getByLabelText('Why Claude is asking')).toHaveTextContent('You asked to be prompted before anything except reading.')

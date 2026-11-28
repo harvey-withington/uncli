@@ -14,7 +14,8 @@ describe('Session header', () => {
     await screen.findByRole('heading', { name: 'Fix the flaky parser test' })
     const header = document.querySelector('header.top') as HTMLElement
     expect(header.querySelector('.workdir')).toHaveTextContent(/Code · C:.Users.you.code/)
-    expect(screen.getByText(/Claude prompts you before anything unsafe/)).toBeInTheDocument()
+    // The prompt level's button says what it does; no line repeats it.
+    expect(screen.queryByText(/Claude prompts you before anything unsafe/)).toBeNull()
 
     const toggle = screen.getByRole('button', { name: 'Compact header: two lines' })
     expect(toggle).toHaveAttribute('aria-expanded', 'true')
@@ -23,7 +24,6 @@ describe('Session header', () => {
     await fireEvent.click(toggle)
     expect(header.querySelector('.workdir')).toBeNull()
     expect(header.querySelector('.title-row .path')).toHaveTextContent(/Code · C:.Users.you.code/)
-    expect(screen.queryByText(/Claude prompts you before anything unsafe/)).not.toBeInTheDocument()
     const expand = screen.getByRole('button', { name: /^Show the whole header/ })
     expect(header.querySelector('.title-row')?.lastElementChild).toBe(expand)
     unmount()
@@ -79,7 +79,7 @@ describe('Notes strip', () => {
     render(SessionPane, { props: { session: { ...s.current!, state: 'error', error: 'The CLI stopped.' } }, context: ctx(s) })
     const notes = document.querySelector('.notes') as HTMLElement
     expect(notes.previousElementSibling).toBe(document.querySelector('header.top'))
-    expect(within(notes).getByText(/Claude prompts you before anything unsafe/)).toBeInTheDocument()
+    expect(within(notes).queryByText(/prompts you/)).toBeNull() // the level's button says that
     expect(within(notes).queryByText(/BRUV/)).toBeNull()
     expect(within(notes).getByRole('alert')).toHaveTextContent('The CLI stopped.')
     expect(document.querySelector('header.top [role=alert]')).toBeNull()

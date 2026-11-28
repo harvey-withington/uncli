@@ -609,7 +609,8 @@ describe('Approvals', () => {
     await fireEvent.click(away)
     await waitFor(() => expect(card()).toBeNull())
     expect(away).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByText(/You're away: anything that would prompt you is declined/)).toBeInTheDocument()
+    // The button says it's on; no line under the header repeats it.
+    expect(screen.queryByText(/You're away: anything that would prompt you is declined/)).toBeNull()
     expect(await screen.findByText(/you're away, so the push was declined/, {}, { timeout: 3000 })).toBeInTheDocument()
     await ask('push again')
     expect(await screen.findByText('Page 3', { selector: '.seq' }, { timeout: 3000 })).toBeInTheDocument()

@@ -190,13 +190,19 @@ describe('the phone app', () => {
     await waitFor(() => expect(focus).toHaveBeenLastCalledWith(''))
   })
 
-  it('leaves the prompt level line out while the question is compact', async () => {
+  it('says what the prompt level does in Options, not under the header, and marks Options while it is Never', async () => {
     render(MobileApp, { props: { backend: phoneBackend() } })
     const list = await screen.findByRole('list', { name: 'Sessions' })
     await fireEvent.click(within(list).getAllByRole('button', { name: /Fix the flaky parser test/ })[0]!)
-    expect(await screen.findByText(/prompts you before anything unsafe/)).toBeInTheDocument()
-    await fireEvent.click(screen.getByRole('button', { name: 'Compact question: one line' }))
-    await waitFor(() => expect(screen.queryByText(/prompts you before anything unsafe/)).not.toBeInTheDocument())
+    await screen.findByRole('button', { name: /^Options/ })
+    expect(screen.queryByText(/prompts you before anything unsafe/)).toBeNull()
+    await fireEvent.click(screen.getByRole('button', { name: /^Options/ }))
+    expect(await screen.findByText(/Reading and safe work just run; Claude prompts you before anything unsafe/)).toBeInTheDocument()
+    await fireEvent.click(screen.getByRole('button', { name: 'Prompt me: When unsafe' })) // on to Never
+    expect(await screen.findByText(/Everything runs without prompting you/)).toBeInTheDocument()
+    await fireEvent.click(screen.getByRole('button', { name: 'Options' }))
+    const options = await screen.findByRole('button', { name: /^Options.*runs everything without prompting you/ })
+    expect(options.querySelector('.marks')).not.toBeNull()
   })
 
   it('opens the session a notification links to', async () => {

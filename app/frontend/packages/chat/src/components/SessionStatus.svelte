@@ -1,13 +1,13 @@
 <script lang="ts">
   import type { SessionView } from '../lib/api'
-  import { modeOf } from '../lib/approvals'
   import { useChat } from '../lib/chatcontext'
   import { t } from '../lib/i18n.svelte'
   import Icon from './Icon.svelte'
 
-  // Lines under the session's folder: when the session's CLI prompts (every level has
-  // one, the default in the quietest tone), whether the user is away, and
-  // what runs in the background.
+  // Lines under the session's folder: what runs in the background, and a
+  // CLI that stopped. The prompt level and Unattended aren't repeated here:
+  // their toolbar buttons say what they do, and SessionHeader marks the
+  // risky ones where the toolbar is folded away.
   interface Props {
     session: SessionView
   }
@@ -15,7 +15,6 @@
   let { session }: Props = $props()
   const chat = useChat()
   const names = $derived(chat.namesFor(session.adapter))
-  const mode = $derived(modeOf(session))
   // Sub-agents or shells still running after the turn that started them;
   // when one finishes, Claude carries on by itself on a page of its own.
   const background = $derived(session.background ?? [])
@@ -26,10 +25,6 @@
   )
   const lines = $derived(
     [
-      mode === 'always' && { icon: 'hand', text: t('mode.always.on', names), tone: 'info' },
-      mode === 'unsafe' && { icon: 'shield', text: t('mode.unsafe.on', names), tone: 'muted' },
-      mode === 'never' && { icon: 'zap', text: t('mode.never.on', names), tone: 'warn' },
-      session.unattended && { icon: 'coffee', text: t('unattended.on', names), tone: 'warn' },
       background.length > 0 && { icon: 'loader', text: backgroundLine, tone: 'info', spin: true },
       // The CLI stopped (it exited, or its container was rebuilt): nothing is
       // lost, and the next message starts it again.

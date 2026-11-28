@@ -6,6 +6,7 @@ publishes a version's section as its release notes, so each heading is
 
 ## Unreleased
 
+- **No prompt-level line under the header.** The line saying when Claude prompts you (and the one for Unattended) repeated the buttons right beside it. The buttons' tooltips say what they do; on the phone, Options says it in a line under the switch, and while Options is closed its button carries a small ⚡ for Never and ☕ for Unattended.
 - **Large pastes show as a placeholder.** Pasting a big block of text (a log, a stack trace, a data file: 20 lines or 2,000 characters) puts "[Pasted text #1 · 240 lines]" in the message box instead of the text, and the page shows "Pasted text · 240 lines", which opens to the text. The message still carries the text where you pasted it, marked as pasted for the AI. The placeholder in the box is one block: deleting into it deletes the whole paste, and typing inside it types after it. Ctrl+Shift+V pastes it as text, as before. On the phone too.
 - **Paste as an attachment: Ctrl+Alt+V.** Attaches the clipboard's text as a text document instead, as Claude Desktop sends one. With a CLI that can't take documents (Antigravity, the plugin CLIs), its text goes at the end of the message, and dropped text files now work with those CLIs too.
 - **Recent folders in New session.** Above the folder and Choose…, the folders you used last on that PC (up to five, by name; hover for the full path). One click chooses one.

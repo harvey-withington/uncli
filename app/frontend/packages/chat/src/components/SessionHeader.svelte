@@ -3,6 +3,7 @@
   import { useChat } from '../lib/chatcontext'
   import { t } from '../lib/i18n.svelte'
   import { attentionCount } from '../lib/attention'
+  import { modeOf } from '../lib/approvals'
   import { signInFailed } from '../lib/signin'
   import { useShell } from '../lib/shell.svelte'
   import { tintStyle } from '../lib/tint'
@@ -59,6 +60,16 @@
   // user (lib/attention.ts).
   const attention = $derived(attentionCount(session) + chat.reviewsOf(session.id).length)
   const attentionLabel = (what: string) => (attention === 0 ? what : attention === 1 ? t('header.attentionOne', { what }) : t('header.attentionMany', { what, n: attention }))
+  // The prompt level and Unattended live in the toolbar, whose buttons say
+  // what each does (their tooltips). On the phone the toolbar is in Options,
+  // folded away, so the risky ones still show, as marks on the Options
+  // button: Never (zap), Unattended (coffee); open, Options says what the
+  // level does in words. (The desktop's collapsed header keeps the toolbar.)
+  const mode = $derived(modeOf(session))
+  const marks = $derived(
+    [mode === 'never' && { icon: 'zap', text: t('mode.never.on', names) }, session.unattended && { icon: 'coffee', text: t('unattended.on', names) }].filter(m => !!m),
+  )
+  const withMarks = (what: string) => [what, ...marks.map(m => m.text)].join(' ')
 
   // In a host's page, with no session list to delete it from: Delete chat
   // here, confirmed, and the host told (it may keep its own record).
@@ -91,6 +102,12 @@
     }
   }
 </script>
+
+{#snippet markIcons()}
+  {#if marks.length}
+    <span class="marks" aria-hidden="true">{#each marks as m (m.icon)}<Icon name={m.icon} size={10} />{/each}</span>
+  {/if}
+{/snippet}
 
 {#snippet toolbar()}
   <Toolbar {session}>
@@ -163,7 +180,7 @@
           <button class="btn ghost icon touch" onclick={() => open('safe')} aria-label={t('safe.open')} title={t('safe.open')}><Icon name="shield" /></button>
         {/if}
       {/if}
-      <button class="btn ghost icon touch dotted" onclick={() => chat.setOptionsOpen(!options)} aria-expanded={options} aria-label={options ? t('mobile.options') : attentionLabel(t('mobile.options'))} title={options ? t('mobile.options') : attentionLabel(t('mobile.options'))}><Icon name="sliders-horizontal" />{#if !options && attention}<span class="dot" aria-hidden="true"></span>{/if}</button>
+      <button class="btn ghost icon touch dotted" onclick={() => chat.setOptionsOpen(!options)} aria-expanded={options} aria-label={options ? t('mobile.options') : withMarks(attentionLabel(t('mobile.options')))} title={options ? t('mobile.options') : withMarks(attentionLabel(t('mobile.options')))}><Icon name="sliders-horizontal" />{#if !options && attention}<span class="dot" aria-hidden="true"></span>{/if}{#if !options}{@render markIcons()}{/if}</button>
       {#if panelTabs}<button class="btn ghost icon touch" onclick={() => chat.togglePanel()} aria-pressed={chat.panelShown} aria-label={panelLabel} title={panelLabel}><Icon name={chat.panelShown ? 'panel-right-close' : 'panel-right-open'} /></button>{/if}
       {@render hostEnd()}
     </header>
@@ -171,6 +188,8 @@
     {#if options}
       <div class="options">
         {@render toolbar()}
+        <p class="mode-hint"><Icon name={mode === 'never' ? 'zap' : mode === 'always' ? 'hand' : 'shield'} size={13} />{t(`mode.${mode}.hint`, names)}</p>
+        {#if session.unattended}<p class="mode-hint warn"><Icon name="coffee" size={13} />{t('unattended.on', names)}</p>{/if}
         {#if chat.newChat || chat.deleted}
           <p class="chat-actions">{@render chatActions(true)}</p>
         {/if}
@@ -424,6 +443,35 @@
     border-radius: 50%;
     background: var(--warning);
     box-shadow: 0 0 0 2px var(--surface);
+  }
+  /* Never and Unattended, on a button whose toolbar is folded: small,
+     bottom right, in the warning tone. */
+  .marks {
+    position: absolute;
+    right: 1px;
+    bottom: 1px;
+    display: inline-flex;
+    gap: 1px;
+    padding: 1px;
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    color: var(--warning);
+    line-height: 0;
+  }
+  .mode-hint {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-2);
+    margin: var(--space-2) 0 0;
+    font-size: var(--text-xs);
+    color: var(--text-muted);
+  }
+  .mode-hint :global(svg) {
+    flex: none;
+    margin-top: 1px;
+  }
+  .mode-hint.warn {
+    color: var(--warning);
   }
   .chat-actions {
     display: flex;

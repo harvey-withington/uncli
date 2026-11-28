@@ -503,9 +503,11 @@ describe('the folded header', () => {
   it('marks Options when something inside wants the user, and says so', async () => {
     const el = chat(mockBackend({ unattended: true }), { compact: '' })
     await inside(el).findByText(QUESTION)
-    // Unattended, and the mock's MCP servers that need signing in.
-    const options = inside(el).getByRole('button', { name: /^Options \(\d+ needs? attention\)$/ })
+    // Unattended, and the mock's MCP servers that need signing in; Unattended
+    // is marked on the button too, and named.
+    const options = inside(el).getByRole('button', { name: /^Options \(\d+ needs? attention\) You're away/ })
     expect(options.querySelector('.dot')).not.toBeNull()
+    expect(options.querySelector('.marks')).not.toBeNull()
     await fireEvent.click(options)
     // Open, the option shows for itself: the dot goes from Options, and the
     // MCP servers' own button (with its dot) is there, which the compact
