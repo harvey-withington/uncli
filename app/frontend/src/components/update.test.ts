@@ -20,6 +20,7 @@ afterEach(() => {
 async function openUpdates() {
   await fireEvent.click(await screen.findByRole('button', { name: /Claude Code 2./ }))
   const dialog = await screen.findByRole('dialog', { name: 'Settings' })
+  await fireEvent.click(within(dialog).getByRole('tab', { name: 'Application' }))
   return within(dialog).getByRole('heading', { name: 'Updates' }).closest('section') as HTMLElement
 }
 

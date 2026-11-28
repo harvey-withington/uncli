@@ -2,16 +2,16 @@
 // palette commands and buttons elsewhere open Settings at; the section
 // decides the tab. The last tab is remembered per viewer.
 
-export type SettingsTab = 'general' | 'approvals' | 'providers' | 'remote' | 'containers'
+export type SettingsTab = 'general' | 'application' | 'approvals' | 'providers' | 'remote' | 'containers'
 
-export const SETTINGS_TABS: SettingsTab[] = ['general', 'approvals', 'providers', 'remote', 'containers']
+export const SETTINGS_TABS: SettingsTab[] = ['general', 'application', 'approvals', 'providers', 'remote', 'containers']
 
 // Which tab each section is on.
 const SECTION_TAB: Record<string, SettingsTab> = {
   appearance: 'general',
-  notify: 'general',
-  startup: 'general',
-  updates: 'general',
+  notify: 'application',
+  startup: 'application',
+  updates: 'application',
   editor: 'general',
   quick: 'general',
   safe: 'approvals',

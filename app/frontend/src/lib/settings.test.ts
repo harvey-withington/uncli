@@ -7,7 +7,10 @@ describe('settings tabs', () => {
   it('opens each section on its tab', () => {
     expect(tabOf('safe')).toBe('approvals')
     expect(tabOf('decider')).toBe('approvals')
-    expect(tabOf('notify')).toBe('general')
+    expect(tabOf('notify')).toBe('application')
+    expect(tabOf('updates')).toBe('application')
+    expect(tabOf('startup')).toBe('application')
+    expect(tabOf('quick')).toBe('general')
     expect(tabOf('cli')).toBe('providers')
     expect(tabOf('containers')).toBe('containers')
     expect(tabOf('provider-antigravity')).toBe('providers')
@@ -15,8 +18,8 @@ describe('settings tabs', () => {
   })
 
   it('shows Containers only on Windows', () => {
-    expect(tabsFor('windows')).toEqual(['general', 'approvals', 'providers', 'remote', 'containers'])
-    expect(tabsFor('darwin')).toEqual(['general', 'approvals', 'providers', 'remote'])
+    expect(tabsFor('windows')).toEqual(['general', 'application', 'approvals', 'providers', 'remote', 'containers'])
+    expect(tabsFor('darwin')).toEqual(['general', 'application', 'approvals', 'providers', 'remote'])
   })
 
   it('remembers the last tab, if it is shown', () => {
@@ -28,7 +31,7 @@ describe('settings tabs', () => {
 
   it('moves with the arrow keys, Home and End, wrapping', () => {
     const tabs = tabsFor('windows')
-    expect(nextTab(tabs, 'general', 'ArrowDown')).toBe('approvals')
+    expect(nextTab(tabs, 'general', 'ArrowDown')).toBe('application')
     expect(nextTab(tabs, 'general', 'ArrowUp')).toBe('containers')
     expect(nextTab(tabs, 'approvals', 'End')).toBe('containers')
     expect(nextTab(tabs, 'containers', 'Home')).toBe('general')

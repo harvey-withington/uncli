@@ -23,7 +23,8 @@
   const shell = useShell()
 
   // Settings, in tabs down the left (lib/settings.ts): General (appearance,
-  // notifications, tray and startup, editor, quick tasks), Approvals (safe and unsafe, the
+  // editor, quick tasks), Application (notifications, tray and start-up,
+  // updates), Approvals (safe and unsafe, the
   // decision model), AI Providers (each CLI's version, account and
   // container sign-in), Remote access and, on Windows, Containers. It opens on the last
   // tab, or on a section's tab when opened at one (the header's shield,
@@ -100,11 +101,14 @@
       {#if tab === 'general'}
         <AppearanceSection />
         {#if prefs}
+          <EditorSection {prefs} {savePrefs} />
+          <QuickSection {prefs} {savePrefs} />
+        {/if}
+      {:else if tab === 'application'}
+        {#if prefs}
           <NotifySection {prefs} {savePrefs} />
           <StartupSection {prefs} {savePrefs} />
           <UpdateSection {prefs} {savePrefs} />
-          <EditorSection {prefs} {savePrefs} />
-          <QuickSection {prefs} {savePrefs} />
         {/if}
       {:else if tab === 'approvals'}
         <SafeSection {savePrefs} />

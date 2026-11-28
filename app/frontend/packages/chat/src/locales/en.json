@@ -977,6 +977,7 @@
   "cmd.expandHeader": "Show the whole session header",
   "settings.tabs": "Settings sections",
   "settings.tab.general": "General",
+  "settings.tab.application": "Application",
   "settings.tab.approvals": "Approvals",
   "settings.tab.providers": "AI Providers",
   "settings.tab.remote": "Remote access",

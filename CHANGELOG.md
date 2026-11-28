@@ -4,6 +4,10 @@ What changed in each release of UNCLI, newest first. The release workflow
 publishes a version's section as its release notes, so each heading is
 `## <version>` exactly as tagged, without the v.
 
+## Unreleased
+
+- **Settings has an Application tab.** Notifications, Tray and startup, and Updates moved there from General, which keeps Appearance, Editor and Quick tasks.
+
 ## 0.15.0-alpha
 
 Large pastes as placeholders, paste as an attachment, recent folders in New session, a more compact question card, clearer container errors, and newer CLIs.

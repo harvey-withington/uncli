@@ -215,7 +215,7 @@ approvals (the trace says it was answered there), and starts sessions in a
 folder it browses on the PC. UNCLI listens only on this PC and its
 Tailscale address, never your local network, and only while Remote access
 is on. Closing the window keeps UNCLI running in the tray (Open and Quit on
-its icon); Settings → General → Start with Windows brings it back after a
+its icon); Settings → Application → Start with Windows brings it back after a
 reboot. `uncli.exe --quit` quits a running UNCLI.
 
 ## Building
