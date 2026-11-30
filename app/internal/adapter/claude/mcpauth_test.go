@@ -157,7 +157,24 @@ func TestMCPAnswers(t *testing.T) {
 	if s := mcpServers([]mcpServer{{Name: "x", Status: "exploded"}}); s.List[0].Status != core.MCPFailed {
 		t.Errorf("unknown status = %+v", s)
 	}
+}
 
+// A claude.ai connector is marked as one, so the UI doesn't offer a sign-out
+// the CLI refuses. The mcp_status shape is 2.1.332's, seen live for the
+// user's claude.ai connectors (config.type "claudeai-proxy"); not recorded
+// as a fixture since it lists a real account's connectors.
+func TestMCPConnectors(t *testing.T) {
+	var servers []mcpServer
+	raw := `[{"name":"notes","status":"connected","config":{"type":"stdio","command":"node"}},
+		{"name":"remote","status":"connected","config":{"type":"http","url":"https://example.com/mcp"}},
+		{"name":"claude.ai Gmail","status":"connected","config":{"type":"claudeai-proxy","url":"https://example.com","id":"x"}}]`
+	if err := json.Unmarshal([]byte(raw), &servers); err != nil {
+		t.Fatal(err)
+	}
+	got := mcpServers(servers).List
+	if got[0].Connector || got[1].Connector || !got[2].Connector {
+		t.Errorf("connectors = %+v", got)
+	}
 }
 
 func mustFeed(t *testing.T, p core.Parser, line []byte) []core.Event {

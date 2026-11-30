@@ -15,7 +15,9 @@
   // server the user won't sign in to from asking (and from the header's
   // attention dot), in every chat and after a restart, until it's turned
   // on again (saved by UNCLI, session/mcpoff.go). Only for a CLI that can sign
-  // its servers in, once it has reported them.
+  // its servers in, once it has reported them. A connector of the provider's
+  // own account is signed out on its site, so its Sign out is shown disabled,
+  // saying so.
   interface Props {
     session: SessionView
   }
@@ -23,6 +25,7 @@
   let { session }: Props = $props()
   const chat = useChat()
   const servers = $derived(session.mcp ?? [])
+  const names = $derived(chat.namesFor(session.adapter))
   const attention = $derived(servers.some(sv => needOf(sv) !== null))
   let open = $state(false)
   const link = (sv: MCPServer) => chat.mcpLinks[`${session.id}:${sv.name}`] ?? ''
@@ -82,7 +85,7 @@
                   {@render off(sv.name)}
                 {:else if sv.status === 'connected'}
                   <button class="btn ghost small" onclick={() => chat.mcpReconnect(session.id, sv.name)}>{t('mcp.reconnect')}</button>
-                  <button class="btn ghost small" onclick={() => chat.mcpSignOut(session.id, sv.name)}>{t('mcp.signOut')}</button>
+                  <button class="btn ghost small" onclick={() => chat.mcpSignOut(session.id, sv.name)} disabled={sv.connector} title={sv.connector ? t('mcp.signOutConnector', { name: sv.name, ...names }) : undefined}>{t('mcp.signOut')}</button>
                   {@render off(sv.name)}
                 {/if}
               </span>
@@ -107,7 +110,10 @@
             </li>
           {/each}
         </ul>
-        <p class="hint">{t('mcp.hint', chat.namesFor(session.adapter))}</p>
+        <p class="hint">
+          {t('mcp.hint', names)}
+          {#if servers.some(sv => sv.connector)}{t('mcp.connectorHint', names)}{/if}
+        </p>
       </div>
     {/if}
   </span>

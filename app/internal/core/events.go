@@ -280,6 +280,9 @@ type MCPServer struct {
 	Name   string `json:"name"`
 	Status string `json:"status"`
 	Tools  int    `json:"tools"`
+	// Connector: a connector of the provider's own account (claude.ai's),
+	// signed in and out on its site, so the CLI can't sign out of it.
+	Connector bool `json:"connector,omitempty"`
 }
 
 // MCPAuth answers CtlMCPSignIn: where to sign in, or why it can't. With

@@ -404,6 +404,9 @@ type mcpServer struct {
 	ServerInfo struct {
 		Version string `json:"version"`
 	} `json:"serverInfo"`
+	Config struct {
+		Type string `json:"type"` // stdio, http, sse…, or claudeai-proxy for a claude.ai connector
+	} `json:"config"`
 	Tools []struct {
 		Name        string `json:"name"`
 		Annotations struct {
@@ -413,6 +416,11 @@ type mcpServer struct {
 		} `json:"annotations"`
 	} `json:"tools"`
 }
+
+// claudeAIProxy is the config type of a claude.ai connector (seen in
+// 2.1.332's mcp_status). The CLI refuses mcp_clear_auth for one: "Cannot
+// clear auth for server type \"claudeai-proxy\"".
+const claudeAIProxy = "claudeai-proxy"
 
 // mcpServers is each server's status, in the CLI's words where they're
 // UNCLI's own (core.MCPConnected…); anything else counts as failed.
@@ -425,7 +433,7 @@ func mcpServers(servers []mcpServer) core.MCPServers {
 		default:
 			status = core.MCPFailed
 		}
-		out.List = append(out.List, core.MCPServer{Name: s.Name, Status: status, Tools: len(s.Tools)})
+		out.List = append(out.List, core.MCPServer{Name: s.Name, Status: status, Tools: len(s.Tools), Connector: s.Config.Type == claudeAIProxy})
 	}
 	return out
 }

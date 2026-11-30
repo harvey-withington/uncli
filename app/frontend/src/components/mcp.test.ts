@@ -100,6 +100,13 @@ describe('MCP sign-in', () => {
     expect(within(line).queryByRole('button', { name: 'Paste the address' })).toBeNull()
     await waitFor(() => expect(s.current?.mcp?.find(x => x.name === 'Google Drive')?.status).toBe('connected'), { timeout: 3000 })
     expect(s.shell.toasts.map(t => t.message)).toContain('Google Drive connected: 5 tools')
+    // Connected, it can't be signed out here: the CLI refuses for a connector.
+    await rerender({ session: s.current! })
+    const out = within(row('Google Drive')).getByRole('button', { name: 'Sign out' })
+    expect(out).toBeDisabled()
+    expect(out).toHaveAttribute('title', expect.stringMatching(/disconnect it in your Claude account's settings/))
+    expect(screen.getByText(/Connectors from your Claude account are signed in and out in its settings/)).toBeInTheDocument()
+    expect(commands(s).map(c => c.id)).not.toContain('mcp.signOut.Google Drive')
   })
 
   it('lists every server in the popover and the palette, with what can be done', async () => {

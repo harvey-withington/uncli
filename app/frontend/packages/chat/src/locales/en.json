@@ -921,6 +921,8 @@
   "mcp.signIn": "Sign in",
   "mcp.reconnect": "Reconnect",
   "mcp.signOut": "Sign out",
+  "mcp.signOutConnector": "{name} is a connector of your {account} account: disconnect it in your {account} account's settings, or turn it off here",
+  "mcp.connectorHint": "Connectors from your {account} account are signed in and out in its settings, not here.",
   "mcp.turnOff": "Turn off",
   "mcp.turnOn": "Turn on",
   "mcp.turnOffHint": "Turn {name} off in every chat: it stops asking, until you turn it on again",

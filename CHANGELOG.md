@@ -9,6 +9,7 @@ publishes a version's section as its release notes, so each heading is
 - **An update that moves to a new CLI version downloads it by itself.** UNCLI used to restart after such an update and wait for someone at the PC to click Download, so an update made from the phone left UNCLI unusable until you were back. Now, if you'd already set that CLI up, UNCLI downloads the new version as it starts, checked against its published checksum as before, and keeps your sign-in. A CLI you pinned to another version yourself, or run from your own copy, is left alone.
 - **Updating from the phone says what could go wrong.** Update now's question on the phone (or another PC) now adds that if anything at the PC waits for you (Windows asking for permission, a sign-in that has expired), UNCLI can't be used remotely until you're back.
 - Selected text is much easier to see, in the message box, answers and everywhere else, in both light and dark.
+- Sign out on a claude.ai connector (Gmail, Google Drive and the like) failed with "Cannot clear auth for server type "claudeai-proxy"": those are signed in and out in your Claude account's settings, not by the CLI. Their Sign out is now greyed out, saying where to disconnect them; Turn off still works.
 
 ## 0.16.0-alpha
 

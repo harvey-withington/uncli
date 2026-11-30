@@ -68,6 +68,7 @@ export interface MCPServer {
   site?: boolean // a sign-in on the provider's own site is awaited; reconnected meanwhile
   error?: string // the last sign-in, reconnect or sign-out failed
   off?: boolean // the user turned it off, in every chat (saved by UNCLI; the CLI follows)
+  connector?: boolean // a connector of the provider's own account, signed out on its site, not by the CLI
 }
 
 // A sign-in under way (session.MCPSignIn): the link to open; a connector

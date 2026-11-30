@@ -188,7 +188,7 @@ function mockMCP(): MCPServer[] {
   return [
     { name: 'BRUV', status: 'needs-auth', tools: 0 },
     { name: 'notes', status: 'connected', tools: 3 },
-    { name: 'Google Drive', status: 'needs-auth', tools: 0 },
+    { name: 'Google Drive', status: 'needs-auth', tools: 0, connector: true },
   ]
 }
 
