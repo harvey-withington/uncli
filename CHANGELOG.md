@@ -4,6 +4,12 @@ What changed in each release of UNCLI, newest first. The release workflow
 publishes a version's section as its release notes, so each heading is
 `## <version>` exactly as tagged, without the v.
 
+## Unreleased
+
+- **An update that moves to a new CLI version downloads it by itself.** UNCLI used to restart after such an update and wait for someone at the PC to click Download, so an update made from the phone left UNCLI unusable until you were back. Now, if you'd already set that CLI up, UNCLI downloads the new version as it starts, checked against its published checksum as before, and keeps your sign-in. A CLI you pinned to another version yourself, or run from your own copy, is left alone.
+- **Updating from the phone says what could go wrong.** Update now's question on the phone (or another PC) now adds that if anything at the PC waits for you (Windows asking for permission, a sign-in that has expired), UNCLI can't be used remotely until you're back.
+- Selected text is much easier to see, in the message box, answers and everywhere else, in both light and dark.
+
 ## 0.16.0-alpha
 
 Smart Bookmark, the phone's Settings in tabs, an Application tab in Settings, and smaller pastes as placeholders.

@@ -183,8 +183,13 @@ func (s *Service) InstallProvider(ctx context.Context, id string) (CLIStatus, er
 	if err := c.check(); err != nil {
 		return CLIStatus{}, err
 	}
+	return s.install(ctx, c)
+}
+
+// install downloads the version of c the user runs and tells the UI.
+func (s *Service) install(ctx context.Context, c *cliProvider) (CLIStatus, error) {
 	pid := c.adapter.ID()
-	_, err = c.installer.Ensure(ctx, s.versionOf(c), func(done, total int64) {
+	_, err := c.installer.Ensure(ctx, s.versionOf(c), func(done, total int64) {
 		s.emit.Emit(EvtCLIProgress, Progress{Provider: pid, Done: done, Total: total})
 	})
 	st := s.ProviderStatus(ctx, pid, true)
@@ -193,6 +198,35 @@ func (s *Service) InstallProvider(ctx context.Context, id string) (CLIStatus, er
 	}
 	s.emitStatus(st)
 	return st, nil
+}
+
+// followPins downloads the CLIs an update re-pinned. A CLI the user already
+// set up here (an older version of it in UNCLI's cache) whose new pin isn't
+// downloaded yet gets it in the background, the same checksum-checked
+// download Settings makes: without this an update made from the phone left
+// UNCLI unable to run anything until someone clicked Download at the PC. Its
+// sign-in is kept in its config folder, which doesn't change with the
+// version. A CLI never set up, one the user pinned to another version, one
+// they run from their own binary, or one not allowed to run is left alone.
+// A failed download leaves Settings' Download button as it was.
+func (s *Service) followPins(ctx context.Context, clis []*cliProvider) {
+	for _, c := range clis {
+		if s.repinned(c) {
+			_, _ = s.install(ctx, c)
+		}
+	}
+}
+
+// repinned: a CLI set up at an older pin whose current pin isn't downloaded.
+func (s *Service) repinned(c *cliProvider) bool {
+	if c.check() != nil || s.overrideOf(c) != "" || s.versionOf(c) != c.installer.Pinned() {
+		return false
+	}
+	if _, ok := c.installer.Path(c.installer.Pinned()); ok {
+		return false
+	}
+	have, err := c.installer.Installed()
+	return err == nil && len(have) > 0
 }
 
 // emitStatus tells the UI a provider's status changed, after a sign-in or

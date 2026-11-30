@@ -99,6 +99,30 @@ describe('the phone’s Settings', () => {
   })
 })
 
+describe('the phone, updating the PC', () => {
+  it('warns that UNCLI may be unusable until you’re back at the PC, and only then updates', async () => {
+    scenario('available')
+    const base = mockBackend()
+    const install = vi.spyOn(base, 'installUpdate')
+    const backend = { ...withServer(base, serverKey(location.origin)), kind: 'http' as const }
+    render(MobileApp, { props: { backend } })
+    await fireEvent.click(await screen.findByRole('button', { name: 'Update now' }))
+    const ask = await screen.findByRole('dialog', { name: 'Update to UNCLI 0.4.0-alpha?' })
+    expect(within(ask).getByText(/UNCLI can't be used from here until you're back at the PC/)).toBeInTheDocument()
+    expect(install).not.toHaveBeenCalled()
+    await fireEvent.click(within(ask).getByRole('button', { name: 'Update now' }))
+    await waitFor(() => expect(install).toHaveBeenCalled())
+  })
+
+  it('doesn’t give the warning at the PC itself', async () => {
+    scenario('available')
+    render(App, { props: { backend: mockBackend() } })
+    await fireEvent.click(await screen.findByRole('button', { name: 'Update now' }))
+    const ask = await screen.findByRole('dialog', { name: 'Update to UNCLI 0.4.0-alpha?' })
+    expect(within(ask).queryByText(/back at the PC/)).toBeNull()
+  })
+})
+
 describe('the phone, once the PC has updated', () => {
   it('asks the PC for its update status again when it reconnects, so Settings shows it done', async () => {
     scenario('available')

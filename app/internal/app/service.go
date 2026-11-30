@@ -246,6 +246,9 @@ func NewWith(paths Paths, emit Emitter, opts Options) (*Service, error) {
 		db.Close()
 		return nil, err
 	}
+	if !opts.Embedded {
+		go s.followPins(s.life, s.clis)
+	}
 	return s, nil
 }
 

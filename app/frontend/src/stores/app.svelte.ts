@@ -8,6 +8,7 @@ import { loadSidebarWidth, saveSidebarWidth } from '@uncli/chat/lib/panels'
 import { loadLastSession, saveLastSession } from '@uncli/chat/lib/keep'
 import type { SearchRange } from '@uncli/chat/lib/search'
 import { setNames, t } from '@uncli/chat/lib/i18n.svelte'
+import { atServer } from '@uncli/chat/lib/remoteonly'
 import { applyThemeFile } from '../lib/hosttheme'
 import { settingsAttention } from '../lib/attention'
 import { loadGroups, saveGroups, toggled, type GroupFlag, type GroupStates } from '../lib/sidebargroups'
@@ -254,15 +255,18 @@ export class AppStore extends ChatStore {
 
   // installUpdate downloads the newer release and hands it to the installer:
   // UNCLI quits, installs and starts again. An answer in progress would stop
-  // where it is, so that's asked first.
+  // where it is, so that's asked first; and away from the PC, that anything
+  // there that waits for the user leaves UNCLI unusable until they're back.
   async installUpdate() {
     const v = this.update?.latest?.version ?? ''
     const busy = this.sessions.some(s => s.busy)
+    const away = !atServer(this.backend)
+    const body = t(busy ? 'update.confirmBusy' : 'update.confirmBody')
     if (!(await this.shell.confirm({
       title: t('update.confirmTitle', { version: v }),
-      message: t(busy ? 'update.confirmBusy' : 'update.confirmBody'),
+      message: away ? `${body} ${t('update.confirmRemote')}` : body,
       confirmLabel: t('update.now'),
-      danger: busy,
+      danger: busy || away,
     }))) return
     try {
       this.client.patch({ update: await this.backend.installUpdate() })

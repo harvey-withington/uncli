@@ -141,7 +141,8 @@ A path below (`lib/actions.ts`, `styles/theme.css`) is in whichever of the two h
 | `--surface-2` / `--surface-3` | Hover fills, code blocks / inline code, meters |
 | `--text` / `--text-muted` / `--text-faint` | Body, secondary, hints and placeholders |
 | `--border` / `--border-strong` | Dividers and outlines / emphasised outlines |
-| `--accent` / `--accent-hover` / `--accent-soft` / `--accent-text` | The one accent: primary actions, focus, selection, active toggles / text on accent |
+| `--accent` / `--accent-hover` / `--accent-soft` / `--accent-text` | The one accent: primary actions, focus, active toggles / text on accent |
+| `--selection` | Selected text everywhere (`::selection`): the accent at 28% in light, 40% in dark, mixed so it follows a host's `--uncli-accent`. Much stronger than `--accent-soft`, which is a hover-weight fill |
 | `--danger` / `--danger-soft` | Errors, denials, destructive actions |
 | `--warning` / `--warning-soft` | Interrupted turns, at-your-own-risk notes, the dearer or riskier choice in a `CycleButton` |
 | `--success-soft` | The cheaper or safer choice in a `CycleButton` (with `--success`) |
@@ -168,8 +169,8 @@ UNCLI keeps its own look, and a host can supply its own through public
 tokens (decision 0010). Components use the tokens above, never these. Each
 public token overrides the internal token of the same name, so
 `--uncli-accent` sets `--accent`. The soft fills (`--accent-soft`,
-`--danger-soft`, `--warning-soft`) are mixed from their base colour, so
-they follow it.
+`--danger-soft`, `--warning-soft`) and `--selection` are mixed from their
+base colour, so they follow it.
 
 | Public token | Overrides |
 |---|---|

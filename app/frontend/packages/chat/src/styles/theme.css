@@ -22,6 +22,9 @@
   --accent-hover: var(--uncli-accent-hover, #4338ca);
   --accent-soft: color-mix(in srgb, var(--accent) 9%, transparent);
   --accent-text: var(--uncli-accent-text, #ffffff);
+  /* Selected text: much stronger than --accent-soft, which is a hover-weight
+     fill and left a selection hard to see. */
+  --selection: color-mix(in srgb, var(--accent) 28%, transparent);
   --danger: var(--uncli-danger, #c2410c);
   --danger-soft: color-mix(in srgb, var(--danger) 9%, transparent);
   --warning: var(--uncli-warning, #a16207);
@@ -103,6 +106,7 @@
     --chart-bar: var(--uncli-chart-bar, #7f80f4);
     --accent-hover: var(--uncli-accent-hover, #a5a6fa);
     --accent-soft: color-mix(in srgb, var(--accent) 13%, transparent);
+    --selection: color-mix(in srgb, var(--accent) 40%, transparent);
     --accent-text: var(--uncli-accent-text, #111113);
     --danger: var(--uncli-danger, #fb923c);
     --danger-soft: color-mix(in srgb, var(--danger) 12%, transparent);
@@ -145,6 +149,7 @@
   --chart-bar: var(--uncli-chart-bar, #7f80f4);
   --accent-hover: var(--uncli-accent-hover, #a5a6fa);
   --accent-soft: color-mix(in srgb, var(--accent) 13%, transparent);
+  --selection: color-mix(in srgb, var(--accent) 40%, transparent);
   --accent-text: var(--uncli-accent-text, #111113);
   --danger: var(--uncli-danger, #fb923c);
   --danger-soft: color-mix(in srgb, var(--danger) 12%, transparent);
@@ -183,7 +188,7 @@ button { cursor: pointer; }
   border-radius: var(--radius-sm);
 }
 
-::selection { background: var(--accent-soft); }
+::selection { background: var(--selection); }
 
 /* No ligatures in code: what you see is what you copy. */
 code, pre, kbd { font-family: var(--mono); font-size: 0.9em; font-variant-ligatures: none; }
