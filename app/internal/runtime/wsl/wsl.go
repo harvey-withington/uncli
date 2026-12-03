@@ -305,8 +305,10 @@ func (r *Runtime) keepRunning(ctx context.Context) error {
 	// be gone, so nothing is taken for granted.
 	r.mounts = map[string]Mount{}
 	// It waits on its input: closing that ends it, with nothing killed.
+	// First it closes the GUI bridge, for a distro built before its boot
+	// command did (closeGUI).
 	lp, err := local.New().Start(context.Background(), core.Command{Path: Exe,
-		Args: []string{"--distribution", r.Distro, "--user", "root", "--exec", "sh", "-c", "read _ || true"},
+		Args: []string{"--distribution", r.Distro, "--user", "root", "--exec", "sh", "-c", closeGUI + "; read _ || true"},
 		Env:  map[string]string{"WSL_UTF8": "1"}}, "")
 	if err != nil {
 		return fmt.Errorf("could not start %s: %w", r.Distro, err)

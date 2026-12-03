@@ -16,14 +16,14 @@
     buttonLabel: string
     warning?: string // what it lets the container do, shown before signing in
     signedIn: boolean
-    canStart: boolean // a container is built (sign-in runs inside one)
+    blocked: string // why it can't start yet (no container built, or the only ones are being built); '' when it can
     start: () => Promise<string>
     finish: (code: string) => Promise<void>
     cancel: () => Promise<void>
     signOut: () => Promise<void>
   }
 
-  let { title, note, signedInNote, buttonLabel, warning, signedIn, canStart, start, finish, cancel, signOut }: Props = $props()
+  let { title, note, signedInNote, buttonLabel, warning, signedIn, blocked, start, finish, cancel, signOut }: Props = $props()
   const app = useApp()
   let link = $state('')
   let code = $state('')
@@ -85,8 +85,8 @@
   {:else}
     <p class="muted">{note}</p>
     {#if warning}<p class="warn" role="note"><Icon name="triangle-alert" size={14} />{warning}</p>{/if}
-    {#if !canStart}<p class="muted small">{t('containers.signInNeedsBuild')}</p>{/if}
-    <button class="btn" onclick={begin} disabled={busy || !canStart}>
+    {#if blocked}<p class="muted small">{blocked}</p>{/if}
+    <button class="btn" onclick={begin} disabled={busy || !!blocked}>
       {#if busy}<Icon name="loader" spin size={14} />{:else}<Icon name="log-in" size={14} />{/if}{buttonLabel}
     </button>
   {/if}

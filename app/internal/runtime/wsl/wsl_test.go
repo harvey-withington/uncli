@@ -99,7 +99,7 @@ func TestSetupScript(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"apk add --no-cache libgcc libstdc++ bash git util-linux-misc ca-certificates go nodejs", "adduser -D -h /home/uncli -s /bin/bash", "[automount]\nenabled = false", "[interop]\nenabled = false", `command = "echo 0 > /proc/sys/fs/binfmt_misc/WSLInterop"`} {
+	for _, want := range []string{"apk add --no-cache libgcc libstdc++ bash git util-linux-misc ca-certificates go nodejs", "adduser -D -h /home/uncli -s /bin/bash", "[automount]\nenabled = false", "[interop]\nenabled = false", `command = "echo 0 > /proc/sys/fs/binfmt_misc/WSLInterop; grep -oE ' (/mnt/wslg|/tmp/.X11-unix)[^ ]* ' /proc/self/mountinfo | sort -r | while read m; do umount -l $m; done"`} {
 		if !strings.Contains(s, want) {
 			t.Errorf("script lacks %q", want)
 		}
@@ -110,10 +110,12 @@ func TestSetupScript(t *testing.T) {
 }
 
 func TestLockedDown(t *testing.T) {
-	if err := lockedDown("uncli\ndisabled\n1\n", 1); err != nil {
+	if err := lockedDown("uncli\ndisabled\n1\n0\n", 1); err != nil {
 		t.Error(err)
 	}
-	for _, bad := range []string{"root\ndisabled\n1", "uncli\nenabled\n1", "uncli\ndisabled\n3", "uncli"} {
+	// The last two: no answer about WSL's GUI bridge, and it still mounted
+	// (windows on the desktop).
+	for _, bad := range []string{"root\ndisabled\n1\n0", "uncli\nenabled\n1\n0", "uncli\ndisabled\n3\n0", "uncli", "uncli\ndisabled\n1", "uncli\ndisabled\n1\n5"} {
 		if lockedDown(bad, 1) == nil {
 			t.Errorf("%q passed", bad)
 		}
@@ -209,7 +211,7 @@ func TestWithWSLConf(t *testing.T) {
 func TestBuild(t *testing.T) {
 	f := &fake{answer: func(a []string) (string, error) {
 		if slices.Contains(a, "-s") && a[3] != "root" {
-			return "uncli\ndisabled\n1\n", nil // the lockdown check
+			return "uncli\ndisabled\n1\n0\n", nil // the lockdown check
 		}
 		if slices.Contains(a, "--version") {
 			return "2.1.285 (Claude Code)\n", nil
@@ -343,7 +345,7 @@ func TestBuildSetupSteps(t *testing.T) {
 			case becomesRoot:
 				return who + "\n", nil
 			case checkLockdown:
-				return "uncli\ndisabled\n1\n", nil
+				return "uncli\ndisabled\n1\n0\n", nil
 			}
 			if slices.Contains(a, "--version") {
 				return "2.1.285 (Claude Code)\n", nil

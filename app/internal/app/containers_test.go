@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -8,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/harvey-withington/uncli/app/config"
+	"github.com/harvey-withington/uncli/app/internal/runtime/wsl"
 )
 
 func TestContainerProfiles(t *testing.T) {
@@ -125,5 +127,51 @@ func TestQuitDuringBuildAsks(t *testing.T) {
 	}
 	if q := quitDuringBuild([]string{"Sandbox", "Node"}); !strings.HasPrefix(q, "Sandbox, Node are being built.") {
 		t.Errorf("two: %q", q)
+	}
+}
+
+// A sign-in for containers runs in a built container that isn't being built
+// now: while one is rebuilt its distro exists before the CLI is in it, and
+// the sign-in failed there with "the CLI didn't offer a sign-in link". With
+// none ready, it says to wait for the build, or to build one.
+func TestSignInWaitsForAContainerBeingBuilt(t *testing.T) {
+	s := newTestService(t)
+	distros := []string{wsl.DistroName("sandbox"), wsl.DistroName("isolated")}
+	checkWSL = func(context.Context) (wsl.Status, error) { return wsl.Status{Distros: distros}, nil }
+	closed := []string{}
+	closeContainerGUI = func(_ context.Context, d string) error { closed = append(closed, d); return nil }
+	t.Cleanup(func() { checkWSL, closeContainerGUI = wsl.CheckStatus, wsl.CloseGUI })
+	ctx := context.Background()
+	building := func(ids ...string) {
+		s.containers.mu.Lock()
+		defer s.containers.mu.Unlock()
+		clear(s.containers.building)
+		for _, id := range ids {
+			s.containers.building[id] = "packages"
+		}
+	}
+
+	// The one that shares connectors first; the other while that one builds.
+	if id, shared, err := s.signInContainer(ctx); err != nil || id != "sandbox" || !shared {
+		t.Errorf("both built: %q, %v, %v", id, shared, err)
+	}
+	building("sandbox")
+	if id, shared, err := s.signInContainer(ctx); err != nil || id != "isolated" || shared {
+		t.Errorf("sandbox building: %q, %v, %v", id, shared, err)
+	}
+	building("sandbox", "isolated")
+	p, _, _ := s.profileAndBase("sandbox")
+	for name, start := range map[string]func(context.Context) (string, error){"token": s.StartContainerSignIn, "account": s.StartContainerAccountSignIn} {
+		if _, err := start(ctx); err == nil || !strings.Contains(err.Error(), p.Label+" is being built") {
+			t.Errorf("%s, all building: %v", name, err)
+		}
+	}
+	building()
+	distros = nil
+	if _, err := s.StartContainerSignIn(ctx); err == nil || !strings.Contains(err.Error(), "build a container first") {
+		t.Errorf("none built: %v", err)
+	}
+	if len(closed) != 0 {
+		t.Errorf("nothing ran, yet the GUI bridge was closed in %v", closed)
 	}
 }

@@ -60,7 +60,8 @@ Docker, no Podman, no container engine, on Windows.
   the build record, so Settings still shows it after a restart.
 - **Locked down by configuration.** Each distro's `/etc/wsl.conf` turns off
   automounting Windows drives and Windows interop (no Windows programs from
-  inside). Only the session's folder is mounted. The CLI runs as an
+  inside), and takes WSL's GUI and audio bridge out (no windows on the
+  desktop; see "No GUI bridge" below). Only the session's folder is mounted. The CLI runs as an
   unprivileged `uncli` user, never root. Credentials are never mounted; the
   OAuth token from `claude setup-token` goes in the Windows credential store
   and reaches the CLI as an environment variable.
@@ -254,10 +255,44 @@ rules (Harvey's):
    default distro back after an import, because WSL makes the first imported
    distro the default.
 6. **Mounts only inside its own distros**, at its own paths; `/mnt` is never
-   touched.
+   touched, but for one thing: each of its distros unmounts WSL's GUI bridge
+   from itself (`/mnt/wslg`, `/tmp/.X11-unix`; "No GUI bridge" below), which
+   other distros keep.
 
 `TestRealCoexist` checks it: another distro mounts a folder on S: and lists
 it every half second while UNCLI builds, uses, rebuilds (with a session
 running), stops and removes a container three times. No listing failed, and
 the mount still worked afterwards. Docker and Podman weren't installed for
 the test; the other distro's drvfs mount is the same mechanism theirs use.
+
+## No GUI bridge (2026-12-03)
+
+WSL gives every distro its GUI and audio bridge, WSLg: the X11, Wayland and
+PulseAudio sockets, mounted at `/mnt/wslg` and `/tmp/.X11-unix`, with
+`DISPLAY`, `WAYLAND_DISPLAY` and `PULSE_SERVER` set. Through them any program
+in a container could put a window on the Windows desktop and reach the PC's
+speakers and microphone, which the lockdown above never covered. It was seen
+when a sign-in for containers ran in a container that had a browser: the CLI
+opened it to sign in, and browser windows appeared on the desktop (Harvey:
+"This should be impossible for UNCLI (or the LLM inside the container) to
+do").
+
+WSLg can only be switched off for all of WSL (`.wslconfig`), which UNCLI
+never edits. So each distro takes the bridge out of itself:
+
+- **At boot.** `wsl.conf`'s boot command, which runs as root, unmounts
+  everything at `/mnt/wslg` and `/tmp/.X11-unix` after turning interop off.
+  The mounts are there by the time it runs, and gone for as long as the
+  distro is up; the CLI's user isn't root, so it can't mount them again. The
+  variables stay set (WSL sets them for each process) and point at nothing.
+- **Checked at build.** The lockdown check counts those mounts, and a build
+  whose distro still has one fails.
+- **Containers built before this** are told to rebuild (the setup version
+  changed). Until they are, the root process that holds a container up for
+  its sessions unmounts the bridge when it starts, and so does each sign-in
+  for containers before it runs the CLI (`wsl.CloseGUI`).
+
+Checked on WSL 3.0.1: a distro built this way has none of the sockets and
+runs a session; another distro running at the same time keeps its own
+(`TestRealDistro` checks the first). A GUI program in a container now fails
+to open a display. A container that needs a browser runs it headless.

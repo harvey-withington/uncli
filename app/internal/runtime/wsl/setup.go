@@ -3,6 +3,7 @@ package wsl
 import (
 	"archive/tar"
 	"compress/gzip"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -25,10 +26,21 @@ const CLIPath = "/usr/local/bin/claude"
 // WorkspaceRoot is where Windows folders are mounted.
 const WorkspaceRoot = "/workspace"
 
+// closeGUI takes WSL's GUI and audio bridge (WSLg) out of a distro: WSL
+// mounts its X11, Wayland and PulseAudio sockets into every distro
+// (/mnt/wslg, /tmp/.X11-unix), through which any program there can put
+// windows on the Windows desktop (a browser the CLI opens to sign in, say)
+// and reach the PC's speakers and microphone. Unmounted by root, they are
+// gone until the distro next starts, and the CLI's user can't mount them
+// again; other distros keep theirs. One line with no double quotes, so it
+// fits wsl.conf's boot command. Children go first (sort -r).
+const closeGUI = `grep -oE ' (/mnt/wslg|/tmp/.X11-unix)[^ ]* ' /proc/self/mountinfo | sort -r | while read m; do umount -l $m; done`
+
 // wslConf locks a distro down (decision 0011): no Windows drives, no
-// Windows programs, the CLI's user by default. interop=false alone leaves
-// the WSLInterop handler registered, so a Windows program copied into the
-// distro still tries to start; the boot command unregisters it.
+// Windows programs, no windows on the desktop, the CLI's user by default.
+// interop=false alone leaves the WSLInterop handler registered, so a
+// Windows program copied into the distro still tries to start; the boot
+// command unregisters it, and closes the GUI bridge (closeGUI).
 const wslConf = `[automount]
 enabled = false
 mountFsTab = false
@@ -41,7 +53,7 @@ appendWindowsPath = false
 default = uncli
 
 [boot]
-command = "echo 0 > /proc/sys/fs/binfmt_misc/WSLInterop"
+command = "echo 0 > /proc/sys/fs/binfmt_misc/WSLInterop; ` + closeGUI + `"
 `
 
 // basePackages are what every distro needs: the CLI's runtime libraries
@@ -100,17 +112,20 @@ chmod 0755 ` + CLIPath + `.new
 mv ` + CLIPath + `.new ` + CLIPath
 
 // checkLockdown prints what a locked-down distro must show, one fact a
-// line: the user, the interop handler, and what /mnt holds.
+// line: the user, the interop handler, what /mnt holds, and how many of
+// the GUI bridge's mounts are left.
 const checkLockdown = `id -un
 head -1 /proc/sys/fs/binfmt_misc/WSLInterop 2>/dev/null || echo absent
 grep -cE ' (9p|drvfs|virtiofs) ' /proc/mounts | head -1
+grep -cE ' (/mnt/wslg|/tmp/.X11-unix)[^ ]* ' /proc/self/mountinfo | head -1
 `
 
 // lockedDown checks checkLockdown's output: the CLI's user, interop off,
-// and nothing from Windows mounted but the read-only GPU drivers.
+// nothing from Windows mounted but the read-only GPU drivers, and no GUI
+// bridge.
 func lockedDown(out string, driverMounts int) error {
 	lines := strings.Split(strings.TrimSpace(out), "\n")
-	if len(lines) < 3 {
+	if len(lines) < 4 {
 		return fmt.Errorf("unexpected lockdown check output %q", out)
 	}
 	if strings.TrimSpace(lines[0]) != User {
@@ -122,7 +137,17 @@ func lockedDown(out string, driverMounts int) error {
 	if n := strings.TrimSpace(lines[2]); n != fmt.Sprint(driverMounts) {
 		return fmt.Errorf("%s Windows mounts, expected %d", n, driverMounts)
 	}
+	if n := strings.TrimSpace(lines[3]); n != "0" {
+		return fmt.Errorf("the GUI bridge (WSLg) is still mounted in %s places", n)
+	}
 	return nil
+}
+
+// CloseGUI closes the GUI bridge in a running distro (closeGUI), for one
+// built before its boot command did, until it is rebuilt.
+func CloseGUI(ctx context.Context, distro string) error {
+	_, err := execRunner(ctx, nil, "--distribution", distro, "--user", "root", "--exec", "sh", "-c", closeGUI)
+	return err
 }
 
 // SetupVersion fingerprints how UNCLI sets a distro up (its base packages,

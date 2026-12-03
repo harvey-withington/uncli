@@ -3,8 +3,10 @@ package app
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -84,19 +86,61 @@ func (c *containerSignIn) text() (string, bool) {
 	}
 }
 
+// closeContainerGUI closes WSL's GUI bridge in a container before a
+// sign-in runs there (tests replace it): the CLI tries to open a browser to
+// sign in, and in a container that has one, built before its boot command
+// closed the bridge, the browser's window would appear on the desktop.
+var closeContainerGUI = wsl.CloseGUI
+
+// signInContainer picks the container a sign-in runs in: a built one that
+// isn't being built now, one that shares connectors first (shared says
+// whether it does). While a container is rebuilt its distro exists before
+// the CLI is in it, so one being built isn't ready; with none ready, the
+// error says to wait for the build, or to build one.
+func (s *Service) signInContainer(ctx context.Context) (id string, shared bool, err error) {
+	st, err := checkWSL(ctx)
+	if err != nil {
+		return "", false, err
+	}
+	s.reloadContainers()
+	c := &s.containers
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	building := ""
+	for _, p := range c.cfg.Containers {
+		if c.building[p.ID] != "" {
+			if building == "" {
+				building = p.Label
+			}
+			continue
+		}
+		if slices.Contains(st.Distros, wsl.DistroName(p.ID)) && (id == "" || p.Connectors == ConnectorsShared && !shared) {
+			id, shared = p.ID, p.Connectors == ConnectorsShared
+		}
+	}
+	switch {
+	case id != "":
+		return id, shared, nil
+	case building != "":
+		return "", false, fmt.Errorf("%s is being built: sign in once Settings → Containers says it's built", building)
+	}
+	return "", false, errors.New("build a container first: sign-in runs inside one")
+}
+
 // StartContainerSignIn runs setup-token in a built container and returns
 // the link to approve.
 func (s *Service) StartContainerSignIn(ctx context.Context) (string, error) {
 	s.CancelContainerSignIn()
-	st, err := wsl.CheckStatus(ctx)
+	id, _, err := s.signInContainer(ctx)
 	if err != nil {
 		return "", err
 	}
-	if len(st.Distros) == 0 {
-		return "", errors.New("build a container first: sign-in runs inside one")
+	distro := wsl.DistroName(id)
+	if err := closeContainerGUI(ctx, distro); err != nil {
+		return "", err
 	}
 	p, err := local.New().Start(context.Background(), core.Command{Path: wsl.Exe,
-		Args: []string{"--distribution", st.Distros[0], "--user", wsl.User, "--cd", "/home/" + wsl.User,
+		Args: []string{"--distribution", distro, "--user", wsl.User, "--cd", "/home/" + wsl.User,
 			"--exec", "script", "-qfc", setupTokenCmd, "/dev/null"},
 		Env: map[string]string{"WSL_UTF8": "1"}}, "")
 	if err != nil {
@@ -128,12 +172,28 @@ func (s *Service) StartContainerSignIn(ctx context.Context) (string, error) {
 			return u, nil
 		}
 		if exited {
-			break
+			s.CancelContainerSignIn()
+			return "", errors.New("the CLI stopped without offering a sign-in link" + lastScreenLine(screenText(raw)))
 		}
 		time.Sleep(200 * time.Millisecond)
 	}
 	s.CancelContainerSignIn()
 	return "", errors.New("the CLI didn't offer a sign-in link")
+}
+
+// lastScreenLine is the last thing a screen says, as ": …" for an error; "" when
+// it says nothing.
+func lastScreenLine(screen string) string {
+	lines := strings.FieldsFunc(screen, func(r rune) bool { return r == 10 || r == 13 })
+	for i := len(lines) - 1; i >= 0; i-- {
+		if l := strings.Join(strings.Fields(lines[i]), " "); l != "" {
+			if r := []rune(l); len(r) > 200 {
+				l = string(r[:199]) + "…"
+			}
+			return ": " + l
+		}
+	}
+	return ""
 }
 
 // FinishContainerSignIn sends the code from the sign-in page and saves the

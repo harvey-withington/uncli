@@ -164,7 +164,7 @@ apply changes.
   (Ctrl+Shift+P); ? lists every shortcut.
 - **Containers** (Windows): run a session in a Linux that UNCLI builds with
   WSL, where the agent sees only the session's folder and can't start Windows
-  programs. Settings → Containers turns WSL on (one administrator prompt and
+  programs or put windows on your desktop. Settings → Containers turns WSL on (one administrator prompt and
   a restart), builds containers and signs them in. Then pick the container
   under Run in when you start a session. The built-in Sandbox shares your
   memories, skills, MCP servers and, once you sign in with your whole

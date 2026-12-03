@@ -19,6 +19,24 @@ async function confirmRebuild() {
 describe('Containers', () => {
   afterEach(() => history.replaceState(null, '', '/'))
 
+  // A sign-in runs inside a container: while the only one is being built
+  // its buttons are disabled and say what they wait for.
+  it('keeps the sign-ins for containers disabled while the container is being built', async () => {
+    render(App, { props: { backend: mockBackend() } })
+    const settings = await openSettings('Containers')
+    await fireEvent.click((await settings.findAllByRole('button', { name: 'Build' }))[0]!)
+    expect(await settings.findByText('Downloading…')).toBeInTheDocument()
+    await fireEvent.click(settings.getByRole('tab', { name: 'AI Providers' }))
+    const token = await settings.findByRole('button', { name: 'Sign in for containers' })
+    const account = settings.getByRole('button', { name: 'Sign in to your Claude account' })
+    expect(token).toBeDisabled()
+    expect(account).toBeDisabled()
+    expect(settings.getAllByText("Sandbox is being built. Sign-in runs inside a container: sign in once it's built.")).toHaveLength(2)
+    await waitFor(() => expect(token).toBeEnabled(), { timeout: 6000 })
+    expect(account).toBeEnabled()
+    expect(settings.queryByText(/is being built\. Sign-in runs/)).not.toBeInTheDocument()
+  }, 10000)
+
   it('builds a container, signs its provider in, and offers it for a new session', async () => {
     const backend = mockBackend()
     const create = vi.spyOn(backend, 'createSession')

@@ -6,7 +6,6 @@ import (
 	"os"
 	"path"
 	"path/filepath"
-	"slices"
 	"strings"
 	"time"
 
@@ -51,28 +50,19 @@ type accountSignIn struct {
 // container and returns the link to approve.
 func (s *Service) StartContainerAccountSignIn(ctx context.Context) (string, error) {
 	s.CancelContainerAccountSignIn()
-	st, err := checkWSL(ctx)
+	// A container that shares connectors, else any built one.
+	id, keep, err := s.signInContainer(ctx)
 	if err != nil {
 		return "", err
-	}
-	// A container that shares connectors, else any built one.
-	id, keep := "", false
-	s.reloadContainers()
-	s.containers.mu.Lock()
-	for _, p := range s.containers.cfg.Containers {
-		if slices.Contains(st.Distros, wsl.DistroName(p.ID)) && (id == "" || p.Connectors == ConnectorsShared && !keep) {
-			id, keep = p.ID, p.Connectors == ConnectorsShared
-		}
-	}
-	s.containers.mu.Unlock()
-	if id == "" {
-		return "", errors.New("build a container first: sign-in runs inside one")
 	}
 	rt, err := s.runtimeFor(session.RuntimeWSL, id)
 	if err != nil {
 		return "", err
 	}
 	r := rt.(*wsl.Runtime)
+	if err := closeContainerGUI(ctx, r.Distro); err != nil {
+		return "", err
+	}
 	dir := s.accountDir()
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return "", err

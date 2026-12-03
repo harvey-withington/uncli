@@ -4,6 +4,13 @@ What changed in each release of UNCLI, newest first. The release workflow
 publishes a version's section as its release notes, so each heading is
 `## <version>` exactly as tagged, without the v.
 
+## 0.18.0-alpha
+
+Containers can no longer put windows on your desktop, and signing in for containers waits for a build to finish. Rebuild your containers after updating (Settings → Containers).
+
+- **Containers can't put windows on your desktop.** WSL gives every Linux it runs a bridge to the Windows desktop and the PC's sound, and UNCLI's containers had it too: a program in a container could open a window on your screen, as a browser did when signing in for containers on a container that had one. Containers now remove that bridge as they start, and a build fails if it's still there. Settings → Containers asks you to rebuild each container; until you do, UNCLI removes the bridge whenever it starts a session or a sign-in there. Your own WSL distros are untouched.
+- **Sign in for containers waits for a build.** Signing in while a container was being rebuilt failed with "The CLI didn't offer a sign-in link", because the container existed before the CLI was in it. The sign-in buttons are now disabled until a container is ready, saying which one they wait for, and a sign-in uses a container that isn't being built.
+
 ## 0.17.0-alpha
 
 New CLI versions download by themselves after an update, Antigravity sessions survive Google retiring their model, Sign in for containers works again, and newer CLIs.

@@ -47,6 +47,13 @@ func TestRealDistro(t *testing.T) {
 	if err := Build(ctx, spec, func(s string) { t.Log("step", s) }); err != nil {
 		t.Fatal(err)
 	}
+	// No GUI bridge: none of WSLg's sockets is there for the CLI's user, so
+	// nothing in the distro can put a window on the desktop or reach the
+	// PC's audio, and the user can't mount them back.
+	gui := "ls /tmp/.X11-unix/X0 /mnt/wslg/runtime-dir/wayland-0 /mnt/wslg/PulseServer 2>/dev/null | wc -l\nif mount -t tmpfs none /mnt/wslg 2>/dev/null; then echo mounted; fi\n"
+	if out, err := execRunner(ctx, strings.NewReader(gui), "--distribution", name, "--exec", "sh", "-s"); err != nil || strings.TrimSpace(string(out)) != "0" {
+		t.Errorf("the GUI bridge's sockets: %q, %v", out, err)
+	}
 	// A step that lets the CLI's user become root is refused, the
 	// half-built distro removed.
 	loose := Spec{Name: name + "-loose", Dir: filepath.Join(disk, "loose"), RootFS: rootfs, CLI: cli, Packages: []string{"sudo"},

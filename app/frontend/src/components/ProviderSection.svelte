@@ -38,7 +38,15 @@
   const pinned = $derived(status?.pinned ?? '')
   const isPinned = $derived(!version || version === pinned)
   const containers = $derived(app.boot?.platform === 'windows' && first ? app.containers : null)
-  const built = $derived(!!containers?.containers.some(c => c.built))
+  // A sign-in runs inside a built container, and not one being built: a
+  // rebuild's distro exists before the CLI is in it. Until one is ready the
+  // buttons are disabled, saying what they wait for.
+  const signInBlocked = $derived.by(() => {
+    const all = containers?.containers ?? []
+    if (all.some(c => c.built && !c.step)) return ''
+    const building = all.find(c => c.step)
+    return building ? t('containers.signInWaitsForBuild', { label: building.label }) : t('containers.signInNeedsBuild')
+  })
   const downloading = $derived(busy && app.progress?.provider === provider.id ? app.progress : null)
 
   $effect(() => {
@@ -279,7 +287,7 @@
         signedInNote={t('containers.signedInNote')}
         buttonLabel={t('containers.signIn')}
         signedIn={containers.signedIn}
-        canStart={built}
+        blocked={signInBlocked}
         start={() => app.backend.startContainerSignIn()}
         finish={code => app.backend.finishContainerSignIn(code)}
         cancel={() => app.backend.cancelContainerSignIn()}
@@ -292,7 +300,7 @@
         buttonLabel={t('containers.accountSignIn', names)}
         warning={t('containers.accountWarning', names)}
         signedIn={!!containers.accountSignedIn}
-        canStart={built}
+        blocked={signInBlocked}
         start={() => app.backend.startContainerAccountSignIn()}
         finish={code => app.backend.finishContainerAccountSignIn(code)}
         cancel={() => app.backend.cancelContainerAccountSignIn()}

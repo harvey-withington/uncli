@@ -1025,6 +1025,7 @@
   "settings.notSignedIn": "Not signed in to {account}.",
   "settings.containerSignIn": "Containers",
   "containers.signInNeedsBuild": "Sign-in runs inside a container: build one first (Containers tab).",
+  "containers.signInWaitsForBuild": "{label} is being built. Sign-in runs inside a container: sign in once it's built.",
   "containers.providerSignedIn": "{cli} is signed in for containers.",
   "containers.providerNotSignedIn": "{cli} isn't signed in for containers yet.",
   "containers.signInThere": "Sign in under AI Providers",
