@@ -86,6 +86,12 @@ type Deps struct {
 	// the host's side takes effect at once. The host checks the server is
 	// its own; UNCLI asks only about MCP tools. nil: never asked.
 	HostTool func(HostToolCall) HostDecision
+	// ListedModels is what a provider's CLI lists as the account's models,
+	// for CLIs that list them (the Antigravity CLI); empty when it isn't
+	// known. A session whose model isn't listed any more (the provider
+	// retired it) starts on the CLI's default instead of failing every
+	// turn. nil: never checked.
+	ListedModels func(provider string) []core.ModelInfo
 }
 
 // HostToolCall is one call of an MCP tool, put to the host (Deps.HostTool).

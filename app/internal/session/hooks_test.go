@@ -107,6 +107,21 @@ func (h *agyHarness) call(tool string) json.RawMessage {
 	return nil
 }
 
+// stepsCall is an update_steps call (the CLI's own step list, 1.5.19 on
+// Gemini 3.8 Flash), made from the recorded read_file call, since a model
+// may not call it in a given recording.
+func (h *agyHarness) stepsCall() json.RawMessage {
+	h.t.Helper()
+	var in map[string]any
+	if err := json.Unmarshal(h.call("read_file"), &in); err != nil {
+		h.t.Fatal(err)
+	}
+	in["toolCall"] = map[string]any{"id": "call_steps", "name": "update_steps",
+		"args": map[string]any{"steps": []map[string]string{{"title": "Read note.txt", "status": "in_progress"}}}}
+	b, _ := json.Marshal(in)
+	return b
+}
+
 // step is the stream's step index for a tool's first hook call.
 func (h *agyHarness) step(tool string) string {
 	h.t.Helper()
@@ -180,6 +195,40 @@ func TestHookStartsTheCLIGated(t *testing.T) {
 	}
 }
 
+// A session on a model the CLI no longer lists (Antigravity's Gemini 3.8,
+// retired on 2026-12-03) starts on the CLI's default and forgets the model;
+// one still listed is passed as before.
+func TestRetiredModelIsDropped(t *testing.T) {
+	h := newAgyHarness(t, "code")
+	listed := []core.ModelInfo{{Value: "gemini-4-neon-low", DisplayName: "Gemini 4 Neon (Low)"}}
+	h.m.d.ListedModels = func(p string) []core.ModelInfo {
+		if p != "antigravity" {
+			t.Errorf("listed models of %q", p)
+		}
+		return listed
+	}
+	if err := h.m.SetModel(h.id, "gemini-3.8-flash-low"); err != nil {
+		t.Fatal(err)
+	}
+	h.start()
+	if args := h.rt.starts[0].Args; slices.Contains(args, "--model") {
+		t.Errorf("args = %v", args)
+	}
+	if v, _ := h.m.View(h.id); v.Model != "" {
+		t.Errorf("model = %q", v.Model)
+	}
+
+	h2 := newAgyHarness(t, "code")
+	h2.m.d.ListedModels = func(string) []core.ModelInfo { return listed }
+	if err := h2.m.SetModel(h2.id, "gemini-4-neon-low"); err != nil {
+		t.Fatal(err)
+	}
+	h2.start()
+	if args := h2.rt.starts[0].Args; !slices.Contains(args, "gemini-4-neon-low") {
+		t.Errorf("args = %v", args)
+	}
+}
+
 // Under "Always", writing a file waits for the user's card; the answer
 // goes back to the waiting hook, and the trace says who allowed it.
 func TestHookAskedOnACard(t *testing.T) {
@@ -238,7 +287,7 @@ func TestHookSafeRunsUnasked(t *testing.T) {
 		t.Fatal(err)
 	}
 	h.start()
-	for _, call := range []json.RawMessage{h.call("read_file"), h.call("run_command"), h.call("update_steps")} {
+	for _, call := range []json.RawMessage{h.call("read_file"), h.call("run_command"), h.stepsCall()} {
 		out, code := wait(t, h.ask(0, antigravity.EventPreTool, call))
 		if code != "0" || out != `{"decision":"allow"}` {
 			t.Errorf("hook printed %q, exit %s", out, code)

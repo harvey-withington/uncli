@@ -33,14 +33,14 @@ resumed in the new recording, so the next one finds it; check that each
 resume fixture still remembers (a stale id starts a new conversation in
 Antigravity, and fails at once in Claude Code).
 
-## claude/2.1.332
+## claude/2.1.335
 
-Recorded with Claude Code 2.1.332 (`latest` on 2026-11-28) by
+Recorded with Claude Code 2.1.335 (`latest` on 2026-12-03) by
 `uncli-record`, on Haiku 5.5 (`--model haiku`). The work folder was a git
 repository holding `notes.txt` (the lines one to ten). `single-turn` was
 given an input of its own (the 2.1.285 recording had none). The fixtures
-below show the same as they did for 2.1.285, 2.1.322 and 2.1.325, except
-where it says.
+below show the same as they did for 2.1.285, 2.1.322, 2.1.325 and
+2.1.332, except where it says.
 
 | Fixture | What it shows |
 | --- | --- |
@@ -77,18 +77,18 @@ where it says.
 | `exit-plan-mode` | `--permission-mode plan`: the plan presented with `ExitPlanMode` over stdio |
 | `mcp-auth-local`, `mcp-auth-callback`, `mcp-auth-custom`, `mcp-auth-clear` | The MCP sign-in control requests against `claude/mcp-oauth-server.mjs` (`claude/mcp-oauth.json`), with no model turn, in a config folder of their own: through the CLI's own listener, by passing the redirect with `mcp_oauth_callback_url`, with a custom redirect, and clearing a sign-in |
 
-The import transcript (`../transcripts/claude/2.1.332`) is a conversation as the CLI saved it: a write, a question, `/compact`, one more turn.
+The import transcript (`../transcripts/claude/2.1.335`) is a conversation as the CLI saved it: a write, a question, `/compact`, one more turn.
 
-## antigravity/1.5.19
+## antigravity/1.5.23
 
-Recorded with the Antigravity CLI (`agy`) 1.5.19 on Windows on 2026-11-28, on Gemini 3.8 Flash (Low), with `--gemini_dir=C:\uncli-agy` (decision 0012), by `go run ./cmd/uncli-record -cli antigravity`, which replays each fixture's `.args.txt` and `.in.jsonl` and answers the hook as UNCLI does. Turns are `{"event":"user","message":{"content":"…"}}` lines; each is sent after the previous turn's `result`. `<name>.hook.jsonl` holds what the `PreToolUse` hook was sent for each tool call, one JSON object a line. The work folder held a `note.txt` saying "The colour is teal."
+Recorded with the Antigravity CLI (`agy`) 1.5.23 on Windows on 2026-12-03, on Gemini 4 Hydrogen (Low) (`--model gemini-4-hydrogen-low`; the account's Gemini 3.8 models were gone that day, for 1.5.19 too), with `--gemini_dir=C:\uncli-agy` (decision 0012), by `go run ./cmd/uncli-record -cli antigravity`, which replays each fixture's `.args.txt` and `.in.jsonl` and answers the hook as UNCLI does. Turns are `{"event":"user","message":{"content":"…"}}` lines; each is sent after the previous turn's `result`. `<name>.hook.jsonl` holds what the `PreToolUse` hook was sent for each tool call, one JSON object a line. The work folder held a `note.txt` saying "The colour is teal."
 
 | Fixture | What it shows |
 | --- | --- |
 | `multi-turn` | Two turns on one process: `init` once (with the model when `--model` is given), `step_update` per step (`user_input`, `agent_response` with `text_delta`), each answer step's own `usage` when it's `DONE`, and `result` per turn with cumulative `usage` and `num_turns` |
 | `resume` | `--conversation <id>` of `multi-turn`: a `system_message` step, then it remembers the number |
 | `error-bad-model` | An unknown `--model`: one `result` with `status: ERROR`, `finished_reason: error` and the available models in `error`, the same on stderr, exit 1 |
-| `tools-hook-allow` | `--dangerously-skip-permissions` with UNCLI's hook allowing: `read_file` (`Path`), `write_file` (`Path`, `Content`) and `run_command` (PowerShell) as `tool` steps (`ACTIVE`, then `DONE` with `output`); `init` still lists the 1.3.1 names (`view_file`, `write_to_file`). The hook gets each call's full arguments, its `id`, `cwd`, `hookEventName` and `lastUserInput`, and a `stepIdx` equal to the step's `step_index`. 1.5.19 calls `update_steps` (its own step list, `{"steps":[{"title","status"}]}`, not in `init`'s list) before and after each of the others, as a `tool` step and through the hook too |
+| `tools-hook-allow` | `--dangerously-skip-permissions` with UNCLI's hook allowing: `read_file` (`Path`), `write_file` (`Path`, `Content`) and `run_command` (PowerShell) as `tool` steps (`ACTIVE`, then `DONE` with `output`); `init` still lists the 1.3.1 names (`view_file`, `write_to_file`). The hook gets each call's full arguments, its `id`, `cwd`, `hookEventName` and `lastUserInput`, and a `stepIdx` equal to the step's `step_index`. From 1.5.19 the CLI may call `update_steps` (its own step list, `{"steps":[{"title","status"}]}`, not in `init`'s list) before and after each of the others, as a `tool` step and through the hook too: the 1.5.19 recording on Gemini 3.8 Flash did, this one on Gemini 4 Hydrogen doesn't |
 | `tools-hook-deny` | The hook denying a `run_command`: the step ends `ERROR` with `tool call denied by pre-tool hook: <reason>`, and the agent says so |
 | `subagent` | `invoke_subagent`: a `subagent` step (`ACTIVE`, then `DONE`) with `subagent_info` and no `tool_info`, the main agent's reply, a `system_message` step when the sub-agent's report comes back, and the final answer, all in one turn; the sub-agent's own tool calls (`read_file`, `send_message`) reach the hook under its conversation id |
 

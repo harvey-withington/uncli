@@ -23,15 +23,15 @@ describe('A second AI provider', () => {
 
     await fireEvent.change(provider, { target: { value: 'antigravity' } })
     const model = dialog.getByRole('combobox', { name: 'Model' })
-    expect(within(model).getAllByRole('option').map(o => o.textContent)).toEqual(['Gemini 3.8 Flash (High)', 'Gemini 3.8 Flash (Low)', 'Gemini 3.1 Pro (High)'])
+    expect(within(model).getAllByRole('option').map(o => o.textContent)).toEqual(['Gemini 4 Neon (High)', 'Gemini 4 Hydrogen (Low)', 'Gemini 4 Carbon (High)'])
     expect(dialog.queryByRole('combobox', { name: 'Run in' })).not.toBeInTheDocument()
-    await fireEvent.change(model, { target: { value: 'gemini-3.8-flash-low' } })
+    await fireEvent.change(model, { target: { value: 'gemini-4-hydrogen-low' } })
     await fireEvent.click(dialog.getByRole('button', { name: /Start/ }))
-    await waitFor(() => expect(create).toHaveBeenCalledWith('chat', '', 'gemini-3.8-flash-low', '', 'antigravity', null))
+    await waitFor(() => expect(create).toHaveBeenCalledWith('chat', '', 'gemini-4-hydrogen-low', '', 'antigravity', null))
 
     // Its session's model picker offers its models, and its text names it.
     const picker = await screen.findByRole('combobox', { name: /Model/ })
-    expect(within(picker).getAllByRole('option').map(o => o.textContent)).toContain('Gemini 3.1 Pro (High)')
+    expect(within(picker).getAllByRole('option').map(o => o.textContent)).toContain('Gemini 4 Carbon (High)')
     expect(within(picker).queryByRole('option', { name: 'Sonnet' })).not.toBeInTheDocument()
   })
 
@@ -49,7 +49,7 @@ describe('A second AI provider', () => {
     const settings = within(await screen.findByRole('dialog', { name: 'Settings' }))
     await waitFor(() => expect(settings.getByRole('tab', { name: 'AI Providers' })).toHaveAttribute('aria-selected', 'true'))
     const section = within(settings.getByRole('region', { name: 'Antigravity CLI' }))
-    await fireEvent.click(section.getByRole('button', { name: 'Install Antigravity CLI 1.5.19' }))
+    await fireEvent.click(section.getByRole('button', { name: 'Install Antigravity CLI 1.5.23' }))
     expect(await section.findByText(/Signed in with your Google account/, {}, { timeout: 3000 })).toBeInTheDocument()
   })
 

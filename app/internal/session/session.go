@@ -283,6 +283,7 @@ func (s *Session) launchSpecLocked() (core.LaunchSpec, error) {
 	if !ok {
 		return core.LaunchSpec{}, fmt.Errorf("profile %q no longer exists", s.rec.ProfileID)
 	}
+	s.dropRetiredModelLocked()
 	spec := set.Resolve(prof, s.rec.Model, append([]string{}, s.rec.Modifiers...), s.rec.Workdir)
 	profile.ApplyShares(&spec, prof, s.sharesLocked())
 	// Tool uses the CLI doesn't allow itself come to UNCLI when the CLI
@@ -302,6 +303,24 @@ func (s *Session) launchSpecLocked() (core.LaunchSpec, error) {
 		spec.MCPConfig = append(slices.Clone(spec.MCPConfig), s.m.d.HostMCP(s.rec.ID)...)
 	}
 	return spec, nil
+}
+
+// dropRetiredModelLocked forgets the session's model when its CLI lists
+// the account's models and that one isn't among them any more (the
+// Antigravity CLI's Gemini 3.8 models went on 2026-12-03, and every turn
+// failed with "not recognized as a known model"). The CLI then starts on
+// its default, and the toolbar offers the models it has. Caller holds s.mu.
+func (s *Session) dropRetiredModelLocked() {
+	if s.rec.Model == "" || s.m.d.ListedModels == nil {
+		return
+	}
+	listed := s.m.d.ListedModels(s.ad().ID())
+	if len(listed) == 0 || slices.ContainsFunc(listed, func(m core.ModelInfo) bool { return m.Value == s.rec.Model || m.Resolved == s.rec.Model }) {
+		return
+	}
+	s.rec.Model = ""
+	_ = s.m.d.Store.UpdateSession(&s.rec)
+	s.changed()
 }
 
 // warm starts the session's CLI without a turn, so it reports what it

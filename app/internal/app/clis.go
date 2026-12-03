@@ -38,6 +38,18 @@ type modelLister interface {
 	ParseModels(out []byte) []core.ModelInfo
 }
 
+// listedModels is what a provider's CLI listed at its last sign-in check;
+// nil for CLIs that don't list models, or before the first check.
+func (s *Service) listedModels(provider string) []core.ModelInfo {
+	c, err := s.cli(provider)
+	if err != nil {
+		return nil
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.models
+}
+
 func cliVersionKey(id string) string { return "cli." + id + ".version" } // empty = the pinned version
 func cliPathKey(id string) string    { return "cli." + id + ".path" }    // a binary instead of a managed one
 

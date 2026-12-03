@@ -1,1 +1,0 @@
--p --input-format stream-json --output-format stream-json --verbose --model haiku --include-partial-messages --resume 522da0ff-234f-48c0-9469-20d984ce9369

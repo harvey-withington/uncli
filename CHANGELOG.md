@@ -4,13 +4,17 @@ What changed in each release of UNCLI, newest first. The release workflow
 publishes a version's section as its release notes, so each heading is
 `## <version>` exactly as tagged, without the v.
 
-## Unreleased
+## 0.17.0-alpha
+
+New CLI versions download by themselves after an update, Antigravity sessions survive Google retiring their model, Sign in for containers works again, and newer CLIs.
 
 - **An update that moves to a new CLI version downloads it by itself.** UNCLI used to restart after such an update and wait for someone at the PC to click Download, so an update made from the phone left UNCLI unusable until you were back. Now, if you'd already set that CLI up, UNCLI downloads the new version as it starts, checked against its published checksum as before, and keeps your sign-in. A CLI you pinned to another version yourself, or run from your own copy, is left alone.
 - **Updating from the phone says what could go wrong.** Update now's question on the phone (or another PC) now adds that if anything at the PC waits for you (Windows asking for permission, a sign-in that has expired), UNCLI can't be used remotely until you're back.
 - Selected text is much easier to see, in the message box, answers and everywhere else, in both light and dark.
 - Sign out on a claude.ai connector (Gmail, Google Drive and the like) failed with "Cannot clear auth for server type "claudeai-proxy"": those are signed in and out in your Claude account's settings, not by the CLI. Their Sign out is now greyed out, saying where to disconnect them; Turn off still works.
 - Signing in for containers (Settings → AI Providers) failed with "The CLI didn't offer a sign-in link" since 0.15.0-alpha: Claude Code 2.1.332 links to its sign-in page on claude.ai rather than claude.com, which UNCLI didn't look for. Both are found now.
+- **Antigravity sessions on a retired model work again.** Google replaced the Antigravity CLI's Gemini 3.8 and 3.1 models with Gemini 4 (Neon, Carbon, Hydrogen), so a session started on one failed every turn with "model … is not recognized as a known model". A session whose model the CLI no longer offers now starts on the CLI's default; pick another from the toolbar's model list as usual.
+- **Newer CLIs.** UNCLI now runs Claude Code 2.1.335 (was 2.1.332) and the Antigravity CLI 1.5.23 (was 1.5.19), downloaded and checked as before; with the change above, an update downloads them by itself.
 
 ## 0.16.0-alpha
 

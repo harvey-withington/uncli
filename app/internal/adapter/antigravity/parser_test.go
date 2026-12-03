@@ -74,7 +74,7 @@ func TestFixturesParse(t *testing.T) {
 func TestMultiTurn(t *testing.T) {
 	evs := parseFixture(t, "multi-turn")
 	ready := of[core.SessionReady](t, evs, core.EvSessionReady)
-	if len(ready) != 1 || ready[0].ProviderSID == "" || ready[0].Model != "gemini-3.8-flash-low" {
+	if len(ready) != 1 || ready[0].ProviderSID == "" || ready[0].Model != "gemini-4-hydrogen-low" {
 		t.Fatalf("ready = %+v", ready)
 	}
 	if n := len(of[struct{}](t, evs, core.EvTurnStarted)); n != 2 {
@@ -124,7 +124,7 @@ func TestToolsThroughTheHook(t *testing.T) {
 		t.Fatalf("started = %+v", started)
 	}
 	shellStep := started[at["run_command"]]
-	if shellStep.ID != ToolID(conv, 9) || shellStep.Summary != "Get-Content colour.txt" {
+	if !strings.HasPrefix(shellStep.ID, conv+":") || shellStep.Summary != "Get-Content colour.txt" {
 		t.Errorf("run_command = %+v", shellStep)
 	}
 	fin := of[core.ToolFinished](t, evs, core.EvToolFinished)

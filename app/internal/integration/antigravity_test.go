@@ -133,7 +133,7 @@ func TestAntigravityAsAPlugin(t *testing.T) {
 func agyPath(t *testing.T, svc *app.Service, config, provider string) {
 	t.Helper()
 	work := t.TempDir()
-	v, _, err := svc.CreateSessionWith(session.NewSession{Profile: "code", Workdir: work, Model: "gemini-3.8-flash-low", Provider: provider})
+	v, _, err := svc.CreateSessionWith(session.NewSession{Profile: "code", Workdir: work, Model: "gemini-4-hydrogen-low", Provider: provider})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -236,7 +236,7 @@ func TestAntigravityHookFailsClosed(t *testing.T) {
 			_ = os.WriteFile(filepath.Join(cfg, "hooks.json"), hooks, 0o644)
 			ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 			defer cancel()
-			cmd := exec.CommandContext(ctx, bin, "--gemini_dir="+state, "--dangerously-skip-permissions", "--model", "gemini-3.8-flash-low",
+			cmd := exec.CommandContext(ctx, bin, "--gemini_dir="+state, "--dangerously-skip-permissions", "--model", "gemini-4-hydrogen-low",
 				"-p", "Use your write_file tool to create made.txt in the current folder containing: x. Then reply DONE.", "--output-format", "json")
 			cmd.Dir = work
 			cmd.Env = append(os.Environ(), "AGY_CLI_DISABLE_AUTO_UPDATE=true")

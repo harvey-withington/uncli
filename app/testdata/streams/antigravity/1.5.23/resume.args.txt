@@ -1,0 +1,1 @@
+--conversation 4b47b3c7-17ad-4a6c-80eb-50011ca4c010 --gemini_dir=C:\uncli-agy --input-format stream-json --output-format stream-json --model gemini-4-hydrogen-low
