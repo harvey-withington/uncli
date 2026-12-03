@@ -27,7 +27,8 @@ import (
 const setupTokenCmd = "stty cols 1000 rows 50; claude setup-token"
 
 var (
-	signInURLRE = regexp.MustCompile(`https://claude\.com/cai/oauth/authorize\?[^\x07\x1b\s]+`)
+	// claude.com/cai up to 2.1.325; claude.ai from 2.1.332.
+	signInURLRE = regexp.MustCompile(`https://(?:claude\.com/cai|claude\.ai)/oauth/authorize\?[^\x07\x1b\s]+`)
 	oscRE       = regexp.MustCompile("\x1b\\][^\x07\x1b]*(\x07|\x1b\\\\)")
 	csiRE       = regexp.MustCompile("\x1b\\[[0-9;?<>=]*[A-Za-z]")
 	charsetRE   = regexp.MustCompile("\x1b[()][A-Za-z0-9]")

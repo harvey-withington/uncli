@@ -10,6 +10,7 @@ publishes a version's section as its release notes, so each heading is
 - **Updating from the phone says what could go wrong.** Update now's question on the phone (or another PC) now adds that if anything at the PC waits for you (Windows asking for permission, a sign-in that has expired), UNCLI can't be used remotely until you're back.
 - Selected text is much easier to see, in the message box, answers and everywhere else, in both light and dark.
 - Sign out on a claude.ai connector (Gmail, Google Drive and the like) failed with "Cannot clear auth for server type "claudeai-proxy"": those are signed in and out in your Claude account's settings, not by the CLI. Their Sign out is now greyed out, saying where to disconnect them; Turn off still works.
+- Signing in for containers (Settings → AI Providers) failed with "The CLI didn't offer a sign-in link" since 0.15.0-alpha: Claude Code 2.1.332 links to its sign-in page on claude.ai rather than claude.com, which UNCLI didn't look for. Both are found now.
 
 ## 0.16.0-alpha
 

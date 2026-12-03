@@ -15,6 +15,19 @@ func TestSignInURLFromTheHyperlink(t *testing.T) {
 	}
 }
 
+// 2.1.332 links to claude.ai, with the hyperlink's end as BEL-less ESC ]8;;.
+func TestSignInURLOnClaudeAI(t *testing.T) {
+	link := "https://claude.ai/oauth/authorize?Ab12CdEf34GhIj56KlMn78"
+	raw := "Use the URL" + esc + "[35Gbelow" + esc + "[52G(c to copy)" + esc + "[39m\r\n" + esc + "]8;id=18foxbe;" + link + esc + "\\" +
+		esc + "[38;5;246m" + link + esc + "[39m" + esc + "]8;;" + esc + "\\\r\n" + esc + "[2GPaste" + esc + "[8Gcode"
+	if u := signInURL(raw); u != link {
+		t.Errorf("url = %q", u)
+	}
+	if u := signInURL("visit https://example.com/oauth/authorize?code=true"); u != "" {
+		t.Errorf("another site's link was taken: %q", u)
+	}
+}
+
 func TestTokenIsTakenWhole(t *testing.T) {
 	tok := "sk-ant-oat01-AbCdEf_123-xyzXYZ0987654321abcdefABCDEF-QQ"
 	screen := "Your OAuth token (valid for 1 year):" + esc + "[1B" + esc + "[2G" + tok + esc + "[39m" + esc + "[1CStore" + esc + "[1Cthis" + esc + "[1Ctoken"
