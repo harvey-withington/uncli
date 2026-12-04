@@ -60,13 +60,13 @@ func TestSessionsWaitForAContainerBeingBuilt(t *testing.T) {
 	s.containers.mu.Lock()
 	s.containers.building["sandbox"] = "import"
 	s.containers.mu.Unlock()
-	if _, err := s.runtimeFor("wsl", "sandbox"); err == nil || !strings.Contains(err.Error(), p.Label+" is being built") {
+	if _, err := s.runtimeFor("wsl", "sandbox", ""); err == nil || !strings.Contains(err.Error(), p.Label+" is being built") {
 		t.Fatalf("while building: %v", err)
 	}
 	s.containers.mu.Lock()
 	delete(s.containers.building, "sandbox")
 	s.containers.mu.Unlock()
-	if _, err := s.runtimeFor("wsl", "sandbox"); err != nil {
+	if _, err := s.runtimeFor("wsl", "sandbox", ""); err != nil {
 		t.Fatalf("once built: %v", err)
 	}
 }

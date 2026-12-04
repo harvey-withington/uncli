@@ -152,7 +152,7 @@ export class UncliChat extends HTMLElement {
   // it, and the user still can. Blank: named by its first question.
   async newSession(profile = 'chat', workdir = '', model = '', opts: { meta?: string; provider?: string; title?: string } = {}): Promise<string> {
     if (!this.#backend) throw new Error('<uncli-chat> has no src or backend')
-    const v = await chatClient(this.#backend).createSession(profile, workdir, model, '', opts.provider ?? '', null, opts.meta ?? '', opts.title ?? '')
+    const v = await chatClient(this.#backend).createSession(profile, workdir, model, '', opts.provider ?? '', null, { meta: opts.meta, title: opts.title })
     this.session = v.id
     return v.id
   }

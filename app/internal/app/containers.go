@@ -189,6 +189,7 @@ type containers struct {
 	runtimes map[string]*wsl.Runtime
 	status   wsl.Status // WSL as last asked; progress is sent with this
 	emitMu   sync.Mutex // updates leave in the order they were made
+	copyMu   sync.Mutex // one session's copy is made at a time
 }
 
 // checkWSL asks wsl.exe (tests replace it).
@@ -211,6 +212,10 @@ type ContainerInfo struct {
 	// Missing: folders it would mount (secrets, its own) that aren't there;
 	// its sessions start without them.
 	Missing []string `json:"missing"`
+	// Copies: how many sessions have a copy of it to themselves, and the
+	// disk those take (decision 0037).
+	Copies    int   `json:"copies,omitempty"`
+	CopyBytes int64 `json:"copyBytes,omitempty"`
 }
 
 // ContainersInfo is everything the containers settings show.
@@ -268,6 +273,7 @@ func (s *Service) containersInfo() ContainersInfo {
 			ci.Folders = []ContainerFolder{}
 		}
 		ci.Missing = missingFolders(p)
+		ci.Copies, ci.CopyBytes = s.copiesOf(p.ID)
 		for _, b := range c.cfg.Bases {
 			if b.ID == p.Base {
 				ci.BaseLabel = b.Label
@@ -412,7 +418,12 @@ func (s *Service) buildContainer(p ContainerProfile, b Base) error {
 	}
 	dir := filepath.Join(s.Paths.Config, "wsl", p.ID)
 	_ = os.RemoveAll(dir)
-	return wsl.Build(ctx, wsl.Spec{Name: name, Dir: dir, RootFS: rootfs, CLI: cli, Packages: p.Packages, Setup: p.Setup}, step)
+	_ = os.Remove(s.snapshotPath(p.ID)) // copies wait for the new one
+	if err := buildDistro(ctx, wsl.Spec{Name: name, Dir: dir, RootFS: rootfs, CLI: cli, Packages: p.Packages, Setup: p.Setup}, step); err != nil {
+		return err
+	}
+	step("snapshot") // what sessions' own copies are made from
+	return snapshotContainer(ctx, p.ID, s.snapshotPath(p.ID))
 }
 
 // stopContainer stops a container gently (WSL is shared with other tools:
@@ -424,7 +435,7 @@ func (s *Service) stopContainer(ctx context.Context, id string) error {
 		s.Sessions.StopIn(session.RuntimeWSL, id)
 	}
 	s.closeRuntime(id)
-	return wsl.Terminate(ctx, wsl.DistroName(id))
+	return terminateDistro(ctx, wsl.DistroName(id))
 }
 
 // StopContainers stops UNCLI's own containers, for when one is stuck or
@@ -439,6 +450,7 @@ func (s *Service) StopContainers(ctx context.Context) error {
 			errs = append(errs, s.stopContainer(ctx, id))
 		}
 	}
+	errs = append(errs, s.stopCopies(ctx, st.Distros))
 	s.refreshContainers()
 	return errors.Join(errs...)
 }
@@ -457,6 +469,7 @@ func (s *Service) RemoveContainer(ctx context.Context, id string) error {
 		return err
 	}
 	_ = os.RemoveAll(filepath.Join(s.Paths.Config, "wsl", id))
+	_ = os.Remove(s.snapshotPath(id))
 	s.refreshContainers()
 	return nil
 }
@@ -491,8 +504,9 @@ func (s *Service) profile(id string) (ContainerProfile, bool) {
 }
 
 // runtimeFor is session.Deps.Runtimes: the runtime of a container profile,
-// one per profile, kept while UNCLI runs.
-func (s *Service) runtimeFor(id, ref string) (core.Runtime, error) {
+// one per profile, kept while UNCLI runs; or, for a session with a copy of
+// the container to itself (own, its id), the runtime of that copy.
+func (s *Service) runtimeFor(id, ref, own string) (core.Runtime, error) {
 	if id != session.RuntimeWSL || s.embedded {
 		return nil, fmt.Errorf("this session runs in %s, which this UNCLI can't start", id)
 	}
@@ -505,10 +519,14 @@ func (s *Service) runtimeFor(id, ref string) (core.Runtime, error) {
 	defer c.mu.Unlock()
 	// A build removes the old distro first, so until it's done there's
 	// nothing to start: say so, rather than WSL's error for a missing distro.
-	if c.building[ref] != "" {
+	key := ref
+	if own != "" {
+		key = copyKey(ref, own)
+	}
+	if own == "" && c.building[ref] != "" {
 		return nil, fmt.Errorf("%s is being built. It takes a few minutes; send again once Settings → Containers says it's built (its conversations are kept)", p.Label)
 	}
-	if r := c.runtimes[ref]; r != nil {
+	if r := c.runtimes[key]; r != nil {
 		return r, nil
 	}
 	r := wsl.New(ref, func() (string, error) {
@@ -517,6 +535,10 @@ func (s *Service) runtimeFor(id, ref string) (core.Runtime, error) {
 		}
 		return "", wsl.ErrNoToken
 	})
+	if own != "" {
+		r.Distro = wsl.CopyName(ref, own)
+		r.Ensure = func(ctx context.Context) error { return s.ensureCopy(ctx, ref, own) }
+	}
 	for _, p := range c.cfg.Containers {
 		if p.ID == ref {
 			r.Prepare = prepareContainer(func() ContainerProfile { q, _ := s.profile(ref); return q }, filepath.Join(s.Paths.Config, "wsl-data", p.ID), s.containerAccount)
@@ -528,7 +550,7 @@ func (s *Service) runtimeFor(id, ref string) (core.Runtime, error) {
 			}
 		}
 	}
-	c.runtimes[ref] = r
+	c.runtimes[key] = r
 	return r, nil
 }
 

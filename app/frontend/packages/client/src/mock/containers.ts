@@ -3,7 +3,7 @@
 // on and nothing is built. Building walks through the steps on timers.
 import type { ContainerInfo, ContainerProfile, ContainerStep, ContainersInfo, SuggestedContainer, Suggestions } from '../types'
 
-const STEPS: ContainerStep[] = ['download', 'remove', 'import', 'packages', 'setup', 'cli', 'lockdown', 'check']
+const STEPS: ContainerStep[] = ['download', 'remove', 'import', 'packages', 'setup', 'cli', 'lockdown', 'check', 'snapshot']
 // The mock's user has no secrets folder yet, so a container sharing it says so.
 const SECRETS = 'C:\\Users\\you\\.secrets'
 

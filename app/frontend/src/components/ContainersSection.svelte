@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { ContainerInfo, ContainerSource } from '@uncli/chat/lib/api'
+  import { bytes } from '@uncli/chat/lib/format'
   import { useApp } from '../lib/context'
   import { i18n, t } from '@uncli/chat/lib/i18n.svelte'
   import { blank, idFor, profileOf } from '../lib/containers'
@@ -166,6 +167,7 @@
             {#if shares(c)}<span class="shares">{shares(c)}</span>{/if}
             {#if c.from}<span class="shares">{fromLine(c.from)}</span>{/if}
             {#if c.missing?.length}<span class="missing" role="note"><Icon name="triangle-alert" size={13} />{t('containers.missing', { list: c.missing.join(', ') })}</span>{/if}
+            {#if c.copies}<span class="shares">{t(c.copies === 1 ? 'containers.copy' : 'containers.copies', { n: c.copies, size: bytes(c.copyBytes ?? 0) })}</span>{/if}
             {#if waitsForAccount(c)}<span class="changed">{t('containers.needsAccount')}</span>{/if}
             {#if changed(c)}<span class="changed">{changedLine(c)}</span>{/if}
             {#if c.error}<span class="error" role="alert">{c.error}</span>{/if}

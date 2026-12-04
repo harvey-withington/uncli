@@ -55,7 +55,7 @@ func (s *Service) StartContainerAccountSignIn(ctx context.Context) (string, erro
 	if err != nil {
 		return "", err
 	}
-	rt, err := s.runtimeFor(session.RuntimeWSL, id)
+	rt, err := s.runtimeFor(session.RuntimeWSL, id, "")
 	if err != nil {
 		return "", err
 	}

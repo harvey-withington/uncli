@@ -46,8 +46,9 @@ type Deps struct {
 	Hooks   HookServer
 	Runtime core.Runtime
 	// Runtimes finds the runtime of a session that doesn't run locally, by
-	// its runtime id and ref (a container profile); nil: local only.
-	Runtimes   func(id, ref string) (core.Runtime, error)
+	// its runtime id and ref (a container profile), and its own id when it
+	// has a copy of that place to itself; nil: local only.
+	Runtimes   func(id, ref, own string) (core.Runtime, error)
 	Profiles   *profile.Set
 	Binary     BinaryFunc
 	Sink       Sink
@@ -132,7 +133,11 @@ func (m *Manager) runtime(rec store.Session) (core.Runtime, error) {
 	if m.d.Runtimes == nil {
 		return nil, fmt.Errorf("this session runs in %s, which this UNCLI can't start", rec.Runtime)
 	}
-	return m.d.Runtimes(rec.Runtime, rec.RuntimeRef)
+	own := ""
+	if rec.OwnCopy {
+		own = rec.ID
+	}
+	return m.d.Runtimes(rec.Runtime, rec.RuntimeRef, own)
 }
 
 // adapterNamed is a provider's adapter; empty is the first provider.
@@ -270,6 +275,9 @@ type NewSession struct {
 	// Worktree: Workdir is a git worktree made for this session, of this
 	// repository on this branch (worktree.go); the app makes it.
 	Worktree *store.Worktree
+	// OwnCopy: in a container, the session gets a copy of it made for it
+	// alone instead of the one its other sessions share.
+	OwnCopy bool
 	// Meta is an embedding host's own word on what the session is for (a
 	// card, say), kept with it while UNCLI runs and given back by Meta, so
 	// the host knows it from the session's first start (decision 0027).
@@ -316,10 +324,10 @@ func (m *Manager) CreateWith(n NewSession) (View, error) {
 		if m.d.Runtimes == nil {
 			return View{}, errors.New("containers aren't available here")
 		}
-		if _, err := m.d.Runtimes(RuntimeWSL, container); err != nil {
+		if _, err := m.d.Runtimes(RuntimeWSL, container, ""); err != nil {
 			return View{}, err
 		}
-		rec.Runtime, rec.RuntimeRef = RuntimeWSL, container
+		rec.Runtime, rec.RuntimeRef, rec.OwnCopy = RuntimeWSL, container, n.OwnCopy
 	}
 	if n.Shares != nil {
 		if err := checkShares(n.Shares, m.shareable(rec, ad.Capabilities())); err != nil {

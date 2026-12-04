@@ -166,6 +166,7 @@ func (s *Service) RemoveContainerConfig(ctx context.Context, id string) error {
 		}
 		_ = os.RemoveAll(filepath.Join(s.Paths.Config, "wsl", id))
 		_ = os.Remove(s.buildRecordPath(id)) // its conversations stay, in wsl-data
+		_ = os.Remove(s.snapshotPath(id))
 	}
 	u.Containers = slices.DeleteFunc(u.Containers, func(c ContainerProfile) bool { return c.ID == id })
 	if err := s.writeUserContainers(u); err != nil {

@@ -111,12 +111,15 @@ type CreateOptions struct {
 	// Worktree is a branch name: the session works in a git worktree of
 	// its folder's repository on that branch, made for it (decision 0036).
 	Worktree string `json:"worktree,omitempty"`
+	// OwnCopy gives a session in a container a copy of it made for it
+	// alone, kept until it's archived (decision 0037).
+	OwnCopy bool `json:"ownCopy,omitempty"`
 }
 
 // CreateSessionWith is CreateSession with options: a host's meta, a title,
-// more folders, a git worktree.
+// more folders, a git worktree, a copy of the container to itself.
 func (a *API) CreateSessionWith(profileID, workdir, model, container, provider string, shares []string, opts CreateOptions) (CreatedSession, error) {
-	n := session.NewSession{Profile: profileID, Workdir: workdir, Model: model, Container: container, Provider: provider, Shares: shares, Meta: opts.Meta, Title: opts.Title, Folders: opts.Folders}
+	n := session.NewSession{Profile: profileID, Workdir: workdir, Model: model, Container: container, Provider: provider, Shares: shares, Meta: opts.Meta, Title: opts.Title, Folders: opts.Folders, OwnCopy: opts.OwnCopy && container != ""}
 	if b := strings.TrimSpace(opts.Worktree); b != "" {
 		n.Worktree = &store.Worktree{Branch: b}
 	}
@@ -336,7 +339,7 @@ func (a *API) Rename(sessionID, title string) (session.View, error) {
 	return a.svc.Sessions.Rename(sessionID, title)
 }
 
-func (a *API) Delete(sessionID string) error { return a.svc.Sessions.Delete(sessionID) }
+func (a *API) Delete(sessionID string) error { return a.svc.DeleteSession(a.ctx(), sessionID) }
 
 // DeleteOptions are what else goes with a deleted session.
 type DeleteOptions struct {
@@ -353,7 +356,7 @@ func (a *API) DeleteWith(sessionID string, opts DeleteOptions) error {
 			return err
 		}
 	}
-	return a.svc.Sessions.Delete(sessionID)
+	return a.svc.DeleteSession(a.ctx(), sessionID)
 }
 
 // GitRepo says what a folder is to git, for the new-session dialog's
@@ -374,7 +377,7 @@ func (a *API) Pinned() ([]store.PinnedPage, error) { return a.svc.Sessions.Pinne
 
 // Archive archives a session (on) or restores it.
 func (a *API) Archive(sessionID string, on bool) (session.View, error) {
-	return a.svc.Sessions.Archive(sessionID, on)
+	return a.svc.Archive(a.ctx(), sessionID, on)
 }
 
 func (a *API) SetPreferences(p Preferences) (Preferences, error) {

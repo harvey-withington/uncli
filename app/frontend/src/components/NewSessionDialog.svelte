@@ -19,6 +19,7 @@
   import SessionFolders from './SessionFolders.svelte'
   import SharesField from './SharesField.svelte'
   import WhereField from './WhereField.svelte'
+  import TickField from './TickField.svelte'
   import WorktreeField from './WorktreeField.svelte'
   import { serverOf } from '@uncli/chat/lib/servers'
   import { recentFolders, sameFolder } from '../lib/recentfolders'
@@ -81,6 +82,8 @@
   // (decision 0036): offered once the folder is in a repository, on the PC
   // the session starts on.
   let worktree = $state(false)
+  // In a container: a copy of it made for this session alone (decision 0037).
+  let ownCopy = $state(false)
   let branch = $state('')
   let repo = $state<GitRepo | null>(null)
   $effect(() => {
@@ -197,7 +200,7 @@
     if (!profile || (needsFolder && !folder) || !ready || (inWorktree && !branch.trim())) return
     creating = true
     try {
-      await app.createSession(profile.id, needsFolder ? folder : '', model, container, isFirst ? '' : provider, shareable.length ? shares.filter(s => shareable.includes(s)) : null, place.backend, seed?.title ?? '', container ? $state.snapshot(moreFolders) : [], inWorktree ? branch : '')
+      await app.createSession(profile.id, needsFolder ? folder : '', model, container, isFirst ? '' : provider, shareable.length ? shares.filter(s => shareable.includes(s)) : null, { title: seed?.title, folders: container ? $state.snapshot(moreFolders) : [], worktree: inWorktree ? branch : '', ownCopy: !!container && ownCopy }, place.backend)
       app.newSessionOpen = false
       if (seed?.prompt) await app.send(seed.prompt)
     } catch (e) {
@@ -268,6 +271,12 @@
       {#if container && !place.containers?.signedIn}
         <p class="hint">{t('newSession.containerSignIn')}</p>
       {/if}
+      <TickField
+        label={t('newSession.ownCopy')}
+        hint={container ? t('newSession.ownCopyNote', { label: built.find(c => c.id === container)?.label ?? container }) : t('newSession.ownCopyNoContainer')}
+        bind:checked={ownCopy}
+        disabled={!container}
+      />
       <SessionFolders bind:folders={moreFolders} disabled={!container} onadd={() => pick('more')} />
     {/if}
     <!-- A project's containers, on the PC the session starts on: this one or

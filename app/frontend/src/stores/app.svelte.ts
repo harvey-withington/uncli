@@ -3,7 +3,7 @@
 // session; this adds what only the app has: dialogs, search, the sidebar
 // and its pinned pages, Settings, updates, the theme file, and starting on
 // the session open last time.
-import { namesOf, parseRef, providerOf, type Backend, type CLIStatus, type Notice, type PinnedPage, type SearchHit, type SearchResult, type DeleteOptions, type SessionFolder, type Share, type Bootstrap } from '@uncli/chat/lib/api'
+import { namesOf, parseRef, providerOf, type Backend, type CLIStatus, type Notice, type PinnedPage, type SearchHit, type SearchResult, type DeleteOptions, type CreateOptions, type Share, type Bootstrap } from '@uncli/chat/lib/api'
 import { loadSidebarWidth, saveSidebarWidth } from '@uncli/chat/lib/panels'
 import { loadLastSession, saveLastSession } from '@uncli/chat/lib/keep'
 import type { SearchRange } from '@uncli/chat/lib/search'
@@ -210,8 +210,8 @@ export class AppStore extends ChatStore {
 
   // createSession starts a session on this PC, or on a paired server
   // through its backend (decision 0031).
-  async createSession(profileId: string, workdir: string, model: string, container = '', provider = '', shares: Share[] | null = null, on: Backend = this.backend, title = '', folders: SessionFolder[] = [], worktree = '') {
-    const v = await this.client.createSession(profileId, workdir, model, container, provider, shares, '', title, on, folders, worktree)
+  async createSession(profileId: string, workdir: string, model: string, container = '', provider = '', shares: Share[] | null = null, extras: CreateOptions = {}, on: Backend = this.backend) {
+    const v = await this.client.createSession(profileId, workdir, model, container, provider, shares, extras, on)
     await this.select(v.id)
     return v
   }

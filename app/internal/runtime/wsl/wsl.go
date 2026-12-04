@@ -69,6 +69,10 @@ type Runtime struct {
 	// own disk (relative, with forward slashes, already checked), bound over
 	// the folder wherever it's mounted. Optional.
 	Local func() []string
+	// Ensure runs before each CLI start, before anything is asked of the
+	// distro: a session's own copy of a container is made here when it
+	// isn't there. Optional.
+	Ensure func(ctx context.Context) error
 
 	run runner
 
@@ -109,6 +113,11 @@ func (r *Runtime) StartWith(ctx context.Context, cmd core.Command, workdir strin
 			return nil, ErrNoToken
 		}
 		token = t
+	}
+	if r.Ensure != nil {
+		if err := r.Ensure(ctx); err != nil {
+			return nil, err
+		}
 	}
 	var err error
 	dir := "/home/" + User

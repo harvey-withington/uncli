@@ -44,6 +44,7 @@ export interface SessionView {
   adapter: string
   runtime: string
   runtimeRef?: string // the container profile a wsl session runs in
+  ownCopy?: boolean // in a copy of that container made for it alone, kept until it's archived
   folders?: SessionFolder[] // more folders it sees beside its own, in a container
   worktree?: Worktree // its folder is a git worktree UNCLI made for it
   profileId: string
@@ -704,6 +705,7 @@ export interface CreateOptions {
   title?: string // its name from the start; the first question doesn't rename it
   folders?: SessionFolder[] // more folders for a session in a container
   worktree?: string // a branch: work in a git worktree of the folder's repository on it
+  ownCopy?: boolean // in a container: a copy of it made for this session alone
 }
 
 export interface CreatedSession {
@@ -1154,7 +1156,7 @@ export interface WSLStatus {
   unresponsive?: boolean // wsl.exe didn't answer in time: WSL's service is stuck
 }
 
-export type ContainerStep = 'download' | 'remove' | 'import' | 'packages' | 'setup' | 'cli' | 'lockdown' | 'check'
+export type ContainerStep = 'download' | 'remove' | 'import' | 'packages' | 'setup' | 'cli' | 'lockdown' | 'check' | 'snapshot'
 
 // A container as containers.yaml defines it; the editor saves one.
 export interface ContainerProfile {
@@ -1236,6 +1238,8 @@ export interface ContainerInfo extends ContainerProfile {
   // What differs from how a built container was built; a rebuild updates it.
   changes?: Array<'packages' | 'base' | 'cli' | 'steps' | 'setup' | 'unknown'>
   missing?: string[] // folders it would mount that aren't there; its sessions start without them
+  copies?: number // sessions with a copy of it to themselves
+  copyBytes?: number // the disk those copies take
 }
 
 export interface ContainersInfo {

@@ -32,7 +32,7 @@ func placeIn(t *testing.T, h *harness, id, runtime, ref string) {
 func TestSessionStartsInItsRuntime(t *testing.T) {
 	h := newHarness(t, "single-turn")
 	var asked []string
-	h.m.d.Runtimes = func(id, ref string) (core.Runtime, error) {
+	h.m.d.Runtimes = func(id, ref, own string) (core.Runtime, error) {
 		asked = append(asked, id+"/"+ref)
 		return otherRuntime{h.rt}, nil
 	}
@@ -77,7 +77,7 @@ func (placedRuntime) HostPath(host, p string) (string, bool) {
 func TestChangedFilesMapBackToTheSessionFolder(t *testing.T) {
 	h := newHarness(t, "perm-stdio-allow")
 	h.rt.onControl = true
-	h.m.d.Runtimes = func(string, string) (core.Runtime, error) { return placedRuntime{otherRuntime{h.rt}}, nil }
+	h.m.d.Runtimes = func(string, string, string) (core.Runtime, error) { return placedRuntime{otherRuntime{h.rt}}, nil }
 	inFolder := map[string]string{"file_path": "/workspace/p/notes/hello.txt", "content": "hi"}
 	elsewhere := map[string]string{"file_path": "/home/uncli/scratch.txt", "content": "x"}
 	h.rt.turns = [][]byte{
@@ -108,7 +108,7 @@ func TestChangedFilesMapBackToTheSessionFolder(t *testing.T) {
 // with their next message.
 func TestStopIn(t *testing.T) {
 	h := newHarness(t, "single-turn")
-	h.m.d.Runtimes = func(string, string) (core.Runtime, error) { return otherRuntime{h.rt}, nil }
+	h.m.d.Runtimes = func(string, string, string) (core.Runtime, error) { return otherRuntime{h.rt}, nil }
 	in, _ := h.m.Create("chat", "", "haiku")
 	placeIn(t, h, in.ID, "wsl", "sandbox")
 	h.send(in.ID, "hi")
@@ -145,7 +145,7 @@ func TestArtifactsEnvAndContainerBrief(t *testing.T) {
 	}
 
 	h2 := newHarness(t, "multi-turn-partial")
-	h2.m.d.Runtimes = func(id, ref string) (core.Runtime, error) { return briefRuntime{otherRuntime{h2.rt}}, nil }
+	h2.m.d.Runtimes = func(id, ref, own string) (core.Runtime, error) { return briefRuntime{otherRuntime{h2.rt}}, nil }
 	v2, _ := h2.m.Create("chat", "", "haiku")
 	placeIn(t, h2, v2.ID, "wsl", "sandbox")
 	pages := h2.send(v2.ID, "one")
@@ -155,5 +155,46 @@ func TestArtifactsEnvAndContainerBrief(t *testing.T) {
 	}
 	if !strings.Contains(pages[0].Directives, "Linux container") || strings.Contains(pages[1].Directives, "Linux container") {
 		t.Errorf("told %q then %q", pages[0].Directives, pages[1].Directives)
+	}
+}
+
+// A session with a copy of its container to itself asks for that copy's
+// runtime, by its own id, and isn't one of the container's own sessions:
+// stopping the container leaves it running.
+func TestSessionWithItsOwnCopy(t *testing.T) {
+	h := newHarness(t, "multi-turn-partial")
+	var owns []string
+	h.m.d.Runtimes = func(id, ref, own string) (core.Runtime, error) {
+		owns = append(owns, own)
+		return otherRuntime{h.rt}, nil
+	}
+	dir := t.TempDir()
+	v, err := h.m.CreateWith(NewSession{Profile: "code", Workdir: dir, Model: "haiku", Container: "go-dev", OwnCopy: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rec, _ := h.m.d.Store.GetSession(v.ID); !v.OwnCopy || !rec.OwnCopy {
+		t.Fatalf("own copy not kept: %+v", rec)
+	}
+	shared, _ := h.m.CreateWith(NewSession{Profile: "code", Workdir: dir, Model: "haiku", Container: "go-dev"})
+	owns = nil
+	h.send(v.ID, "hi")
+	if len(owns) == 0 || slices.ContainsFunc(owns, func(o string) bool { return o != v.ID }) {
+		t.Errorf("its runtime was asked for with %q", owns)
+	}
+	owns = nil
+	h.send(shared.ID, "hi")
+	if len(owns) == 0 || slices.ContainsFunc(owns, func(o string) bool { return o != "" }) {
+		t.Errorf("a shared session's runtime was asked for with %q", owns)
+	}
+	h.m.StopIn(RuntimeWSL, "go-dev")
+	if a, _ := h.m.View(v.ID); !a.Running {
+		t.Error("stopping the container stopped a session in its own copy")
+	}
+	if b, _ := h.m.View(shared.ID); b.Running {
+		t.Error("the container's own session is still running")
+	}
+	if h.m.BusyIn(RuntimeWSL, "go-dev") {
+		t.Error("nothing is answering")
 	}
 }

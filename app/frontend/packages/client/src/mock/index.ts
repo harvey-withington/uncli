@@ -594,7 +594,7 @@ export function mockBackend(opts: { cli?: Partial<CLIStatus>; signInFailed?: boo
       const s = session(newId(), profileId, opts?.title?.trim() ?? '', 'idle', {
         adapter: provider || 'claude',
         model: model || (other ? '' : p?.model || 'sonnet'), workdir: workdir || `C:\\scratch\\${idn}`, sortOrder: sessions.length + 10,
-        ...(container ? { runtime: 'wsl', runtimeRef: container } : {}),
+        ...(container ? { runtime: 'wsl', runtimeRef: container, ...(opts?.ownCopy ? { ownCopy: true } : {}) } : {}),
         folders: folders.map(f => ({ ...f })),
         ...tree,
       })

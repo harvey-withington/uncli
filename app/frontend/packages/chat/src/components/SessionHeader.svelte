@@ -41,7 +41,7 @@
   const names = $derived(chat.namesFor(session.adapter))
   const profile = $derived(chat.boot?.profiles.find(p => p.id === session.profileId))
   // A session in a container says which (decision 0011).
-  const place = $derived(session.runtimeRef ? ` · ${t('session.inContainer', { label: chat.containers?.containers.find(c => c.id === session.runtimeRef)?.label ?? session.runtimeRef })}` : '')
+  const place = $derived(session.runtimeRef ? ` · ${t(session.ownCopy ? 'session.inOwnCopy' : 'session.inContainer', { label: chat.containers?.containers.find(c => c.id === session.runtimeRef)?.label ?? session.runtimeRef })}` : '')
   // The folders it was given beside its own: how many, and
   // which on hover.
   const folders = $derived(session.folders ?? [])

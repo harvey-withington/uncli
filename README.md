@@ -173,7 +173,9 @@ apply changes.
   WSL, where the agent sees only the session's folder and can't start Windows
   programs or put windows on your desktop. Settings → Containers turns WSL on (one administrator prompt and
   a restart), builds containers and signs them in. Then pick the container
-  under Run in when you start a session. The built-in Sandbox shares your
+  under Run in when you start a session. Sessions in one container share
+  it; "Give it a fresh copy of the container" gives a session a copy to
+  itself instead, kept until the session is archived. The built-in Sandbox shares your
   memories, skills, MCP servers and, once you sign in with your whole
   account (Settings → AI Providers), your claude.ai connectors; Isolated
   shares nothing. Containers are defined in `containers.yaml`: packages,

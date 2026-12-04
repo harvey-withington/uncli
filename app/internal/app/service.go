@@ -253,6 +253,7 @@ func NewWith(paths Paths, emit Emitter, opts Options) (*Service, error) {
 	}
 	if !opts.Embedded {
 		go s.followPins(s.life, s.clis)
+		go s.sweepCopies(s.life)
 	}
 	return s, nil
 }

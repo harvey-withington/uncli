@@ -92,11 +92,22 @@ func (s *Session) hostPath(p string) (string, bool) {
 	return pl.HostPath(s.rec.Workdir, p)
 }
 
+// BusyIn reports whether a session in one place of a runtime (a container,
+// not a copy of it) is answering.
+func (m *Manager) BusyIn(runtime, ref string) bool {
+	for _, v := range m.List() {
+		if v.Runtime == runtime && v.RuntimeRef == ref && !v.OwnCopy && v.Busy {
+			return true
+		}
+	}
+	return false
+}
+
 // StopIn stops the CLI of every session running in one place of a runtime
 // (a container), so the container can be stopped or rebuilt without its
 // work being killed from outside: each CLI is asked to end (its input
 // closes) and a turn in progress ends as interrupted. Their next message
-// starts them again.
+// starts them again. Sessions in a copy of their own aren't in that place.
 func (m *Manager) StopIn(runtime, ref string) {
 	m.mu.Lock()
 	all := make([]*Session, 0, len(m.sessions))
@@ -107,7 +118,7 @@ func (m *Manager) StopIn(runtime, ref string) {
 	// One lock at a time: a session holding its own asks the manager.
 	for _, s := range all {
 		s.mu.Lock()
-		if s.rec.Runtime == runtime && s.rec.RuntimeRef == ref && s.proc != nil {
+		if s.rec.Runtime == runtime && s.rec.RuntimeRef == ref && !s.rec.OwnCopy && s.proc != nil {
 			if s.page != nil {
 				s.closePage("interrupted", "")
 			}

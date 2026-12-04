@@ -32,7 +32,7 @@ func (r folderRuntime) StartWith(ctx context.Context, cmd core.Command, workdir 
 
 func inContainer(h *harness) *[]map[string]bool {
 	more := &[]map[string]bool{}
-	h.m.d.Runtimes = func(string, string) (core.Runtime, error) {
+	h.m.d.Runtimes = func(string, string, string) (core.Runtime, error) {
 		return folderRuntime{briefRuntime{otherRuntime{h.rt}}, more, nil}, nil
 	}
 	return more
@@ -123,8 +123,8 @@ func TestWorktreeInAContainer(t *testing.T) {
 	more := inContainer(h)
 	var files []map[string]string
 	run := h.m.d.Runtimes
-	h.m.d.Runtimes = func(id, ref string) (core.Runtime, error) {
-		rt, err := run(id, ref)
+	h.m.d.Runtimes = func(id, ref, own string) (core.Runtime, error) {
+		rt, err := run(id, ref, own)
 		fr := rt.(folderRuntime)
 		fr.files = &files
 		return fr, err

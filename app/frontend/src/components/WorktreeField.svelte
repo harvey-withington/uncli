@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { GitRepo } from '@uncli/chat/lib/api'
   import { t } from '@uncli/chat/lib/i18n.svelte'
+  import TickField from './TickField.svelte'
 
   // The new-session dialog's worktree option, for a session in a folder: a
   // tick to work in a new git worktree of the folder's repository, and the
@@ -22,58 +23,25 @@
     : !repo.repo ? 'newSession.worktreeNoRepo'
     : '',
   )
+  const hint = $derived(why ? t(why) : t('newSession.worktreeNote', { root: repo?.root ?? folder, on: repo?.branch ? t('newSession.worktreeOn', { branch: repo.branch }) : '' }))
   let input: HTMLInputElement | undefined = $state()
-
-  function toggle(checked: boolean) {
-    on = checked
-    if (checked) requestAnimationFrame(() => input?.focus())
-  }
 </script>
 
-<div class="field">
-  <label class="tick" class:off={!can}>
-    <input type="checkbox" checked={on && can} onchange={e => toggle(e.currentTarget.checked)} disabled={!can} />
-    {t('newSession.worktree')}
-  </label>
-  {#if on && can}
-    <input
-      class="input mono"
-      bind:this={input}
-      bind:value={branch}
-      placeholder={t('newSession.worktreeBranchPlaceholder')}
-      aria-label={t('newSession.worktreeBranch')}
-      spellcheck="false"
-      autocapitalize="off"
-    />
-  {/if}
-  <span class="hint">
-    {why ? t(why) : t('newSession.worktreeNote', { root: repo?.root ?? folder, on: repo?.branch ? t('newSession.worktreeOn', { branch: repo.branch }) : '' })}
-  </span>
-</div>
+<TickField label={t('newSession.worktree')} {hint} bind:checked={on} disabled={!can} onchange={checked => checked && requestAnimationFrame(() => input?.focus())}>
+  <input
+    class="input mono"
+    bind:this={input}
+    bind:value={branch}
+    placeholder={t('newSession.worktreeBranchPlaceholder')}
+    aria-label={t('newSession.worktreeBranch')}
+    spellcheck="false"
+    autocapitalize="off"
+  />
+</TickField>
 
 <style>
-  .field {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    margin-bottom: var(--space-4);
-  }
-  .tick {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    font-size: var(--text-sm);
-    font-weight: 500;
-  }
-  .tick.off {
-    color: var(--text-muted);
-  }
   .mono {
     font-family: var(--mono);
     font-size: var(--text-xs);
-  }
-  .hint {
-    font-size: var(--text-xs);
-    color: var(--text-faint);
   }
 </style>

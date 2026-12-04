@@ -34,7 +34,7 @@ func TestEmbeddedLeavesTheMachineAlone(t *testing.T) {
 	if info := s.Containers(ctx); len(info.Containers) != 0 || len(info.Bases) != 0 {
 		t.Errorf("containers offered: %+v", info)
 	}
-	if _, err := s.runtimeFor("wsl", "code"); err == nil {
+	if _, err := s.runtimeFor("wsl", "code", ""); err == nil {
 		t.Error("a container runtime was started")
 	}
 }
