@@ -175,9 +175,10 @@ What's public in this repo, and nothing else:
 - `docs/BRIEF.md`, the frozen design handover.
 - `docs/decisions/`, decision records, which extend the brief. Write one
   when a choice shapes the architecture or rules out an alternative for a
-  reason a later reader would otherwise have to rediscover. Only accepted
-  decisions go here; a proposal stays in `plan/` and on its card until
-  Harvey rules on it.
+  reason a later reader would otherwise have to rediscover. A choice made
+  while building a feature Harvey asked for is recorded as accepted, with
+  the feature; he isn't asked to rule on it. Only something he hasn't
+  asked for stays a proposal, in `plan/` and on its card.
 - `docs/UI-CONVENTIONS.md`, the frontend contract.
 - Reference for people extending UNCLI, such as `docs/PLUGINS.md` for
   plugin authors.

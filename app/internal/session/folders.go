@@ -15,7 +15,7 @@ import (
 // A session that runs somewhere that sees only what it's given (a
 // container) can have more folders than its own, chosen when it's created:
 // an old project to read while rebuilding it in a new one, say. Each is
-// read-only unless it was given to write to.
+// read-only unless it was given to write to (decision 0035).
 
 // Access to a session's folder.
 const (
