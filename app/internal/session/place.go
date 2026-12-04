@@ -3,6 +3,7 @@ package session
 import (
 	"path"
 	"path/filepath"
+	"strings"
 
 	"github.com/harvey-withington/uncli/app/internal/artifacts"
 	"github.com/harvey-withington/uncli/app/internal/core"
@@ -53,9 +54,10 @@ func (s *Session) artifactsEnvLocked(spec *core.LaunchSpec, rt core.Runtime) {
 	spec.Env = env
 }
 
-// placeDirectives tells the model about where it runs, when that's news:
-// the first turn, or after it changed (a share turned on). Caller holds
-// s.mu, after the CLI has started.
+// placeDirectives tells the model about where it runs and the folders it
+// was given there, when that's news: the first turn, or after it changed
+// (a share turned on, a folder gone). Caller holds s.mu, after the CLI has
+// started.
 func (s *Session) placeDirectives() []string {
 	s.placeBrief = ""
 	rt, err := s.m.runtime(s.rec)
@@ -64,6 +66,9 @@ func (s *Session) placeDirectives() []string {
 	}
 	if b, ok := rt.(briefed); ok {
 		s.placeBrief = b.Brief()
+	}
+	if f := s.foldersBrief(rt); f != "" {
+		s.placeBrief = strings.TrimSpace(s.placeBrief + " " + f)
 	}
 	if s.placeBrief == "" || s.placeBrief == s.toldPlace {
 		return nil

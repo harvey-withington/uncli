@@ -41,6 +41,11 @@
   const profile = $derived(chat.boot?.profiles.find(p => p.id === session.profileId))
   // A session in a container says which (decision 0011).
   const place = $derived(session.runtimeRef ? ` · ${t('session.inContainer', { label: chat.containers?.containers.find(c => c.id === session.runtimeRef)?.label ?? session.runtimeRef })}` : '')
+  // The folders it was given beside its own: how many, and
+  // which on hover.
+  const folders = $derived(session.folders ?? [])
+  const more = $derived(folders.length ? ` · ${t(folders.length === 1 ? 'session.moreFolder' : 'session.moreFolders', { n: folders.length })}` : '')
+  const paths = $derived([session.workdir, ...folders.map(f => `${f.path} (${t(f.access === 'rw' ? 'folders.readWrite' : 'folders.readOnly')})`)].join('\n'))
   // The session's error, unless its last page says it already: a failed
   // sign-in shows there with Sign in again, so it isn't said twice.
   const last = $derived(chat.pages[session.id]?.at(-1))
@@ -212,7 +217,7 @@
       <ActivityBadge state={session.state} />
       {#if chat.headerCompact}
         <!-- Collapsed: the folder follows the title on its line. -->
-        <span class="path" title={session.workdir}>{profile?.label} · {session.workdir}{place}</span>
+        <span class="path" title={paths}>{profile?.label} · {session.workdir}{place}{more}</span>
         <GitBranch git={session.git} />
         <SharesNote {session} compact />
       {/if}
@@ -251,7 +256,7 @@
     </div>
     {#if !chat.headerCompact}
       <div class="where">
-        <span class="workdir" title={session.workdir}>{profile?.label} · {session.workdir}{place}</span>
+        <span class="workdir" title={paths}>{profile?.label} · {session.workdir}{place}{more}</span>
         <GitBranch git={session.git} />
         <SharesNote {session} />
       </div>

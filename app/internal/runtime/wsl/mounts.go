@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -15,11 +17,11 @@ import (
 // see and where it comes from, and a share that's turned off can be taken
 // out again.
 type Mount struct {
-	Name   string `json:"name"`   // what it is: project, skills/<name>, secrets, a custom folder's name, a local path
+	Name   string `json:"name"`   // what it is: project, skills/<name>, secrets, a custom or session folder's name, a local path
 	Source string `json:"source"` // the Windows folder; for a local path, the folder on the distro's own disk
 	Target string `json:"target"` // where it is in the distro
 	Access string `json:"access"` // rw or ro
-	Kind   string `json:"kind"`   // builtin, share, custom or local
+	Kind   string `json:"kind"`   // builtin, share, custom, session or local
 }
 
 // Mount kinds.
@@ -27,6 +29,7 @@ const (
 	KindBuiltin = "builtin" // UNCLI's own: the session folder, conversations, the account
 	KindShare   = "share"   // one of the user's, given by a share (memories, skills, secrets)
 	KindCustom  = "custom"  // a folder the container profile lists
+	KindSession = "session" // a folder a session was given beside its own (StartWith)
 	KindLocal   = "local"   // a path in the project the container keeps on its own disk (Runtime.Local)
 )
 
@@ -95,6 +98,41 @@ func (r *Runtime) MountFolder(ctx context.Context, m Mount) error {
 	}
 	r.mounts[m.Target] = m
 	r.mu.Unlock()
+	return nil
+}
+
+// mountMore mounts the folders a session was given beside its own (by
+// path, true for those it may write to), each at its place under
+// /workspace as a session folder is (MountPoint), read-only unless it may
+// be written to. The distro's mounts are shared by its sessions, so a
+// folder that's already there to write to (another session's own folder,
+// or one another session may write to) stays so rather than being taken
+// from under that session.
+func (r *Runtime) mountMore(ctx context.Context, more map[string]bool) error {
+	if len(more) == 0 {
+		return nil
+	}
+	if err := r.keepRunning(ctx); err != nil { // so what's recorded is what's mounted
+		return err
+	}
+	for _, host := range slices.Sorted(maps.Keys(more)) {
+		if !filepath.IsAbs(host) {
+			return fmt.Errorf("%q is not a full path", host)
+		}
+		m := Mount{Name: filepath.Base(filepath.Clean(host)), Source: filepath.Clean(host), Target: MountPoint(host), Access: ReadOnly, Kind: KindSession}
+		if more[host] {
+			m.Access = ReadWrite
+		}
+		r.mu.Lock()
+		had, known := r.mounts[m.Target]
+		r.mu.Unlock()
+		if known && had.Source == m.Source && had.Access == ReadWrite {
+			continue
+		}
+		if err := r.MountFolder(ctx, m); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 

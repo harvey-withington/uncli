@@ -585,10 +585,13 @@ export function mockBackend(opts: { cli?: Partial<CLIStatus>; signInFailed?: boo
       const p = profiles.find(x => x.id === profileId)
       const other = !!provider && provider !== 'claude'
       if (other && container) throw new Error('containers can only run claude sessions for now')
+      const folders = opts?.folders ?? []
+      if (folders.length && !container) throw new Error('more folders are for a session in a container; on this computer it can reach them already')
       const s = session(newId(), profileId, opts?.title?.trim() ?? '', 'idle', {
         adapter: provider || 'claude',
         model: model || (other ? '' : p?.model || 'sonnet'), workdir: workdir || `C:\\scratch\\${idn}`, sortOrder: sessions.length + 10,
         ...(container ? { runtime: 'wsl', runtimeRef: container } : {}),
+        folders: folders.map(f => ({ ...f })),
       })
       if (shares) {
         if (shares.some(x => !s.shareable?.includes(x))) throw new Error(`this session can't share ${shares.join(', ')}`)

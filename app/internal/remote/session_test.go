@@ -202,6 +202,11 @@ func TestRefusals(t *testing.T) {
 		if err := r.call(nil, "CreateSession", "code", p, "haiku", "", "", []string{}); err == nil || !strings.Contains(err.Error(), "network path") {
 			t.Errorf("CreateSession(%s) = %v", p, err)
 		}
+		// Nor one of a session's other folders.
+		more := map[string]any{"folders": []map[string]string{{"path": p, "access": "ro"}}}
+		if err := r.call(nil, "CreateSessionWith", "code", t.TempDir(), "haiku", "", "", []string{}, more); err == nil || !strings.Contains(err.Error(), "network path") {
+			t.Errorf("CreateSessionWith(folders: %s) = %v", p, err)
+		}
 		// A project's containers are read and imported from this PC's own drives too.
 		if err := r.call(nil, "SuggestedContainers", p); err == nil || !strings.Contains(err.Error(), "network path") {
 			t.Errorf("SuggestedContainers(%s) = %v", p, err)

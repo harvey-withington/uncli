@@ -92,7 +92,10 @@ apply changes.
 
 - **New session** (Ctrl+N): pick Chat, Co-work (a folder) or Code (a
   repository), the AI provider and a model. The folders you used last on
-  that PC are a click away above Choose….
+  that PC are a click away above Choose…. A session in a container can be
+  given more folders than its own (More folders, under Run in), each
+  read-only unless you set it to Read and write: an old project to refer
+  to while rebuilding it, say.
 - **Large pastes** (5 lines or 500 characters) show as a placeholder in
   the message box and as "Pasted text · N lines" on the page, which opens to
   the text; the message still carries it. Ctrl+Shift+V pastes as plain

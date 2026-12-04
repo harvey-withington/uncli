@@ -31,6 +31,7 @@ CREATE TABLE IF NOT EXISTS sessions (
   archived      INTEGER DEFAULT 0,
   mode          TEXT,              -- when to prompt: always | unsafe | never (NULL = unsafe)
   shares        TEXT,              -- JSON list of what it shares of the user's own (NULL = its type's)
+  folders       TEXT,              -- JSON list of more folders it sees beside its own (NULL = none)
   created_at    INTEGER, updated_at INTEGER
 );
 
@@ -111,7 +112,7 @@ func migrate(db *sql.DB) error {
 	}
 	for _, c := range []struct{ table, col, def string }{
 		{"pages", "outline", "TEXT"}, {"pages", "attachments", "TEXT"}, {"pages", "origin", "TEXT"}, {"pages", "head_move", "TEXT"}, {"pages", "explanation", "TEXT"}, {"pages", "bookmark_reason", "TEXT"},
-		{"sessions", "mode", "TEXT"}, {"sessions", "shares", "TEXT"},
+		{"sessions", "mode", "TEXT"}, {"sessions", "shares", "TEXT"}, {"sessions", "folders", "TEXT"},
 		{"risk_judgements", "decider", "TEXT"}, {"risk_judgements", "confidence", "REAL"},
 		{"safe_list", "label", "TEXT NOT NULL DEFAULT ''"},
 	} {
@@ -185,8 +186,27 @@ type Session struct {
 	// ShareChoice is what an isolated session shares of the user's own
 	// (profile.ShareTools, ShareSkills); nil: what its type does.
 	ShareChoice []string `json:"-"`
-	CreatedAt   int64    `json:"createdAt"`
-	UpdatedAt   int64    `json:"updatedAt"`
+	// Folders are more folders the session sees beside its own, chosen when
+	// it was created, where it runs somewhere that sees only what it's given
+	// (a container).
+	Folders   []Folder `json:"folders"`
+	CreatedAt int64    `json:"createdAt"`
+	UpdatedAt int64    `json:"updatedAt"`
+}
+
+// Folder is a folder a session sees beside its own.
+type Folder struct {
+	Path   string `json:"path"`
+	Access string `json:"access"` // ro or rw
+}
+
+// foldersCol stores a session's folders: NULL for none.
+func foldersCol(v []Folder) any {
+	if len(v) == 0 {
+		return nil
+	}
+	b, _ := json.Marshal(v)
+	return string(b)
 }
 
 func now() int64 { return time.Now().UnixMilli() }
@@ -224,9 +244,9 @@ func (s *Store) CreateSession(x *Session) error {
 		x.SortOrder = max.Float64 + 1
 	}
 	_, err := s.db.Exec(`INSERT INTO sessions (id, title, adapter, runtime, runtime_ref, profile_id, workdir, provider_sid, cli_version,
-		model, modifiers, sort_order, archived, mode, shares, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+		model, modifiers, sort_order, archived, mode, shares, folders, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 		x.ID, x.Title, x.Adapter, x.Runtime, nullStr(x.RuntimeRef), x.ProfileID, x.Workdir, nullStr(x.ProviderSID), nullStr(x.CLIVersion),
-		x.Model, jsonList(x.Modifiers), x.SortOrder, x.Archived, nullStr(x.Mode), sharesCol(x.ShareChoice), x.CreatedAt, x.UpdatedAt)
+		x.Model, jsonList(x.Modifiers), x.SortOrder, x.Archived, nullStr(x.Mode), sharesCol(x.ShareChoice), foldersCol(x.Folders), x.CreatedAt, x.UpdatedAt)
 	return err
 }
 
@@ -245,20 +265,24 @@ func (s *Store) UpdateSession(x *Session) error {
 }
 
 const sessionCols = `id, title, adapter, runtime, runtime_ref, profile_id, workdir, provider_sid, cli_version, model, modifiers,
-	sort_order, archived, mode, shares, created_at, updated_at`
+	sort_order, archived, mode, shares, folders, created_at, updated_at`
 
 func scanSession(r interface{ Scan(...any) error }) (Session, error) {
 	var x Session
-	var title, ref, sid, ver, mods, mode, shares sql.NullString
+	var title, ref, sid, ver, mods, mode, shares, folders sql.NullString
 	var order sql.NullFloat64
 	var archived sql.NullBool
 	var created, updated sql.NullInt64
 	err := r.Scan(&x.ID, &title, &x.Adapter, &x.Runtime, &ref, &x.ProfileID, &x.Workdir, &sid, &ver, &x.Model, &mods,
-		&order, &archived, &mode, &shares, &created, &updated)
+		&order, &archived, &mode, &shares, &folders, &created, &updated)
 	x.Title, x.RuntimeRef, x.ProviderSID, x.CLIVersion, x.Mode = title.String, ref.String, sid.String, ver.String, mode.String
 	x.Modifiers = parseList(mods)
 	if shares.Valid {
 		x.ShareChoice = parseList(shares)
+	}
+	x.Folders = []Folder{} // the UI gets a list, never null
+	if folders.Valid {
+		_ = json.Unmarshal([]byte(folders.String), &x.Folders)
 	}
 	x.SortOrder, x.Archived, x.CreatedAt, x.UpdatedAt = order.Float64, archived.Bool, created.Int64, updated.Int64
 	return x, err

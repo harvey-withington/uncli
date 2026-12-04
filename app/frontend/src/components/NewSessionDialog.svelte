@@ -1,6 +1,6 @@
 <script lang="ts">
   import { tick, untrack } from 'svelte'
-  import type { Profile, Share } from '@uncli/chat/lib/api'
+  import type { Profile, SessionFolder, Share } from '@uncli/chat/lib/api'
   import { useApp } from '../lib/context'
   import { t } from '@uncli/chat/lib/i18n.svelte'
   import FolderBrowser from './FolderBrowser.svelte'
@@ -16,6 +16,7 @@
   import { useShell } from '@uncli/chat/lib/shell.svelte'
   import { ServerPlace, thisPC, type Place } from '../stores/place.svelte'
   import ProfilePicker from './ProfilePicker.svelte'
+  import SessionFolders from './SessionFolders.svelte'
   import SharesField from './SharesField.svelte'
   import WhereField from './WhereField.svelte'
   import { serverOf } from '@uncli/chat/lib/servers'
@@ -59,6 +60,10 @@
   let container = $state('')
   const built = $derived((place.containers?.containers ?? []).filter(c => c.built))
   if (app.boot?.platform === 'windows' && !app.containers) void app.loadContainers()
+  // More folders for a session in a container, which sees only what it's
+  // given; kept while the dialog is open, sent with a
+  // container.
+  let moreFolders = $state<SessionFolder[]>([])
   let creating = $state(false)
   // The AI provider (its CLI) the session runs on, when there's a choice.
   // Plugins only once enabled (decision 0013).
@@ -127,27 +132,35 @@
 
   let startButton: HTMLButtonElement | undefined = $state()
   // Away from the server there's no folder dialog: its folders are browsed.
-  let browsing = $state(false)
+  // What's being chosen: the session's folder, or one more for it.
+  let browsing = $state<'own' | 'more' | null>(null)
   const pickTitle = $derived(profile?.folder === 'repo' ? t('newSession.pickRepo') : t('newSession.pickFolder'))
 
   async function picked(dir: string) {
-    browsing = false
+    const what = browsing
+    browsing = null
+    if (what === 'more') {
+      if (sameFolder(dir, folder) || moreFolders.some(f => sameFolder(f.path, dir))) shell.toast(t('newSession.folderTwice'), 'info')
+      else moreFolders = [...moreFolders, { path: dir, access: 'ro' }]
+      return
+    }
     folder = dir
+    moreFolders = moreFolders.filter(f => !sameFolder(f.path, dir))
     // Ready to go: the next Enter starts the session.
     await tick()
     startButton?.focus()
   }
 
-  async function pick() {
-    if (!here) {
-      browsing = true
-      return
-    }
+  async function pick(what: 'own' | 'more' = 'own') {
+    browsing = what
+    if (!here) return
     try {
-      const dir = await app.backend.pickFolder(pickTitle)
+      const dir = await app.backend.pickFolder(what === 'more' ? t('newSession.pickMore') : pickTitle)
       if (dir) await picked(dir)
     } catch (e) {
       shell.toast(String(e), 'error')
+    } finally {
+      browsing = null
     }
   }
 
@@ -167,7 +180,7 @@
     if (!profile || (needsFolder && !folder) || !ready) return
     creating = true
     try {
-      await app.createSession(profile.id, needsFolder ? folder : '', model, container, isFirst ? '' : provider, shareable.length ? shares.filter(s => shareable.includes(s)) : null, place.backend, seed?.title ?? '')
+      await app.createSession(profile.id, needsFolder ? folder : '', model, container, isFirst ? '' : provider, shareable.length ? shares.filter(s => shareable.includes(s)) : null, place.backend, seed?.title ?? '', container ? $state.snapshot(moreFolders) : [])
       app.newSessionOpen = false
       if (seed?.prompt) await app.send(seed.prompt)
     } catch (e) {
@@ -191,7 +204,7 @@
         {#if recent.length}
           <div class="recent" role="group" aria-label={t('newSession.recent')}>
             {#each recent as f (f.path)}
-              <button class="btn small chip" class:on={sameFolder(f.path, folder)} aria-pressed={sameFolder(f.path, folder)} title={f.path} onclick={() => picked(f.path)}>
+              <button class="btn small chip" class:on={sameFolder(f.path, folder)} aria-pressed={sameFolder(f.path, folder)} title={f.path} onclick={() => { browsing = null; void picked(f.path) }}>
                 <Icon name="folder" size={13} />{f.name}
               </button>
             {/each}
@@ -199,7 +212,7 @@
         {/if}
         <div class="folder">
           <span class="path" class:placeholder={!folder} title={folder}>{folder || t('newSession.noFolder')}</span>
-          <button class="btn" onclick={pick}><Icon name="folder-open" size={14} />{t('newSession.choose')}</button>
+          <button class="btn" onclick={() => pick()}><Icon name="folder-open" size={14} />{t('newSession.choose')}</button>
         </div>
       </div>
     {:else}
@@ -237,6 +250,7 @@
       {#if container && !place.containers?.signedIn}
         <p class="hint">{t('newSession.containerSignIn')}</p>
       {/if}
+      <SessionFolders bind:folders={moreFolders} disabled={!container} onadd={() => pick('more')} />
     {/if}
     <!-- A project's containers, on the PC the session starts on: this one or
          a paired server (decision 0033). Not on the phone: setup stays at a PC. -->
@@ -272,8 +286,8 @@
   {/snippet}
 </Modal>
 
-{#if browsing}
-  <FolderBrowser backend={place.backend} title={pickTitle} start={folder} onpick={picked} onclose={() => (browsing = false)} />
+{#if browsing && !here}
+  <FolderBrowser backend={place.backend} title={browsing === 'more' ? t('newSession.pickMore') : pickTitle} start={folder} onpick={picked} onclose={() => (browsing = null)} />
 {/if}
 {#if importing}
   <ImportContainerDialog suggestion={importing.s} repo={importing.repo} name={importing.name} {place} onclose={() => { importing = null; imported++ }} />

@@ -14,7 +14,7 @@ import (
 var pinnedMethods = []string{
 	"AnswerApproval", "AnswerAsk", "Archive", "ArtifactFiles", "ArtifactLink",
 	"Bootstrap", "BuildContainer", "CLIChannels", "CLIStatus", "CancelSignIn", "CheckForUpdates", "Commands", "Containers",
-	"CreateSession", "Delete", "DeleteSafeEntry", "Editors", "ExplainCommand", "ExplainPage", "ExplainSize",
+	"CreateSession", "CreateSessionWith", "Delete", "DeleteSafeEntry", "Editors", "ExplainCommand", "ExplainPage", "ExplainSize",
 	"Focus", "HasDecisionKey", "ImportContainer", "ImportTranscript", "InstallUpdate", "Interrupt", "KnownTools",
 	"ListFolder", "MCPCallback", "MCPCancel", "MCPReconnect", "MCPSignIn",
 	"MCPSignOut", "MCPToggle", "MarkSafe", "MoveSafeEntry", "PageChanges", "Pages", "Pinned",

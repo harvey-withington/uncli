@@ -153,6 +153,9 @@ func (s *Session) viewLocked() View {
 	if h, ok := s.m.git.Head(s.rec.Workdir); ok {
 		v.Git = &h
 	}
+	if v.Folders == nil { // the UI gets a list, never null
+		v.Folders = []store.Folder{}
+	}
 	return v
 }
 
@@ -223,7 +226,7 @@ func (s *Session) spawn(ctx context.Context, spec core.LaunchSpec) error {
 		return err
 	}
 	pctx, cancel := context.WithCancel(context.Background())
-	proc, err := rt.Start(pctx, cmd, s.rec.Workdir)
+	proc, err := s.startLocked(pctx, rt, cmd)
 	if err != nil {
 		cancel()
 		s.unhookLocked()

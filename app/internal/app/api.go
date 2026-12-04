@@ -103,11 +103,15 @@ type CreateOptions struct {
 	// Title names the session from the start; the first question doesn't
 	// rename it. Blank: named by its first question.
 	Title string `json:"title,omitempty"`
+	// Folders are more folders the session sees beside its own, for one in
+	// a container.
+	Folders []store.Folder `json:"folders,omitempty"`
 }
 
-// CreateSessionWith is CreateSession with options: a host's meta.
+// CreateSessionWith is CreateSession with options: a host's meta, a title,
+// more folders.
 func (a *API) CreateSessionWith(profileID, workdir, model, container, provider string, shares []string, opts CreateOptions) (CreatedSession, error) {
-	v, last, err := a.svc.CreateSessionWith(session.NewSession{Profile: profileID, Workdir: workdir, Model: model, Container: container, Provider: provider, Shares: shares, Meta: opts.Meta, Title: opts.Title})
+	v, last, err := a.svc.CreateSessionWith(session.NewSession{Profile: profileID, Workdir: workdir, Model: model, Container: container, Provider: provider, Shares: shares, Meta: opts.Meta, Title: opts.Title, Folders: opts.Folders})
 	return CreatedSession{Session: v, LastNew: last}, err
 }
 

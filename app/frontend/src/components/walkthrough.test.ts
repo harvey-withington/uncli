@@ -12,7 +12,8 @@ describe('Walk through the changes', () => {
     const walk = await screen.findByRole('button', { name: 'Walk through' })
     expect(walk).toHaveAttribute('title', '3 changes in 2 files')
     await fireEvent.click(walk)
-    const dialog = within(await screen.findByRole('dialog', { name: 'Walk through the changes' }))
+    // The first one to open loads the viewer, which takes a while when the whole suite runs.
+    const dialog = within(await screen.findByRole('dialog', { name: 'Walk through the changes' }, { timeout: 5000 }))
     const slides = dialog.getByRole('region', { name: 'Why does TestMultiTurnPartial fail about one run in five?' })
 
     // A title slide, three changed places, then the file a command changed.

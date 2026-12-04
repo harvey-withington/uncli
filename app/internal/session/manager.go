@@ -92,6 +92,10 @@ type Deps struct {
 	// retired it) starts on the CLI's default instead of failing every
 	// turn. nil: never checked.
 	ListedModels func(provider string) []core.ModelInfo
+	// FolderProblem says why a folder can't be one of a session's folders
+	// (folders.go), or "" if it can: the app refuses those that would undo
+	// a container's isolation. nil: none is refused.
+	FolderProblem func(path string) string
 }
 
 // HostToolCall is one call of an MCP tool, put to the host (Deps.HostTool).
@@ -260,6 +264,9 @@ type NewSession struct {
 	// Shares is what it shares of the user's own (shares.go); nil: what its
 	// type does.
 	Shares []string
+	// Folders are more folders it sees beside its own, for a session in a
+	// container (folders.go).
+	Folders []store.Folder
 	// Meta is an embedding host's own word on what the session is for (a
 	// card, say), kept with it while UNCLI runs and given back by Meta, so
 	// the host knows it from the session's first start (decision 0027).
@@ -316,6 +323,9 @@ func (m *Manager) CreateWith(n NewSession) (View, error) {
 			return View{}, err
 		}
 		rec.ShareChoice = slices.Clone(n.Shares)
+	}
+	if rec.Folders, err = m.checkFolders(rec, n.Folders); err != nil {
+		return View{}, err
 	}
 	if err := m.d.Store.CreateSession(&rec); err != nil {
 		return View{}, err

@@ -12,12 +12,20 @@ export type ActivityState =
   | 'error'
   | 'exited'
 
+// A folder a session sees beside its own: read-only unless it's given to
+// write to.
+export interface SessionFolder {
+  path: string
+  access: 'ro' | 'rw'
+}
+
 export interface SessionView {
   id: string
   title: string
   adapter: string
   runtime: string
   runtimeRef?: string // the container profile a wsl session runs in
+  folders?: SessionFolder[] // more folders it sees beside its own, in a container
   profileId: string
   workdir: string
   providerSid: string
@@ -674,6 +682,7 @@ export interface NewSessionChoices {
 export interface CreateOptions {
   meta?: string
   title?: string // its name from the start; the first question doesn't rename it
+  folders?: SessionFolder[] // more folders for a session in a container
 }
 
 export interface CreatedSession {
@@ -952,7 +961,8 @@ export interface Backend {
   pickFolder(title: string): Promise<string>
   // container: a container profile id, "" for this machine; provider: an AI provider's id, "" for the first
   // shares: what it has of the user's own; null for its type's defaults.
-  // opts: a host's meta (CreateSessionWith); left out for a plain create.
+  // opts: a host's meta, a title, more folders (CreateSessionWith); left
+  // out for a plain create.
   createSession(profileId: string, workdir: string, model: string, container: string, provider: string, shares: Share[] | null, opts?: CreateOptions): Promise<CreatedSession>
   setShares(sessionId: string, shares: Share[]): Promise<SessionView> // from the next turn
   pages(sessionId: string): Promise<Page[]>

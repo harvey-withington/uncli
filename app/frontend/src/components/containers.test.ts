@@ -79,11 +79,43 @@ describe('Containers', () => {
     const dialog = within(await screen.findByRole('dialog', { name: 'New session' }))
     const runIn = dialog.getByRole('combobox', { name: 'Run in' })
     expect(within(runIn).getAllByRole('option').map(o => o.textContent)).toEqual(['This computer', 'Sandbox'])
+    // More folders are for a container, which sees only what it's given.
+    const add = dialog.getByRole('button', { name: 'Add a folder…' })
+    expect(add).toBeDisabled()
+    expect(dialog.getByText(/^For a session in a container.*choose one under Run in/)).toBeInTheDocument()
     await fireEvent.change(runIn, { target: { value: 'sandbox' } })
+    expect(add).toBeEnabled()
     await fireEvent.click(dialog.getByRole('button', { name: /Start/ }))
     await waitFor(() => expect(create).toHaveBeenCalledWith('chat', '', expect.any(String), 'sandbox', '', null))
     expect(await screen.findByText(/in the Sandbox container/)).toBeInTheDocument()
   }, 15000)
+
+  it('gives a session in a container more folders, read-only unless set to write', async () => {
+    history.replaceState(null, '', '/?containers=built')
+    const backend = mockBackend()
+    const create = vi.spyOn(backend, 'createSession')
+    const demo = 'C:\\Users\\you\\projects\\demo'
+    const old = 'D:\\old\\app'
+    vi.spyOn(backend, 'pickFolder').mockResolvedValueOnce(demo).mockResolvedValueOnce(demo).mockResolvedValueOnce(old)
+    render(App, { props: { backend } })
+    await fireEvent.click(await screen.findByRole('button', { name: /New session/ }))
+    const dialog = within(await screen.findByRole('dialog', { name: 'New session' }))
+    await fireEvent.change(await dialog.findByRole('combobox', { name: 'Run in' }), { target: { value: 'sandbox' } })
+    const add = dialog.getByRole('button', { name: 'Add a folder…' })
+    await fireEvent.click(add)
+    expect(await dialog.findByText(demo)).toBeInTheDocument()
+    expect(dialog.getByText(/^Folders the session can use beside its own/)).toBeInTheDocument()
+    // The same folder twice is said, not added.
+    await fireEvent.click(add)
+    expect(await screen.findByText("That folder is already one of the session's.")).toBeInTheDocument()
+    await fireEvent.click(add)
+    await fireEvent.change(await dialog.findByRole('combobox', { name: `Access to ${old}` }), { target: { value: 'rw' } })
+    await fireEvent.click(dialog.getByRole('button', { name: `Remove ${demo}` }))
+    expect(dialog.queryByText(demo)).not.toBeInTheDocument()
+    await fireEvent.click(dialog.getByRole('button', { name: /Start/ }))
+    await waitFor(() => expect(create).toHaveBeenCalledWith('chat', '', expect.any(String), 'sandbox', '', null, { folders: [{ path: old, access: 'rw' }] }))
+    expect(await screen.findByText(/in the Sandbox container · \+1 folder$/)).toBeInTheDocument()
+  })
 
   it('shows a build at once, so Build can\'t be clicked twice', async () => {
     const backend = mockBackend()

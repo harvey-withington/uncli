@@ -9,6 +9,7 @@ import (
 
 	"github.com/harvey-withington/uncli/app/internal/app"
 	"github.com/harvey-withington/uncli/app/internal/push"
+	"github.com/harvey-withington/uncli/app/internal/store"
 )
 
 // client is what one paired device's RPC calls run on: the app's API, with
@@ -45,7 +46,7 @@ var rpcMethods = []string{
 	// sign-in expires away from the PC; said so on this PC (decision 0034).
 	"SignIn", "SubmitLoginCode", "CancelSignIn",
 	// Sessions.
-	"CreateSession", "Pages", "Send", "SendWith", "Queue", "Unqueue", "SendQueued", "Interrupt", "Restart", "Focus", "Rename", "Delete",
+	"CreateSession", "CreateSessionWith", "Pages", "Send", "SendWith", "Queue", "Unqueue", "SendQueued", "Interrupt", "Restart", "Focus", "Rename", "Delete",
 	"Archive", "SetSortOrder", "SetModel", "ToggleModifier", "SetShares",
 	"SetMode", "SetUnattended", "Search", "SummarisePage", "PageChanges", "ExplainPage", "ExplainSize",
 	"SetBookmark", "SetPinned", "Pinned", "Commands",
@@ -87,12 +88,8 @@ func EmbeddedMethods() []string {
 			m = append(m, s)
 		}
 	}
-	return append(m, hostMethods...)
+	return m
 }
-
-// hostMethods are calls only a host's page makes: a new session with the
-// host's meta.
-var hostMethods = []string{"CreateSessionWith"}
 
 // setupMethods install the CLIs and sign in to them, for a host's own
 // UNCLI. Not SignInTerminal: it opens a terminal on the server's screen.
@@ -221,9 +218,11 @@ func (c *client) ImportContainer(ctx context.Context, p app.ContainerProfile, re
 
 func (c *client) BuildContainer(id string) error { return c.svc.BuildContainerFrom(id, c.device.Name) }
 
-// CreateSessionWith is CreateSession with a host's meta (embedded only).
+// CreateSessionWith is CreateSession with its options: a title, more
+// folders (on the server's own drives, as its own folder is), and an
+// embedding host's meta.
 func (c *client) CreateSessionWith(profileID, workdir, model, container, provider string, shares []string, opts app.CreateOptions) (app.CreatedSession, error) {
-	if networkPath(workdir) {
+	if networkPath(workdir) || slices.ContainsFunc(opts.Folders, func(f store.Folder) bool { return networkPath(f.Path) }) {
 		return app.CreatedSession{}, errNetworkPath
 	}
 	return c.API.CreateSessionWith(profileID, workdir, model, container, provider, shares, opts)

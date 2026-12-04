@@ -88,6 +88,13 @@ func (r *Runtime) ID() string { return "wsl" }
 // replaced by the distro's own CLI; the command's environment and the
 // token cross into WSL through WSLENV, and nothing else from Windows does.
 func (r *Runtime) Start(ctx context.Context, cmd core.Command, workdir string) (core.Proc, error) {
+	return r.StartWith(ctx, cmd, workdir, nil)
+}
+
+// StartWith is Start with more Windows folders for the CLI to see beside
+// the session folder (a session's own, by path; true for those it may
+// write to), each mounted at its own place under /workspace.
+func (r *Runtime) StartWith(ctx context.Context, cmd core.Command, workdir string, more map[string]bool) (core.Proc, error) {
 	token := ""
 	if r.Account == nil || !r.Account() {
 		t, err := r.Token()
@@ -104,6 +111,9 @@ func (r *Runtime) Start(ctx context.Context, cmd core.Command, workdir string) (
 	extra := map[string]string{MountsEnv: ManifestPath}
 	if workdir != "" {
 		if dir, err = r.Mount(ctx, workdir); err != nil {
+			return nil, err
+		}
+		if err := r.mountMore(ctx, more); err != nil {
 			return nil, err
 		}
 		if r.Prepare != nil {

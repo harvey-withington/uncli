@@ -1169,8 +1169,6 @@
   "containerEdit.folderAccess": "Folder {n}: access",
   "containerEdit.removeFolder": "Remove folder {n}",
   "containerEdit.addFolder": "Add a folder",
-  "containerEdit.readOnly": "Read-only",
-  "containerEdit.readWrite": "Read and write",
   "containerEdit.folderAt": "Mounted at {path}",
   "containerEdit.folderBadName": "A name is lower-case letters, digits and . _ - (not starting with a dot).",
   "containerEdit.folderBadVar": "Only %USERPROFILE%, %APPDATA% and %LOCALAPPDATA% can be used.",
@@ -1263,5 +1261,17 @@
   "settings.deviceStart": "Sign in",
   "settings.deviceApprove": "Approve this code on the page that opened (or open the link on any device):",
   "settings.deviceWaiting": "Waiting for you to approve it…",
-  "settings.deviceOpen": "Open the link again"
+  "settings.deviceOpen": "Open the link again",
+  "newSession.moreFolders": "More folders",
+  "newSession.moreFoldersNote": "Folders the session can use beside its own, such as an old project to refer to. Read-only unless you say otherwise.",
+  "newSession.moreFoldersNeedContainer": "For a session in a container, which sees only the folders it's given: choose one under Run in. On this computer a session can reach other folders already.",
+  "newSession.addFolder": "Add a folder…",
+  "newSession.pickMore": "Choose another folder for this session",
+  "newSession.folderTwice": "That folder is already one of the session's.",
+  "newSession.folderAccess": "Access to {path}",
+  "newSession.removeFolder": "Remove {path}",
+  "folders.readOnly": "Read-only",
+  "folders.readWrite": "Read and write",
+  "session.moreFolder": "+{n} folder",
+  "session.moreFolders": "+{n} folders"
 }

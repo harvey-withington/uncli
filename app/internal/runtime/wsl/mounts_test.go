@@ -119,3 +119,45 @@ func TestWriteManifest(t *testing.T) {
 		t.Errorf("manifest = %+v", got)
 	}
 }
+
+// A session's folders are mounted under /workspace as its own folder is,
+// read-only unless it may write to them, and one that's already there to
+// write to (another session's own folder) is left as it is.
+func TestMountMore(t *testing.T) {
+	f := &fake{}
+	r := heldRuntime(f)
+	ctx := context.Background()
+	old, lib, other := `C:\work\old-app`, `C:\work\lib`, `C:\work\other`
+	if err := r.MountFolder(ctx, Mount{Name: "project", Source: other, Target: MountPoint(other), Access: ReadWrite, Kind: KindBuiltin}); err != nil {
+		t.Fatal(err)
+	}
+	f.calls = nil
+	if err := r.mountMore(ctx, map[string]bool{old: false, lib: true, other: false}); err != nil {
+		t.Fatal(err)
+	}
+	got := mountCalls(f)
+	if len(got) != 2 || !slices.Equal(got[0], []string{MountPoint(lib), lib, "rw"}) || !slices.Equal(got[1], []string{MountPoint(old), old, "ro"}) {
+		t.Fatalf("mounts = %q", got)
+	}
+	byTarget := map[string]Mount{}
+	for _, m := range r.Mounts() {
+		byTarget[m.Target] = m
+	}
+	if m := byTarget[MountPoint(old)]; m.Kind != KindSession || m.Name != "old-app" || m.Access != ReadOnly {
+		t.Errorf("the session's folder = %+v", m)
+	}
+	if m := byTarget[MountPoint(other)]; m.Kind != KindBuiltin || m.Access != ReadWrite {
+		t.Errorf("another session's own folder = %+v", m)
+	}
+	// A session whose own folder it is gets it to write to.
+	f.calls = nil
+	if err := r.MountFolder(ctx, Mount{Name: "project", Source: old, Target: MountPoint(old), Access: ReadWrite, Kind: KindBuiltin}); err != nil {
+		t.Fatal(err)
+	}
+	if got := mountCalls(f); len(got) != 1 || got[0][2] != "rw" || len(unmounts(f)) != 0 {
+		t.Errorf("as a session's own: %q", f.calls)
+	}
+	if err := r.mountMore(ctx, map[string]bool{"work": false}); err == nil {
+		t.Error("a path that isn't full should be refused")
+	}
+}

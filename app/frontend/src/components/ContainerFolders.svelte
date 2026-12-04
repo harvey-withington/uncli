@@ -51,8 +51,8 @@
         spellcheck="false"
       />
       <select class="select access" bind:value={f.access} aria-label={t('containerEdit.folderAccess', { n: i + 1 })}>
-        <option value="ro">{t('containerEdit.readOnly')}</option>
-        <option value="rw">{t('containerEdit.readWrite')}</option>
+        <option value="ro">{t('folders.readOnly')}</option>
+        <option value="rw">{t('folders.readWrite')}</option>
       </select>
       <button type="button" class="btn small ghost icon" aria-label={t('containerEdit.removeFolder', { n: i + 1 })} title={t('containerEdit.removeFolder', { n: i + 1 })} onclick={() => remove(i)}>
         <Icon name="trash" size={14} />

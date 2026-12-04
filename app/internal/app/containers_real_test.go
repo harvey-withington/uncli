@@ -84,14 +84,24 @@ func TestRealContainerSession(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(folder, "colour.txt"), []byte("The colour is VERMILION.\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	v, _, err := svc.CreateSessionIn("cowork", folder, "haiku", "it-app")
+	// Two more folders for this session alone: an old project to read, and
+	// one it may write to.
+	old, lib := filepath.Join(dir, "old-app"), filepath.Join(dir, "lib")
+	for _, d := range []string{old, lib} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_ = os.WriteFile(filepath.Join(old, "legacy.txt"), []byte("The bird is a HERON.\n"), 0o644)
+	v, _, err := svc.CreateSessionWith(session.NewSession{Profile: "cowork", Workdir: folder, Model: "haiku", Container: "it-app",
+		Folders: []store.Folder{{Path: old}, {Path: lib, Access: session.FolderReadWrite}}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v.Runtime != "wsl" || v.RuntimeRef != "it-app" {
+	if v.Runtime != "wsl" || v.RuntimeRef != "it-app" || len(v.Folders) != 2 {
 		t.Fatalf("session = %+v", v.Session)
 	}
-	if err := svc.Send(context.Background(), v.ID, "Read colour.txt and reply with only the colour.", nil); err != nil {
+	if err := svc.Send(context.Background(), v.ID, "Read colour.txt, and legacy.txt in the old-app folder you were given. Reply with only the colour and the bird.", nil); err != nil {
 		t.Fatal(err)
 	}
 	var last store.Page
@@ -103,7 +113,7 @@ func TestRealContainerSession(t *testing.T) {
 		}
 		time.Sleep(500 * time.Millisecond)
 	}
-	if last.Status != "done" || !strings.Contains(strings.ToUpper(last.AnswerMD), "VERMILION") {
+	if last.Status != "done" || !strings.Contains(strings.ToUpper(last.AnswerMD), "VERMILION") || !strings.Contains(strings.ToUpper(last.AnswerMD), "HERON") {
 		vw, _ := svc.Sessions.View(v.ID)
 		t.Fatalf("page = %s %q, session error %q", last.Status, last.AnswerMD, vw.Error)
 	}
@@ -114,8 +124,8 @@ func TestRealContainerSession(t *testing.T) {
 	if !strings.Contains(last.Directives, "Linux container") || !strings.Contains(last.Directives, wsl.ManifestPath) {
 		t.Errorf("not told about the container: %q", last.Directives)
 	}
-	sh := func(script string) string {
-		out, _ := exec.Command(wsl.Exe, "--distribution", wsl.DistroName("it-app"), "--user", "uncli", "--exec", "sh", "-c", script).CombinedOutput()
+	sh := func(script string, args ...string) string {
+		out, _ := exec.Command(wsl.Exe, append([]string{"--distribution", wsl.DistroName("it-app"), "--user", "uncli", "--exec", "sh", "-c", script, "sh"}, args...)...).CombinedOutput()
 		return string(out)
 	}
 	if out := sh(`cat /etc/uncli/mounts.json; (echo x >> /etc/uncli/mounts.json) 2>/dev/null && echo MANIFEST-WRITABLE`); !strings.Contains(out, `"name": "reference"`) ||
@@ -124,6 +134,19 @@ func TestRealContainerSession(t *testing.T) {
 	}
 	if out := sh(`cat ~/reference/guide.md; (echo x > ~/reference/new) 2>/dev/null && echo WRITE-OK || echo refused`); !strings.Contains(out, "read me") || !strings.Contains(out, "refused") {
 		t.Errorf("reference folder: %s", out)
+	}
+	// The session's own folders are under /workspace, the model was told
+	// where, and only the one given to write to can be written.
+	at, atLib := wsl.MountPoint(old), wsl.MountPoint(lib)
+	if !strings.Contains(last.Directives, at+" ("+old+", read-only)") || !strings.Contains(last.Directives, atLib+" ("+lib+", read and write)") {
+		t.Errorf("not told about its folders: %q", last.Directives)
+	}
+	if out := sh(`grep -c '"kind": "session"' /etc/uncli/mounts.json; cat "$1/legacy.txt"; (echo x > "$1/new") 2>/dev/null && echo OLD-WRITABLE; echo made > "$2/made.txt" && echo LIB-WRITTEN`, at, atLib); !strings.HasPrefix(out, "2\n") ||
+		!strings.Contains(out, "HERON") || strings.Contains(out, "OLD-WRITABLE") || !strings.Contains(out, "LIB-WRITTEN") {
+		t.Errorf("session folders: %s", out)
+	}
+	if b, err := os.ReadFile(filepath.Join(lib, "made.txt")); err != nil || !strings.Contains(string(b), "made") {
+		t.Errorf("what was written isn't on Windows: %q, %v", b, err)
 	}
 
 	// The shell tool works (it needs bash), so git does.

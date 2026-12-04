@@ -80,7 +80,7 @@ export function wailsBackend(): Backend {
     cancelDeviceSignIn: id => call('CancelDeviceSignIn', id),
     disablePlugin: id => call('DisablePlugin', id),
     pickFolder: title => call('PickFolder', title),
-    createSession: (p, d, m, c, prov, sh) => call('CreateSession', p, d, m, c, prov, sh),
+    createSession: (p, d, m, c, prov, sh, o) => (o && Object.keys(o).length ? call('CreateSessionWith', p, d, m, c, prov, sh, o) : call('CreateSession', p, d, m, c, prov, sh)),
     setShares: (id, sh) => call('SetShares', id, sh),
     pages: id => call('Pages', id),
     send: (id, text, attachments = [], opts) => (opts?.context ? call('SendWith', id, text, attachments, opts) : call('Send', id, text, attachments)),

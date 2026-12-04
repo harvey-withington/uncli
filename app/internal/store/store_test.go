@@ -24,7 +24,7 @@ func open(t *testing.T) (*Store, string) {
 func TestSessionsAndPagesSurviveReopen(t *testing.T) {
 	s, path := open(t)
 	sess := &Session{ID: "s1", Title: "Hello", Adapter: "claude", Runtime: "local", ProfileID: "chat",
-		Workdir: "/w", Model: "sonnet", Modifiers: []string{"efficiency"}}
+		Workdir: "/w", Model: "sonnet", Modifiers: []string{"efficiency"}, Folders: []Folder{{Path: "/old", Access: "ro"}}}
 	if err := s.CreateSession(sess); err != nil {
 		t.Fatal(err)
 	}
@@ -56,7 +56,8 @@ func TestSessionsAndPagesSurviveReopen(t *testing.T) {
 	}
 	defer s2.Close()
 	list, _ := s2.ListSessions()
-	if len(list) != 1 || list[0].ProviderSID != "prov-1" || !slices.Equal(list[0].Modifiers, []string{"efficiency"}) {
+	if len(list) != 1 || list[0].ProviderSID != "prov-1" || !slices.Equal(list[0].Modifiers, []string{"efficiency"}) ||
+		!slices.Equal(list[0].Folders, []Folder{{Path: "/old", Access: "ro"}}) {
 		t.Fatalf("sessions = %+v", list)
 	}
 	pages, _ := s2.ListPages("s1")

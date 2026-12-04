@@ -4,6 +4,10 @@ What changed in each release of UNCLI, newest first. The release workflow
 publishes a version's section as its release notes, so each heading is
 `## <version>` exactly as tagged, without the v.
 
+## Unreleased
+
+- **More folders for a session in a container.** A container sees only the folders it's given, so working across two projects (rebuilding an app with the old one open for reference, say) used to mean a container of its own that listed the other folder. New session now has More folders under Run in: add any folders the session should see beside its own, each read-only unless you set it to Read and write. The AI is told where they are, and the session's header says how many it has, with the list on hover. Folders that would undo a container's isolation (a whole drive, your user profile, where sign-ins are kept) are refused, as they are in a container's own settings.
+
 ## 0.18.0-alpha
 
 Containers can no longer put windows on your desktop, and signing in for containers waits for a build to finish. Rebuild your containers after updating (Settings → Containers).
