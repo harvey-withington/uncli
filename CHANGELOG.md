@@ -6,6 +6,7 @@ publishes a version's section as its release notes, so each heading is
 
 ## Unreleased
 
+- **Work in a git worktree.** New session can give a session a checkout of its own: once the folder is in a git repository, tick "Work in a new git worktree" and name a branch. UNCLI makes the worktree in its data folder (on a new branch from what's checked out, or on the branch if it exists) and starts the session there, so your own checkout stays as it is and two sessions can work on one repository without getting in each other's way. It works on this computer and in containers. The session's header says which repository it's a worktree of. Deleting the session keeps the worktree unless you tick "Also remove its git worktree"; the branch is always kept, and a worktree with uncommitted changes isn't removed.
 - **More folders for a session in a container.** A container sees only the folders it's given, so working across two projects (rebuilding an app with the old one open for reference, say) used to mean a container of its own that listed the other folder. New session now has More folders under Run in: add any folders the session should see beside its own, each read-only unless you set it to Read and write. The AI is told where they are, and the session's header says how many it has, with the list on hover. Folders that would undo a container's isolation (a whole drive, your user profile, where sign-ins are kept) are refused, as they are in a container's own settings.
 
 ## 0.18.0-alpha

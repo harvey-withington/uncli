@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"github.com/harvey-withington/uncli/app/internal/artifacts"
@@ -13,6 +14,7 @@ import (
 	"github.com/harvey-withington/uncli/app/internal/smartmark"
 	"github.com/harvey-withington/uncli/app/internal/store"
 	filewatch "github.com/harvey-withington/uncli/app/internal/watch"
+	"github.com/harvey-withington/uncli/app/internal/worktree"
 )
 
 // API is everything the UI calls, as methods with plain arguments and
@@ -106,12 +108,19 @@ type CreateOptions struct {
 	// Folders are more folders the session sees beside its own, for one in
 	// a container.
 	Folders []store.Folder `json:"folders,omitempty"`
+	// Worktree is a branch name: the session works in a git worktree of
+	// its folder's repository on that branch, made for it (decision 0036).
+	Worktree string `json:"worktree,omitempty"`
 }
 
 // CreateSessionWith is CreateSession with options: a host's meta, a title,
-// more folders.
+// more folders, a git worktree.
 func (a *API) CreateSessionWith(profileID, workdir, model, container, provider string, shares []string, opts CreateOptions) (CreatedSession, error) {
-	v, last, err := a.svc.CreateSessionWith(session.NewSession{Profile: profileID, Workdir: workdir, Model: model, Container: container, Provider: provider, Shares: shares, Meta: opts.Meta, Title: opts.Title, Folders: opts.Folders})
+	n := session.NewSession{Profile: profileID, Workdir: workdir, Model: model, Container: container, Provider: provider, Shares: shares, Meta: opts.Meta, Title: opts.Title, Folders: opts.Folders}
+	if b := strings.TrimSpace(opts.Worktree); b != "" {
+		n.Worktree = &store.Worktree{Branch: b}
+	}
+	v, last, err := a.svc.CreateSessionWith(n)
 	return CreatedSession{Session: v, LastNew: last}, err
 }
 
@@ -328,6 +337,28 @@ func (a *API) Rename(sessionID, title string) (session.View, error) {
 }
 
 func (a *API) Delete(sessionID string) error { return a.svc.Sessions.Delete(sessionID) }
+
+// DeleteOptions are what else goes with a deleted session.
+type DeleteOptions struct {
+	// RemoveWorktree removes the git worktree made for the session, with
+	// its folder; its branch stays. A worktree with uncommitted changes is
+	// kept, and the session with it.
+	RemoveWorktree bool `json:"removeWorktree,omitempty"`
+}
+
+// DeleteWith is Delete with options.
+func (a *API) DeleteWith(sessionID string, opts DeleteOptions) error {
+	if opts.RemoveWorktree {
+		if err := a.svc.RemoveWorktree(a.ctx(), sessionID); err != nil {
+			return err
+		}
+	}
+	return a.svc.Sessions.Delete(sessionID)
+}
+
+// GitRepo says what a folder is to git, for the new-session dialog's
+// worktree option.
+func (a *API) GitRepo(folder string) worktree.Repo { return worktree.Look(a.ctx(), folder) }
 
 func (a *API) SetBookmark(sessionID, pageID string, on bool) (store.Page, error) {
 	return a.svc.Sessions.SetBookmark(sessionID, pageID, on)

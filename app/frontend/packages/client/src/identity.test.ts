@@ -19,7 +19,7 @@ const NOT_SESSION = [
   'signOutContainerAccount', 'theme', 'openFolder', 'revealFile', 'editors', 'transcripts', 'importTranscript',
   'openURL', 'copyText', 'remoteStatus', 'setRemoteAccess', 'startPairing', 'cancelPairing', 'answerPairing',
   'pairedDevices', 'revokeDevice', 'remoteServers', 'addRemoteServer', 'cancelAddRemoteServer', 'removeRemoteServer',
-  'thisPCName', 'peer', 'listFolder', 'upload', 'uploadLink',
+  'thisPCName', 'peer', 'listFolder', 'gitRepo', 'upload', 'uploadLink',
   'pushKey', 'pushState', 'pushSubscribe', 'pushUnsubscribe', 'setPushNotifications', 'testPush',
 ]
 

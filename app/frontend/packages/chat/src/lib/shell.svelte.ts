@@ -21,11 +21,15 @@ export interface ConfirmRequest {
   message: string
   confirmLabel: string
   danger?: boolean
+  // A checkbox under the message, off to start with; what it was when the
+  // request was confirmed is Shell.optionOn.
+  option?: string
 }
 
 export class Shell {
   toasts = $state<Toast[]>([])
   confirming = $state<ConfirmRequest | null>(null)
+  optionOn = $state(false) // the open request's option (ConfirmRequest.option)
   private resolve: ((ok: boolean) => void) | null = null
   private next = 1
 
@@ -49,6 +53,7 @@ export class Shell {
   confirm = (request: ConfirmRequest): Promise<boolean> => {
     this.resolve?.(false)
     return new Promise(resolve => {
+      this.optionOn = false
       this.confirming = request
       this.resolve = resolve
     })

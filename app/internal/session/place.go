@@ -67,8 +67,10 @@ func (s *Session) placeDirectives() []string {
 	if b, ok := rt.(briefed); ok {
 		s.placeBrief = b.Brief()
 	}
-	if f := s.foldersBrief(rt); f != "" {
-		s.placeBrief = strings.TrimSpace(s.placeBrief + " " + f)
+	for _, more := range []string{s.foldersBrief(rt), s.worktreeBrief()} {
+		if more != "" {
+			s.placeBrief = strings.TrimSpace(s.placeBrief + " " + more)
+		}
 	}
 	if s.placeBrief == "" || s.placeBrief == s.toldPlace {
 		return nil

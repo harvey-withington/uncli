@@ -7,6 +7,7 @@
   import ActivityBadge from './ActivityBadge.svelte'
   import Icon from './Icon.svelte'
   import { useShell } from '../lib/shell.svelte'
+  import { confirmDelete } from '../lib/deletesession'
   import { rootOf } from '../lib/actions'
   import { onServer } from '../lib/servers'
 
@@ -71,15 +72,10 @@
 
   async function remove(e: MouseEvent) {
     e.stopPropagation()
-    const ok = await shell.confirm({
-      title: t('session.deleteTitle'),
-      message: t('session.deleteMessage', { title: session.title || t('session.untitled') }),
-      confirmLabel: t('session.delete'),
-      danger: true,
-    })
-    if (!ok) return
+    const opts = await confirmDelete(shell, session)
+    if (!opts) return
     try {
-      await app.remove(session.id)
+      await app.remove(session.id, opts)
     } catch (err) {
       shell.toast(String(err), 'error')
     }

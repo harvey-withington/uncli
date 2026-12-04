@@ -28,8 +28,11 @@ const maxFolders = 8
 
 // foldered is a runtime that can show a session more folders than its own:
 // StartWith is Start with them, by path, true for those it may write to.
+// files are files in those folders (or the session's own) that the runtime
+// shows with its own content instead, by path: what a git worktree's links
+// must say where the CLI runs (worktree.go).
 type foldered interface {
-	StartWith(ctx context.Context, cmd core.Command, workdir string, more map[string]bool) (core.Proc, error)
+	StartWith(ctx context.Context, cmd core.Command, workdir string, more map[string]bool, files map[string]string) (core.Proc, error)
 }
 
 // sameFolder: two paths to one folder (Windows ignores case).
@@ -116,16 +119,19 @@ func (s *Session) foldersLocked() []store.Folder {
 // startLocked starts the session's CLI in its runtime, with its folders
 // where the runtime can show them. Caller holds s.mu.
 func (s *Session) startLocked(ctx context.Context, rt core.Runtime, cmd core.Command) (core.Proc, error) {
-	folders := s.foldersLocked()
 	f, ok := rt.(foldered)
-	if !ok || len(folders) == 0 {
+	if !ok {
 		return rt.Start(ctx, cmd, s.rec.Workdir)
 	}
 	more := map[string]bool{}
-	for _, x := range folders {
+	for _, x := range s.foldersLocked() {
 		more[x.Path] = x.Access == FolderReadWrite
 	}
-	return f.StartWith(ctx, cmd, s.rec.Workdir, more)
+	files := s.worktreeLinksLocked(rt, more)
+	if len(more) == 0 {
+		return rt.Start(ctx, cmd, s.rec.Workdir)
+	}
+	return f.StartWith(ctx, cmd, s.rec.Workdir, more, files)
 }
 
 // foldersBrief tells the model about the session's folders: where each is

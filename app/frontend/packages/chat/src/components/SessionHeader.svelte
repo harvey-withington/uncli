@@ -6,6 +6,7 @@
   import { modeOf } from '../lib/approvals'
   import { signInFailed } from '../lib/signin'
   import { useShell } from '../lib/shell.svelte'
+  import { confirmDelete } from '../lib/deletesession'
   import { tintStyle } from '../lib/tint'
   import ActivityBadge from './ActivityBadge.svelte'
   import GitBranch from './GitBranch.svelte'
@@ -44,6 +45,8 @@
   // The folders it was given beside its own: how many, and
   // which on hover.
   const folders = $derived(session.folders ?? [])
+  // A session in a git worktree UNCLI made says which repository it's of.
+  const tree = $derived(session.worktree ? ` · ${t('session.worktreeOf', { repo: session.worktree.repo })}` : '')
   const more = $derived(folders.length ? ` · ${t(folders.length === 1 ? 'session.moreFolder' : 'session.moreFolders', { n: folders.length })}` : '')
   const paths = $derived([session.workdir, ...folders.map(f => `${f.path} (${t(f.access === 'rw' ? 'folders.readWrite' : 'folders.readOnly')})`)].join('\n'))
   // The session's error, unless its last page says it already: a failed
@@ -79,18 +82,13 @@
   // In a host's page, with no session list to delete it from: Delete chat
   // here, confirmed, and the host told (it may keep its own record).
   async function removeChat() {
-    const ok = await shell.confirm({
-      title: t('session.deleteTitle'),
-      message: t('session.deleteMessage', { title: session.title || t('session.untitled') }),
-      confirmLabel: t('session.delete'),
-      danger: true,
-    })
-    if (!ok) return
+    const opts = await confirmDelete(shell, session)
+    if (!opts) return
     // Taken now: once it's deleted, this header (and its session) goes.
     const id = session.id
     const told = chat.deleted
     try {
-      await chat.remove(id)
+      await chat.remove(id, opts)
       told?.(id)
     } catch (e) {
       shell.toast(String(e), 'error')
@@ -217,7 +215,7 @@
       <ActivityBadge state={session.state} />
       {#if chat.headerCompact}
         <!-- Collapsed: the folder follows the title on its line. -->
-        <span class="path" title={paths}>{profile?.label} · {session.workdir}{place}{more}</span>
+        <span class="path" title={paths}>{profile?.label} · {session.workdir}{tree}{place}{more}</span>
         <GitBranch git={session.git} />
         <SharesNote {session} compact />
       {/if}
@@ -256,7 +254,7 @@
     </div>
     {#if !chat.headerCompact}
       <div class="where">
-        <span class="workdir" title={paths}>{profile?.label} · {session.workdir}{place}{more}</span>
+        <span class="workdir" title={paths}>{profile?.label} · {session.workdir}{tree}{place}{more}</span>
         <GitBranch git={session.git} />
         <SharesNote {session} />
       </div>

@@ -101,7 +101,7 @@ export function remoteBackend(tr: Transport): Backend {
     startDeviceSignIn: only('startDeviceSignIn'),
     cancelDeviceSignIn: async () => {},
     pickFolder: only('pickFolder'),
-    createSession: (p, d, m, c, prov, sh, o) => (o?.meta || o?.title || o?.folders?.length ? call('CreateSessionWith', p, d, m, c, prov, sh, o) : call('CreateSession', p, d, m, c, prov, sh)),
+    createSession: (p, d, m, c, prov, sh, o) => (o?.meta || o?.title || o?.folders?.length || o?.worktree ? call('CreateSessionWith', p, d, m, c, prov, sh, o) : call('CreateSession', p, d, m, c, prov, sh)),
     setShares: (s, sh) => call('SetShares', s, sh),
     pages: s => call('Pages', s),
     // Only a turn with options needs SendWith; Send works with any server.
@@ -144,7 +144,7 @@ export function remoteBackend(tr: Transport): Backend {
     explainCommand: (s, c) => call('ExplainCommand', s, c),
     sessionAllowlist: s => call('SessionAllowlist', s),
     clipboardFiles: async () => [],
-    remove: s => call('Delete', s),
+    remove: (s, o) => (o?.removeWorktree ? call('DeleteWith', s, o) : call('Delete', s)),
     setBookmark: (s, p, on) => call('SetBookmark', s, p, on),
     setPinned: (s, p, on) => call('SetPinned', s, p, on),
     pinned: () => call('Pinned'),
@@ -220,6 +220,7 @@ export function remoteBackend(tr: Transport): Backend {
       throw new Error(`no server ${key} here`)
     },
     listFolder: p => call('ListFolder', p),
+    gitRepo: f => call('GitRepo', f),
     upload: (file, name) => tr.upload(file, name),
     pushKey: () => call('PushKey'),
     pushState: () => call('PushState'),

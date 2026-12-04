@@ -10,6 +10,7 @@ import (
 	"github.com/harvey-withington/uncli/app/internal/app"
 	"github.com/harvey-withington/uncli/app/internal/push"
 	"github.com/harvey-withington/uncli/app/internal/store"
+	"github.com/harvey-withington/uncli/app/internal/worktree"
 )
 
 // client is what one paired device's RPC calls run on: the app's API, with
@@ -46,7 +47,7 @@ var rpcMethods = []string{
 	// sign-in expires away from the PC; said so on this PC (decision 0034).
 	"SignIn", "SubmitLoginCode", "CancelSignIn",
 	// Sessions.
-	"CreateSession", "CreateSessionWith", "Pages", "Send", "SendWith", "Queue", "Unqueue", "SendQueued", "Interrupt", "Restart", "Focus", "Rename", "Delete",
+	"CreateSession", "CreateSessionWith", "GitRepo", "Pages", "Send", "SendWith", "Queue", "Unqueue", "SendQueued", "Interrupt", "Restart", "Focus", "Rename", "Delete", "DeleteWith",
 	"Archive", "SetSortOrder", "SetModel", "ToggleModifier", "SetShares",
 	"SetMode", "SetUnattended", "Search", "SummarisePage", "PageChanges", "ExplainPage", "ExplainSize",
 	"SetBookmark", "SetPinned", "Pinned", "Commands",
@@ -196,6 +197,14 @@ func (c *client) CreateSession(profileID, workdir, model, container, provider st
 		return app.CreatedSession{}, errNetworkPath
 	}
 	return c.API.CreateSession(profileID, workdir, model, container, provider, shares)
+}
+
+// GitRepo looks at a folder on the server's own drives.
+func (c *client) GitRepo(folder string) worktree.Repo {
+	if networkPath(folder) {
+		return worktree.Repo{}
+	}
+	return c.API.GitRepo(folder)
 }
 
 // SuggestedContainers reads a project's suggestions in a folder on the

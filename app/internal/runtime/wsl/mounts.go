@@ -2,9 +2,12 @@ package wsl
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"maps"
+	"path"
 	"path/filepath"
 	"slices"
 	"sort"
@@ -21,7 +24,7 @@ type Mount struct {
 	Source string `json:"source"` // the Windows folder; for a local path, the folder on the distro's own disk
 	Target string `json:"target"` // where it is in the distro
 	Access string `json:"access"` // rw or ro
-	Kind   string `json:"kind"`   // builtin, share, custom, session or local
+	Kind   string `json:"kind"`   // builtin, share, custom, session, local or file
 }
 
 // Mount kinds.
@@ -31,6 +34,7 @@ const (
 	KindCustom  = "custom"  // a folder the container profile lists
 	KindSession = "session" // a folder a session was given beside its own (StartWith)
 	KindLocal   = "local"   // a path in the project the container keeps on its own disk (Runtime.Local)
+	KindFile    = "file"    // a file the container shows with content of its own (StartWith's files)
 )
 
 // LocalRoot is where the distro keeps its own copies of local paths, one
@@ -134,6 +138,66 @@ func (r *Runtime) mountMore(ctx context.Context, more map[string]bool) error {
 		}
 	}
 	return nil
+}
+
+// FileRoot is where the distro keeps the files it shows in place of ones
+// in mounted folders (showFiles), named by a hash of where they're shown.
+const FileRoot = "/var/lib/uncli/files"
+
+// fileScript shows the content on its input at $1 (a file in a mounted
+// folder), from $2 on the distro's disk, as root. A bind already there
+// with the same content is left; otherwise it's replaced. The copy is the
+// CLI's user's, so a program that rewrites the file (git does, to a
+// worktree's links) changes the distro's copy and never Windows'.
+const fileScript = `t=$1; s=$2
+mkdir -p "$(dirname "$s")" && cat > "$s.new" || exit 1
+bound() { awk -v t="$t" '$5 == t { f = 1 } END { exit !f }' /proc/self/mountinfo; }
+if bound && cmp -s "$s" "$s.new"; then rm -f "$s.new"; exit 0; fi
+if bound; then umount "$t" 2>/dev/null || umount -l "$t"; fi
+mv "$s.new" "$s" && chown 1000:1000 "$s" && chmod 644 "$s" || exit 1
+[ -f "$t" ] || { echo "$t isn't a file" >&2; exit 1; }
+mount --bind "$s" "$t"`
+
+// showFiles makes the distro show its own content for files in mounted
+// folders: files is content by Windows path, and each file must be in one
+// of roots (Windows folders already mounted at their MountPoint). The file
+// on Windows is untouched, and Windows never sees the distro's.
+func (r *Runtime) showFiles(ctx context.Context, roots []string, files map[string]string) error {
+	for _, host := range slices.Sorted(maps.Keys(files)) {
+		at, ok := guestFile(roots, host)
+		if !ok {
+			return fmt.Errorf("%s isn't in a folder the container has", host)
+		}
+		sum := sha256.Sum256([]byte(at))
+		src := FileRoot + "/" + hex.EncodeToString(sum[:8])
+		if _, err := r.run(ctx, strings.NewReader(files[host]), "--distribution", r.Distro, "--user", "root", "--exec", "sh", "-c", fileScript, "sh", at, src); err != nil {
+			return fmt.Errorf("could not show the container's own %s: %w", at, err)
+		}
+		r.mu.Lock()
+		if r.mounts == nil {
+			r.mounts = map[string]Mount{}
+		}
+		r.mounts[at] = Mount{Name: path.Base(at), Source: src, Target: at, Access: ReadWrite, Kind: KindFile}
+		r.mu.Unlock()
+	}
+	return nil
+}
+
+// guestFile is where a Windows file in one of roots is in the distro; the
+// deepest root that holds it wins.
+func guestFile(roots []string, host string) (string, bool) {
+	host = filepath.Clean(host)
+	best, rest := "", ""
+	for _, root := range roots {
+		root = filepath.Clean(root)
+		if len(host) > len(root)+1 && strings.EqualFold(host[:len(root)], root) && host[len(root)] == filepath.Separator && len(root) > len(best) {
+			best, rest = root, host[len(root)+1:]
+		}
+	}
+	if best == "" {
+		return "", false
+	}
+	return MountPoint(best) + "/" + filepath.ToSlash(rest), true
 }
 
 // Mounts is what UNCLI has mounted in the distro, by target.

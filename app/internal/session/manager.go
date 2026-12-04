@@ -267,6 +267,9 @@ type NewSession struct {
 	// Folders are more folders it sees beside its own, for a session in a
 	// container (folders.go).
 	Folders []store.Folder
+	// Worktree: Workdir is a git worktree made for this session, of this
+	// repository on this branch (worktree.go); the app makes it.
+	Worktree *store.Worktree
 	// Meta is an embedding host's own word on what the session is for (a
 	// card, say), kept with it while UNCLI runs and given back by Meta, so
 	// the host knows it from the session's first start (decision 0027).
@@ -326,6 +329,10 @@ func (m *Manager) CreateWith(n NewSession) (View, error) {
 	}
 	if rec.Folders, err = m.checkFolders(rec, n.Folders); err != nil {
 		return View{}, err
+	}
+	if n.Worktree != nil {
+		w := *n.Worktree
+		rec.Worktree = &w
 	}
 	if err := m.d.Store.CreateSession(&rec); err != nil {
 		return View{}, err
@@ -597,6 +604,14 @@ func (m *Manager) Delete(id string) error {
 		s.stop()
 	}
 	return m.d.Store.DeleteSession(id)
+}
+
+// Stop ends a session's CLI, as stopping a turn and closing it would; its
+// next message starts it again.
+func (m *Manager) Stop(id string) {
+	if s, err := m.get(id); err == nil {
+		s.stop()
+	}
 }
 
 // Models returns the models the CLI last reported, if any.

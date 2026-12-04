@@ -1273,5 +1273,16 @@
   "folders.readOnly": "Read-only",
   "folders.readWrite": "Read and write",
   "session.moreFolder": "+{n} folder",
-  "session.moreFolders": "+{n} folders"
+  "session.moreFolders": "+{n} folders",
+  "session.worktreeOf": "worktree of {repo}",
+  "session.deleteWorktree": "Also remove its git worktree (the branch {branch} is kept)",
+  "newSession.worktree": "Work in a new git worktree",
+  "newSession.worktreeBranch": "Branch for the worktree",
+  "newSession.worktreeBranchPlaceholder": "branch name",
+  "newSession.worktreeNote": "The session gets a checkout of its own on this branch, in UNCLI's data folder, so {root} stays as it is{on}. A new branch starts from what's checked out there.",
+  "newSession.worktreeOn": " (on {branch})",
+  "newSession.worktreeNoFolder": "Choose a folder first: a session in a git repository can work in a worktree of its own.",
+  "newSession.worktreeNoRepo": "This folder isn't in a git repository, so there's nothing to make a worktree of.",
+  "newSession.worktreeNoGit": "Git isn't installed on that PC (or isn't on its PATH), so a worktree can't be made.",
+  "newSession.worktreeChecking": "Looking for a git repository…"
 }

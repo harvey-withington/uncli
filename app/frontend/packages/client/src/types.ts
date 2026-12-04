@@ -19,6 +19,25 @@ export interface SessionFolder {
   access: 'ro' | 'rw'
 }
 
+// The repository a session's folder is a git worktree of, and its branch.
+export interface Worktree {
+  repo: string
+  branch: string
+}
+
+// What a folder is to git (Backend.gitRepo).
+export interface GitRepo {
+  git: boolean // git is installed
+  repo: boolean // the folder is in a repository
+  root?: string
+  branch?: string // what it has checked out; absent when detached
+}
+
+// What else goes with a deleted session.
+export interface DeleteOptions {
+  removeWorktree?: boolean // its git worktree too; kept (and the session) when it has uncommitted changes
+}
+
 export interface SessionView {
   id: string
   title: string
@@ -26,6 +45,7 @@ export interface SessionView {
   runtime: string
   runtimeRef?: string // the container profile a wsl session runs in
   folders?: SessionFolder[] // more folders it sees beside its own, in a container
+  worktree?: Worktree // its folder is a git worktree UNCLI made for it
   profileId: string
   workdir: string
   providerSid: string
@@ -683,6 +703,7 @@ export interface CreateOptions {
   meta?: string
   title?: string // its name from the start; the first question doesn't rename it
   folders?: SessionFolder[] // more folders for a session in a container
+  worktree?: string // a branch: work in a git worktree of the folder's repository on it
 }
 
 export interface CreatedSession {
@@ -1008,7 +1029,7 @@ export interface Backend {
   knownTools(sessionId: string): Promise<string[]>
   explainCommand(sessionId: string, command: string): Promise<Explanation>
   sessionAllowlist(sessionId: string): Promise<string[]>
-  remove(sessionId: string): Promise<void>
+  remove(sessionId: string, opts?: DeleteOptions): Promise<void>
   setBookmark(sessionId: string, pageId: string, on: boolean): Promise<Page>
   setPinned(sessionId: string, pageId: string, on: boolean): Promise<Page>
   pinned(): Promise<PinnedPage[]> // pinned pages of every session, newest first
@@ -1046,6 +1067,7 @@ export interface Backend {
   // the server to attach, and links that open an artifact or an upload in
   // the browser (http only).
   listFolder(path: string): Promise<FolderListing>
+  gitRepo(folder: string): Promise<GitRepo> // for New session's worktree option
   upload(file: Blob, name: string): Promise<Upload>
   artifactLink(sessionId: string, ref: ArtifactRef): Promise<string>
   uploadLink(id: string): Promise<string>

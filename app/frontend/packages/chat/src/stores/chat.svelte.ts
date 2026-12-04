@@ -18,7 +18,7 @@ import { appMemory, type ChatLayout, type LayoutMemory } from '../lib/layoutmemo
 import { loadWatched, pick, saveWatched, type Watched } from '../lib/watched'
 import { toBlocks } from '../lib/render/markdown'
 import { t } from '../lib/i18n.svelte'
-import { namesOf, providerOf } from '../lib/api'
+import { namesOf, providerOf, type DeleteOptions } from '../lib/api'
 import { Shell } from '../lib/shell.svelte'
 import type { EnterKey } from '../lib/enterkey.svelte'
 import type { ComposerControl } from '../lib/composercontrols'
@@ -530,8 +530,8 @@ export class ChatStore {
   }
 
   // remove deletes a session from UNCLI (its CLI's transcript is kept).
-  async remove(id: string) {
-    await this.client.remove(id)
+  async remove(id: string, opts?: DeleteOptions) {
+    await this.client.remove(id, opts)
     if (this.currentId === id) this.currentId = null
   }
 

@@ -1,0 +1,114 @@
+package worktree
+
+import (
+	"context"
+	"errors"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// repo makes a repository with one commit, or skips without git.
+func repo(t *testing.T) string {
+	t.Helper()
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git isn't installed")
+	}
+	dir := filepath.Join(t.TempDir(), "my app")
+	if err := os.MkdirAll(filepath.Join(dir, "sub"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	_ = os.WriteFile(filepath.Join(dir, "a.txt"), []byte("a\n"), 0o644)
+	for _, args := range [][]string{{"init", "-q", "-b", "main"}, {"add", "."},
+		{"-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "-m", "first"}} {
+		if out, err := exec.Command("git", append([]string{"-C", dir}, args...)...).CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v %s", args, err, out)
+		}
+	}
+	return dir
+}
+
+func TestLook(t *testing.T) {
+	ctx := context.Background()
+	dir := repo(t)
+	real, _ := filepath.EvalSymlinks(dir)
+	r := Look(ctx, filepath.Join(dir, "sub"))
+	got, _ := filepath.EvalSymlinks(r.Root)
+	if !r.Git || !r.Repo || !strings.EqualFold(got, real) || r.Branch != "main" {
+		t.Errorf("in a repository: %+v", r)
+	}
+	if r := Look(ctx, t.TempDir()); !r.Git || r.Repo {
+		t.Errorf("outside one: %+v", r)
+	}
+	if r := Look(ctx, filepath.Join(dir, "gone")); r.Repo {
+		t.Errorf("a folder that isn't there: %+v", r)
+	}
+}
+
+// A worktree is made on a new branch (or an existing one), locked, linked
+// to its repository, and removed only when nothing in it would be lost.
+func TestAddAndRemove(t *testing.T) {
+	ctx := context.Background()
+	dir := repo(t)
+	base := t.TempDir()
+	at := Dir(base, dir, "feature/rebuild")
+	if filepath.Base(at) != "feature-rebuild" || !strings.HasPrefix(filepath.Base(filepath.Dir(at)), "my-app-") {
+		t.Fatalf("dir = %s", at)
+	}
+	if err := Add(ctx, dir, "feature/rebuild", at); err != nil {
+		t.Fatal(err)
+	}
+	if b, err := os.ReadFile(filepath.Join(at, "a.txt")); err != nil || strings.TrimSpace(string(b)) != "a" {
+		t.Errorf("checked out: %q %v", b, err)
+	}
+	if r := Look(ctx, at); r.Branch != "feature/rebuild" {
+		t.Errorf("branch = %+v", r)
+	}
+	l, ok := LinksOf(at)
+	if !ok || l.Name != "feature-rebuild" || !strings.EqualFold(filepath.Base(l.Common), ".git") {
+		t.Fatalf("links = %+v %v", l, ok)
+	}
+	if b, err := os.ReadFile(l.Back()); err != nil || !strings.Contains(filepath.ToSlash(string(b)), "feature-rebuild/.git") {
+		t.Errorf("back link: %q %v", b, err)
+	}
+	if _, err := os.Stat(filepath.Join(l.Admin, "locked")); err != nil {
+		t.Error("the worktree isn't locked")
+	}
+	if _, ok := LinksOf(dir); ok {
+		t.Error("the repository's own folder isn't a worktree")
+	}
+	// The same branch again, a bad name: refused.
+	if err := Add(ctx, dir, "feature/rebuild", at); err == nil {
+		t.Error("made twice")
+	}
+	for _, bad := range []string{"", "-x", "a..b", "with space", "a\nb"} {
+		if err := Add(ctx, dir, bad, Dir(base, dir, "x")); err == nil {
+			t.Errorf("%q was taken as a branch", bad)
+		}
+	}
+
+	_ = os.WriteFile(filepath.Join(at, "new.txt"), []byte("x"), 0o644)
+	if err := Remove(ctx, dir, at); !errors.Is(err, ErrDirty) {
+		t.Errorf("with a new file: %v", err)
+	}
+	_ = os.Remove(filepath.Join(at, "new.txt"))
+	if err := Remove(ctx, dir, at); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(at); err == nil {
+		t.Error("the folder is still there")
+	}
+	if out, _ := exec.Command("git", "-C", dir, "branch", "--list", "feature/rebuild").Output(); !strings.Contains(string(out), "feature/rebuild") {
+		t.Error("the branch went with it")
+	}
+	// The branch exists now: a worktree of it again, and removing one that's gone.
+	if err := Add(ctx, dir, "feature/rebuild", at); err != nil {
+		t.Fatal(err)
+	}
+	_ = os.RemoveAll(at)
+	if err := Remove(ctx, dir, at); err != nil {
+		t.Errorf("already gone: %v", err)
+	}
+}

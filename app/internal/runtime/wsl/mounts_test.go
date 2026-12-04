@@ -161,3 +161,35 @@ func TestMountMore(t *testing.T) {
 		t.Error("a path that isn't full should be refused")
 	}
 }
+
+// A file the container shows its own content for is found through the
+// deepest mounted folder that holds it, written to the distro's disk and
+// bound over the file; one in no mounted folder is refused.
+func TestShowFiles(t *testing.T) {
+	f := &fake{}
+	r := heldRuntime(f)
+	ctx := context.Background()
+	wt, git := `C:\data\worktrees\app\rebuild`, `S:\work\app\.git`
+	files := map[string]string{wt + `\.git`: "gitdir: /workspace/x\n", git + `\worktrees\rebuild\gitdir`: "/workspace/y/.git\n"}
+	if err := r.showFiles(ctx, []string{git, wt}, files); err != nil {
+		t.Fatal(err)
+	}
+	var at []string
+	for _, c := range f.calls {
+		if i := slices.Index(c, fileScript); i >= 0 {
+			at = append(at, c[i+2])
+			if !strings.HasPrefix(c[i+3], FileRoot+"/") {
+				t.Errorf("kept at %s", c[i+3])
+			}
+		}
+	}
+	if !slices.Equal(at, []string{MountPoint(wt) + "/.git", MountPoint(git) + "/worktrees/rebuild/gitdir"}) {
+		t.Errorf("shown at %q", at)
+	}
+	if n := len(r.Mounts()); n != 2 {
+		t.Errorf("%d records", n)
+	}
+	if err := r.showFiles(ctx, []string{wt}, map[string]string{`C:\elsewhere\.git`: "x"}); err == nil {
+		t.Error("a file outside the mounted folders should be refused")
+	}
+}

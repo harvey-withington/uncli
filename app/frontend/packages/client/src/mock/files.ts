@@ -1,7 +1,7 @@
 // The server's folders, uploads and push, for the browser mock: a small
 // folder tree under C:\Users\you, uploads that remember only their name,
 // and a push subscription that's only remembered.
-import type { AttachmentKind, FolderListing, NotifySetting, PushState, PushSubscriptionInfo, Upload } from '../types'
+import type { AttachmentKind, FolderListing, GitRepo, NotifySetting, PushState, PushSubscriptionInfo, Upload } from '../types'
 
 const TREE: Record<string, string[]> = {
   '': ['C:\\Users\\you', 'C:\\', 'D:\\'],
@@ -31,6 +31,10 @@ export function mockFiles() {
   let n = 0
   const push: PushState = { subscribed: false, setting: 'all' }
   return {
+    // Every folder is a repository on main but those under Documents.
+    async gitRepo(folder: string): Promise<GitRepo> {
+      return folder && !/documents/i.test(folder) ? { git: true, repo: true, root: folder, branch: 'main' } : { git: true, repo: false }
+    },
     async listFolder(path: string): Promise<FolderListing> {
       const names = TREE[path] ?? []
       return { path, parent: parentOf(path), folders: names.map(name => ({ name, path: path === '' ? name : join(path, name) })) }

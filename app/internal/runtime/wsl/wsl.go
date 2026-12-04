@@ -13,11 +13,13 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"os/exec"
 	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -88,13 +90,15 @@ func (r *Runtime) ID() string { return "wsl" }
 // replaced by the distro's own CLI; the command's environment and the
 // token cross into WSL through WSLENV, and nothing else from Windows does.
 func (r *Runtime) Start(ctx context.Context, cmd core.Command, workdir string) (core.Proc, error) {
-	return r.StartWith(ctx, cmd, workdir, nil)
+	return r.StartWith(ctx, cmd, workdir, nil, nil)
 }
 
 // StartWith is Start with more Windows folders for the CLI to see beside
 // the session folder (a session's own, by path; true for those it may
-// write to), each mounted at its own place under /workspace.
-func (r *Runtime) StartWith(ctx context.Context, cmd core.Command, workdir string, more map[string]bool) (core.Proc, error) {
+// write to), each mounted at its own place under /workspace. files are
+// files in the session folder or those folders (by Windows path) that the
+// distro shows with this content instead (showFiles).
+func (r *Runtime) StartWith(ctx context.Context, cmd core.Command, workdir string, more map[string]bool, files map[string]string) (core.Proc, error) {
 	token := ""
 	if r.Account == nil || !r.Account() {
 		t, err := r.Token()
@@ -114,6 +118,9 @@ func (r *Runtime) StartWith(ctx context.Context, cmd core.Command, workdir strin
 			return nil, err
 		}
 		if err := r.mountMore(ctx, more); err != nil {
+			return nil, err
+		}
+		if err := r.showFiles(ctx, append(slices.Sorted(maps.Keys(more)), workdir), files); err != nil {
 			return nil, err
 		}
 		if r.Prepare != nil {

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { tick, untrack } from 'svelte'
-  import type { Profile, SessionFolder, Share } from '@uncli/chat/lib/api'
+  import type { GitRepo, Profile, SessionFolder, Share } from '@uncli/chat/lib/api'
   import { useApp } from '../lib/context'
   import { t } from '@uncli/chat/lib/i18n.svelte'
   import FolderBrowser from './FolderBrowser.svelte'
@@ -19,6 +19,7 @@
   import SessionFolders from './SessionFolders.svelte'
   import SharesField from './SharesField.svelte'
   import WhereField from './WhereField.svelte'
+  import WorktreeField from './WorktreeField.svelte'
   import { serverOf } from '@uncli/chat/lib/servers'
   import { recentFolders, sameFolder } from '../lib/recentfolders'
 
@@ -76,6 +77,22 @@
 
   const profile = $derived<Profile | undefined>(profiles.find(p => p.id === profileId))
   const needsFolder = $derived(profile?.folder !== 'scratch')
+  // A git worktree of its own for the session, on a branch named here
+  // (decision 0036): offered once the folder is in a repository, on the PC
+  // the session starts on.
+  let worktree = $state(false)
+  let branch = $state('')
+  let repo = $state<GitRepo | null>(null)
+  $effect(() => {
+    const dir = needsFolder ? folder : ''
+    const backend = place.backend
+    repo = null
+    if (!dir) return
+    let stale = false
+    backend.gitRepo(dir).then(r => { if (!stale) repo = r }, () => { if (!stale) repo = { git: false, repo: false } })
+    return () => { stale = true }
+  })
+  const inWorktree = $derived(worktree && needsFolder && !!repo?.repo)
   const options = $derived(modelOptions(place.modelsFor(provider), model, t('model.cliDefault', names)))
   // What an isolated type can use of the user's own (decision 0016).
   const caps = $derived(providerOf(place.boot, provider)?.capabilities ?? (isFirst ? place.boot?.capabilities : undefined))
@@ -177,10 +194,10 @@
   }
 
   async function create() {
-    if (!profile || (needsFolder && !folder) || !ready) return
+    if (!profile || (needsFolder && !folder) || !ready || (inWorktree && !branch.trim())) return
     creating = true
     try {
-      await app.createSession(profile.id, needsFolder ? folder : '', model, container, isFirst ? '' : provider, shareable.length ? shares.filter(s => shareable.includes(s)) : null, place.backend, seed?.title ?? '', container ? $state.snapshot(moreFolders) : [])
+      await app.createSession(profile.id, needsFolder ? folder : '', model, container, isFirst ? '' : provider, shareable.length ? shares.filter(s => shareable.includes(s)) : null, place.backend, seed?.title ?? '', container ? $state.snapshot(moreFolders) : [], inWorktree ? branch : '')
       app.newSessionOpen = false
       if (seed?.prompt) await app.send(seed.prompt)
     } catch (e) {
@@ -215,6 +232,7 @@
           <button class="btn" onclick={() => pick()}><Icon name="folder-open" size={14} />{t('newSession.choose')}</button>
         </div>
       </div>
+      <WorktreeField {folder} {repo} bind:on={worktree} bind:branch />
     {:else}
       <p class="hint">{t('newSession.scratchHint')}</p>
     {/if}
@@ -279,7 +297,7 @@
       </button>
     {/if}
     <button class="btn" onclick={() => (app.newSessionOpen = false)}>{t('common.cancel')}</button>
-    <button class="btn primary" bind:this={startButton} onclick={create} disabled={creating || (needsFolder && !folder) || !ready}>
+    <button class="btn primary" bind:this={startButton} onclick={create} disabled={creating || (needsFolder && !folder) || !ready || (inWorktree && !branch.trim())}>
       {#if creating}<Icon name="loader" spin size={14} />{/if}
       {t('newSession.create')}
     </button>

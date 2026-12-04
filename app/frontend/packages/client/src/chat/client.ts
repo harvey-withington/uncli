@@ -8,7 +8,7 @@
 import { namesOf, providerOf, type ProviderNames } from '../providers'
 import { parseRef } from '../identity'
 import { orderAt } from '../reorder'
-import type { Backend, CLIStatus, ModelInfo, Page, SessionEventMsg, SessionFolder, SessionView, Share, TextDelta, ThinkingData, UsageLimit } from '../types'
+import type { Backend, CLIStatus, DeleteOptions, ModelInfo, Page, SessionEventMsg, SessionFolder, SessionView, Share, TextDelta, ThinkingData, UsageLimit } from '../types'
 import { SessionStore } from './session'
 import {
   EMPTY_SESSION, INITIAL_STATE, connectedNow, sortSessions,
@@ -221,9 +221,10 @@ export class ChatClient {
   // meta: an embedding host's word on what the session is for, and title
   // its name from the start (CreateOptions). on: the backend of a paired
   // server to start it there (decision 0031), this PC's by default.
-  // folders: more folders for a session in a container.
-  async createSession(profileId: string, workdir: string, model: string, container = '', provider = '', shares: Share[] | null = null, meta = '', title = '', on: Backend = this.backend, folders: SessionFolder[] = []) {
-    const opts = { ...(meta ? { meta } : {}), ...(title.trim() ? { title: title.trim() } : {}), ...(folders.length ? { folders } : {}) }
+  // folders: more folders for a session in a container. worktree: a branch
+  // to work on in a git worktree of the folder's repository.
+  async createSession(profileId: string, workdir: string, model: string, container = '', provider = '', shares: Share[] | null = null, meta = '', title = '', on: Backend = this.backend, folders: SessionFolder[] = [], worktree = '') {
+    const opts = { ...(meta ? { meta } : {}), ...(title.trim() ? { title: title.trim() } : {}), ...(folders.length ? { folders } : {}), ...(worktree.trim() ? { worktree: worktree.trim() } : {}) }
     const { session: v, lastNewSession } = Object.keys(opts).length
       ? await on.createSession(profileId, workdir, model, container, provider, shares, opts)
       : await on.createSession(profileId, workdir, model, container, provider, shares)
@@ -264,8 +265,8 @@ export class ChatClient {
     void this.refreshPins().catch(e => this.notice({ kind: 'error', error: e }))
   }
 
-  async remove(id: string) {
-    await this.backend.remove(id)
+  async remove(id: string, opts?: DeleteOptions) {
+    await (opts?.removeWorktree ? this.backend.remove(id, opts) : this.backend.remove(id))
     const data = { ...this.s.data }
     delete data[id]
     this.set({ sessions: this.s.sessions.filter(s => s.id !== id), pins: this.s.pins.filter(p => p.sessionId !== id), data })

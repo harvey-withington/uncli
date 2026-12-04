@@ -587,11 +587,16 @@ export function mockBackend(opts: { cli?: Partial<CLIStatus>; signInFailed?: boo
       if (other && container) throw new Error('containers can only run claude sessions for now')
       const folders = opts?.folders ?? []
       if (folders.length && !container) throw new Error('more folders are for a session in a container; on this computer it can reach them already')
+      // A worktree is a folder of UNCLI's own on the branch asked for.
+      const branch = opts?.worktree?.trim() ?? ''
+      if (branch && !(await this.gitRepo(workdir)).repo) throw new Error(`${workdir} isn't in a git repository, so a worktree can't be made`)
+      const tree = branch ? { workdir: `C:\\Users\\you\\AppData\\Roaming\\uncli\\worktrees\\${workdir.split(/[\\/]/).pop()}-1a2b3c4d\\${branch.replaceAll('/', '-')}`, worktree: { repo: workdir, branch }, git: { branch, commit: '' } } : {}
       const s = session(newId(), profileId, opts?.title?.trim() ?? '', 'idle', {
         adapter: provider || 'claude',
         model: model || (other ? '' : p?.model || 'sonnet'), workdir: workdir || `C:\\scratch\\${idn}`, sortOrder: sessions.length + 10,
         ...(container ? { runtime: 'wsl', runtimeRef: container } : {}),
         folders: folders.map(f => ({ ...f })),
+        ...tree,
       })
       if (shares) {
         if (shares.some(x => !s.shareable?.includes(x))) throw new Error(`this session can't share ${shares.join(', ')}`)
@@ -602,7 +607,7 @@ export function mockBackend(opts: { cli?: Partial<CLIStatus>; signInFailed?: boo
       changed(s)
       lastNew.profileId = profileId
       lastNew.models[profileId] = s.model
-      if (p?.folder !== 'scratch') lastNew.folders[profileId] = s.workdir
+      if (p?.folder !== 'scratch') lastNew.folders[profileId] = s.worktree?.repo ?? s.workdir
       ;(lastNew.containers ??= {})[profileId] = container
       ;(lastNew.providers ??= {})[profileId] = s.adapter
       if (s.shareable?.length) (lastNew.shares ??= {})[profileId] = [...(s.shares ?? [])]

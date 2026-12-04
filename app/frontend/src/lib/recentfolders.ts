@@ -30,12 +30,14 @@ export function recentFolders(sessions: readonly SessionView[], scratchProfiles:
   const seen = new Set<string>()
   const out: { path: string; name: string; parent: string }[] = []
   for (const s of [...sessions].sort((a, b) => b.updatedAt - a.updatedAt)) {
-    if (!s.workdir || scratchProfiles.has(s.profileId)) continue
-    const [name, parent = ''] = parts(s.workdir).reverse()
-    const k = key(s.workdir)
+    // A session in a worktree UNCLI made counts for its repository.
+    const dir = s.worktree?.repo || s.workdir
+    if (!dir || scratchProfiles.has(s.profileId)) continue
+    const [name, parent = ''] = parts(dir).reverse()
+    const k = key(dir)
     if (!name || seen.has(k)) continue
     seen.add(k)
-    out.push({ path: s.workdir.replace(/[\\/]+$/, ''), name, parent })
+    out.push({ path: dir.replace(/[\\/]+$/, ''), name, parent })
     if (out.length === limit) break
   }
   const count = new Map<string, number>()

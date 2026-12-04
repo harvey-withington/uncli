@@ -34,6 +34,7 @@ import (
 	"github.com/harvey-withington/uncli/app/internal/session"
 	"github.com/harvey-withington/uncli/app/internal/smartmark"
 	"github.com/harvey-withington/uncli/app/internal/store"
+	"github.com/harvey-withington/uncli/app/internal/worktree"
 )
 
 // Settings keys.
@@ -96,6 +97,9 @@ type Paths struct {
 	Config  string // db and user YAML
 	Cache   string // downloaded CLIs
 	Scratch string // chat session folders
+	// Worktrees holds the git worktrees made for sessions (worktree.go);
+	// empty: a worktrees folder beside the database.
+	Worktrees string
 }
 
 // DefaultPaths uses the OS's user config and cache directories.
@@ -603,8 +607,22 @@ func (s *Service) CreateSessionWith(n session.NewSession) (session.View, NewSess
 			return session.View{}, s.lastNewSession(), err
 		}
 	}
+	// A session in a git worktree of its own: the worktree is made first,
+	// and taken out again if the session can't be.
+	chosen := n.Workdir
+	if n.Worktree != nil {
+		dir, wt, err := s.makeWorktree(n)
+		if err != nil {
+			return session.View{}, s.lastNewSession(), err
+		}
+		n.Workdir, n.Worktree = dir, wt
+		chosen = wt.Repo
+	}
 	v, err := s.Sessions.CreateWith(n)
 	if err != nil {
+		if n.Worktree != nil {
+			_ = worktree.Remove(s.life, n.Worktree.Repo, n.Workdir)
+		}
 		return v, s.lastNewSession(), err
 	}
 	c := s.lastNewSession()
@@ -616,7 +634,7 @@ func (s *Service) CreateSessionWith(n session.NewSession) (session.View, NewSess
 		c.Shares[v.ProfileID] = v.Shares
 	}
 	if p, ok := s.Profiles.Profile(v.ProfileID); ok && p.Folder != "scratch" {
-		c.Folders[v.ProfileID] = v.Workdir
+		c.Folders[v.ProfileID] = chosen // the repository, not the worktree made of it
 	}
 	if b, err := json.Marshal(c); err == nil {
 		_ = s.Store.SetSetting(settingLastNew, string(b))

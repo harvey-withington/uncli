@@ -119,7 +119,7 @@ export function wailsBackend(): Backend {
     explainCommand: (s, c) => call('ExplainCommand', s, c),
     sessionAllowlist: s => call('SessionAllowlist', s),
     clipboardFiles: () => call('ClipboardFiles'),
-    remove: id => call('Delete', id),
+    remove: (id, o) => (o?.removeWorktree ? call('DeleteWith', id, o) : call('Delete', id)),
     setBookmark: (s, p, on) => call('SetBookmark', s, p, on),
     setPinned: (s, p, on) => call('SetPinned', s, p, on),
     pinned: () => call('Pinned'),
@@ -155,6 +155,7 @@ export function wailsBackend(): Backend {
     // Links and the clipboard are this PC's, whichever server a session is on.
     peer: key => (peers[key] ??= withServer({ ...peerBackend(bridge, key, () => bases[key] ?? ''), openURL: self.openURL, copyText: self.copyText }, key)),
     listFolder: p => call('ListFolder', p),
+    gitRepo: f => call('GitRepo', f),
     // Only remote clients send files or open links to them.
     upload: () => Promise.reject(new Error('uploads are for remote clients')),
     artifactLink: () => Promise.reject(new Error('links are for remote clients')),
