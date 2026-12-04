@@ -4,7 +4,9 @@ What changed in each release of UNCLI, newest first. The release workflow
 publishes a version's section as its release notes, so each heading is
 `## <version>` exactly as tagged, without the v.
 
-## Unreleased
+## 0.19.0-alpha
+
+Sessions in containers get more room to work: more folders, a fresh copy of the container to themselves, and, for any session in a git repository, a worktree of its own.
 
 - **A fresh copy of a container for a session.** Sessions in one container share it: what one installs, and the folders one is given, the others have too. New session now offers "Give it a fresh copy of the container" under Run in: the session gets a copy of the container to itself, made when it first starts (about ten seconds), so what it installs or changes there and the folders it's given are its own. The copy lasts until the session is archived or deleted; a restored session starts from a fresh one, with its conversation kept. Building a container now ends by keeping a snapshot to copy from (one built earlier gets its snapshot the first time a copy is wanted), and Settings → Containers says how many sessions have a copy and the disk they take.
 - **Work in a git worktree.** New session can give a session a checkout of its own: once the folder is in a git repository, tick "Work in a new git worktree" and name a branch. UNCLI makes the worktree in its data folder (on a new branch from what's checked out, or on the branch if it exists) and starts the session there, so your own checkout stays as it is and two sessions can work on one repository without getting in each other's way. It works on this computer and in containers. The session's header says which repository it's a worktree of. Deleting the session keeps the worktree unless you tick "Also remove its git worktree"; the branch is always kept, and a worktree with uncommitted changes isn't removed.
