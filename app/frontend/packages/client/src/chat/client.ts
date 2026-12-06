@@ -18,6 +18,18 @@ import {
 // How long to wait before fetching state afresh again, by failed attempt.
 const RESYNC_RETRY_MS = [1000, 3000, 8000]
 
+// withTrace is a page event as the whole page: one carrying only its
+// trace's tail (traceFrom, from a remote server) takes the items before it
+// from the page as held. Null when they aren't held (events were missed):
+// the session's pages are fetched afresh.
+export function withTrace(event: Page, held: Page | undefined): Page | null {
+  if (event.traceFrom === undefined) return event
+  const { traceFrom: from, ...p } = event
+  if (from === 0) return p
+  if (!held || held.trace.length < from) return null
+  return { ...p, trace: [...held.trace.slice(0, from), ...p.trace] }
+}
+
 type Listener = (state: ClientState) => void
 
 export class ChatClient {
@@ -293,11 +305,19 @@ export class ChatClient {
 
   // upsertPage takes a page's new state. A page still streaming loses its
   // live text once the text is stored; a new open page (just sent) becomes
-  // the one shown; an answer finishing is a notice.
-  upsertPage(p: Page) {
-    const d = this.dataOf(p.sessionId)
-    const list = [...(d.pages ?? [])]
-    const i = list.findIndex(x => x.id === p.id)
+  // the one shown; an answer finishing is a notice. A session whose pages
+  // haven't loaded is left to load them all when it's shown: taking the
+  // one page would count as loaded, and the rest would never come.
+  upsertPage(event: Page) {
+    const d = this.dataOf(event.sessionId)
+    if (!d.pages) return
+    const list = [...d.pages]
+    const i = list.findIndex(x => x.id === event.id)
+    const p = withTrace(event, list[i])
+    if (!p) {
+      void this.session(event.sessionId).reload().catch(e => this.notice({ kind: 'error', error: e }))
+      return
+    }
     if (i >= 0) {
       const before = list[i]
       list[i] = p

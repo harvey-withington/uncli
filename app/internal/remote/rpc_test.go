@@ -1,11 +1,15 @@
 package remote
 
 import (
+	"compress/gzip"
 	"context"
 	"encoding/json"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -134,5 +138,51 @@ func TestDispatch(t *testing.T) {
 	// Exported but not listed: as good as missing.
 	if _, err := dispatch(ctx, tg, names, "Secret", nil); err == nil || err.Code != errMethodNotFound {
 		t.Errorf("Secret = %v", err)
+	}
+}
+
+type bigTarget struct{}
+
+func (bigTarget) Big() string   { return strings.Repeat("page ", 4000) }
+func (bigTarget) Small() string { return "hi" }
+
+// A large reply is gzipped for a client that takes it (a long session's
+// pages, on a phone); a small one, or one to a client that doesn't, isn't.
+func TestRPCGzipsLargeReplies(t *testing.T) {
+	names := map[string]bool{"Big": true, "Small": true}
+	call := func(method, accept string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest(http.MethodPost, "/rpc", strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"`+method+`"}`))
+		if accept != "" {
+			r.Header.Set("Accept-Encoding", accept)
+		}
+		w := httptest.NewRecorder()
+		serveRPC(w, r, bigTarget{}, names)
+		return w
+	}
+	w := call("Big", "gzip, deflate, br")
+	if w.Header().Get("Content-Encoding") != "gzip" {
+		t.Fatalf("not gzipped: %v", w.Header())
+	}
+	zr, err := gzip.NewReader(w.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var reply struct{ Result string }
+	if err := json.NewDecoder(zr).Decode(&reply); err != nil || len(reply.Result) != 20000 {
+		t.Errorf("reply = %d chars, %v", len(reply.Result), err)
+	}
+	for _, c := range []struct{ method, accept string }{{"Small", "gzip"}, {"Big", ""}, {"Big", "gzip;q=0, br"}} {
+		w := call(c.method, c.accept)
+		if w.Header().Get("Content-Encoding") != "" || !json.Valid(w.Body.Bytes()) {
+			t.Errorf("%s with %q: %v", c.method, c.accept, w.Header())
+		}
+	}
+}
+
+func TestAcceptsGzip(t *testing.T) {
+	for h, want := range map[string]bool{"gzip": true, "deflate, gzip;q=1.0": true, "GZIP": true, "br": false, "": false, "gzip; q=0": false} {
+		if got := acceptsGzip(h); got != want {
+			t.Errorf("acceptsGzip(%q) = %v", h, got)
+		}
 	}
 }

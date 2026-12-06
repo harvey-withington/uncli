@@ -227,6 +227,9 @@ export interface Page {
   modifiers: string[]
   answerMd: string
   trace: TraceItem[]
+  // On a page event from a remote server: trace is only the items from
+  // this index on, the ones before unchanged since the page's last event.
+  traceFrom?: number
   touchedFiles: TouchedFile[]
   artifacts?: ArtifactVersion[] // artifacts the turn added, changed or deleted
   status: PageStatus

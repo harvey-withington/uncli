@@ -217,7 +217,8 @@ function stream(opts: HttpOptions, f: typeof fetch, auth: () => Record<string, s
     }
     try {
       arm()
-      const res = await f(`${opts.base}/events`, {
+      // Pages come with only the tail of their trace that changed (upsertPage).
+      const res = await f(`${opts.base}/events?trace=tail`, {
         headers: { ...auth(), ...(cursor ? { 'Last-Event-ID': cursor } : {}) },
         signal: ctl.signal,
         cache: 'no-store',

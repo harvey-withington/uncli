@@ -26,6 +26,7 @@
   const chat = useChat()
   const profile = $derived(chat.boot?.profiles.find(p => p.id === session.profileId))
   const page = $derived(chat.currentPage)
+  const loadError = $derived(chat.loadError?.sessionId === session.id ? chat.loadError.message : '')
   let scroller: HTMLElement | undefined = $state()
   // The approval cards fade out under the page controls only while there is
   // more of them below; a card that fits doesn't fade.
@@ -105,6 +106,13 @@
         <div class="content" bind:this={content}>
           {#if page}
             <PageView {page} />
+          {:else if loadError}
+            <div class="empty" role="alert">
+              <p>{t('session.pagesFailed', { error: loadError })}</p>
+              <button class="btn small" onclick={() => chat.loadPages(session.id)}>{t('session.pagesRetry')}</button>
+            </div>
+          {:else if !chat.currentLoaded}
+            <p class="empty" aria-busy="true"><Icon name="loader" spin size={18} label={t('session.pagesLoading')} /></p>
           {:else}
             <div class="empty">
               <span class="eicon" style={tintStyle(profile?.hue)}><Icon name={profile?.icon ?? 'message-circle'} size={22} /></span>
@@ -262,6 +270,9 @@
     border-radius: 14px;
     background: var(--tint-soft, var(--accent-soft));
     color: var(--tint, var(--accent));
+  }
+  .empty .btn {
+    margin-top: var(--space-3);
   }
   .empty h2 {
     margin: var(--space-4) 0 var(--space-2);

@@ -1,8 +1,13 @@
 package remote
 
 import (
+	"encoding/json"
+	"slices"
 	"strconv"
 	"testing"
+
+	"github.com/harvey-withington/uncli/app/internal/app"
+	"github.com/harvey-withington/uncli/app/internal/store"
 )
 
 func seqs(evs []Event) []uint64 {
@@ -96,5 +101,84 @@ func TestHubDropsSlowAndRevokedClients(t *testing.T) {
 	case <-other.Done():
 	default:
 		t.Error("revoking didn't end the device's stream")
+	}
+}
+
+// A page goes with the tail of its trace that changed since it was last
+// sent; a client that doesn't read tails gets the whole trace.
+func TestHubSendsTraceTails(t *testing.T) {
+	h := NewHub()
+	sub, _ := h.Subscribe("d1", "")
+	defer h.Unsubscribe(sub)
+	item := func(id string, done bool) store.TraceItem { return store.TraceItem{ID: id, Name: "Bash", Done: done} }
+	type wire struct {
+		Trace     []store.TraceItem `json:"trace"`
+		TraceFrom *int              `json:"traceFrom"`
+		Answer    string            `json:"answerMd"`
+	}
+	send := func(status string, items ...store.TraceItem) (Event, wire) {
+		h.Emit(app.EvtPage, store.Page{ID: "p1", SessionID: "s1", Status: status, AnswerMD: "hi", Trace: items})
+		ev := <-sub.C
+		var w wire
+		if err := json.Unmarshal(ev.Data, &w); err != nil {
+			t.Fatal(err)
+		}
+		return ev, w
+	}
+	ids := func(w wire) []string {
+		out := []string{}
+		for _, it := range w.Trace {
+			out = append(out, it.ID)
+		}
+		return out
+	}
+
+	if _, w := send("open", item("a", false)); *w.TraceFrom != 0 || !slices.Equal(ids(w), []string{"a"}) || w.Answer != "hi" {
+		t.Errorf("first = %+v", w)
+	}
+	// a finishes and b starts: from a on.
+	if _, w := send("open", item("a", true), item("b", false)); *w.TraceFrom != 0 || len(w.Trace) != 2 {
+		t.Errorf("a done = %+v", w)
+	}
+	// c starts: only c.
+	ev, w := send("open", item("a", true), item("b", false), item("c", false))
+	if *w.TraceFrom != 2 || !slices.Equal(ids(w), []string{"c"}) {
+		t.Errorf("c started = %+v", w)
+	}
+	// An older client gets the whole trace, without traceFrom.
+	var old wire
+	_ = json.Unmarshal(h.Wire(ev, false), &old)
+	if old.TraceFrom != nil || !slices.Equal(ids(old), []string{"a", "b", "c"}) || old.Answer != "hi" {
+		t.Errorf("whole = %+v", old)
+	}
+	if string(h.Wire(ev, true)) != string(ev.Data) {
+		t.Error("a client reading tails gets the event as kept")
+	}
+	// Nothing changed in the trace: an empty tail.
+	if _, w := send("open", item("a", true), item("b", false), item("c", false)); *w.TraceFrom != 3 || len(w.Trace) != 0 {
+		t.Errorf("unchanged = %+v", w)
+	}
+	// The turn ends: the whole trace once, then tails again.
+	if _, w := send("done", item("a", true), item("b", true), item("c", true)); *w.TraceFrom != 0 || len(w.Trace) != 3 {
+		t.Errorf("done = %+v", w)
+	}
+	if _, w := send("done", item("a", true), item("b", true), item("c", true)); *w.TraceFrom != 3 {
+		t.Errorf("bookmarked after = %+v", w)
+	}
+	// Other events go as they are.
+	h.Emit("session:changed", map[string]string{"id": "s1"})
+	if ev := <-sub.C; string(h.Wire(ev, false)) != `{"id":"s1"}` {
+		t.Errorf("other = %s", h.Wire(ev, false))
+	}
+}
+
+// The hub remembers the traces of the pages sent lately, not every page.
+func TestHubForgetsOldTraces(t *testing.T) {
+	h := NewHub()
+	for i := range keepTraces + 5 {
+		h.Emit(app.EvtPage, store.Page{ID: "p" + strconv.Itoa(i), Status: "open"})
+	}
+	if len(h.traces) != keepTraces || len(h.recent) != keepTraces || h.recent[0] != "p5" {
+		t.Errorf("remembered %d, %d, first %q", len(h.traces), len(h.recent), h.recent[0])
 	}
 }

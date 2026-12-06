@@ -1,11 +1,15 @@
 package remote
 
 import (
+	"bytes"
+	"compress/gzip"
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"reflect"
+	"strings"
 )
 
 // JSON-RPC 2.0 over POST /rpc, dispatched by reflection to a listed set of
@@ -131,12 +135,43 @@ func serveRPC(w http.ResponseWriter, r *http.Request, target any, names map[stri
 		return
 	}
 	res, rerr := dispatch(r.Context(), target, names, req.Method, req.Params)
-	writeRPC(w, rpcResponse{ID: req.ID, Result: res, Error: rerr})
+	var buf bytes.Buffer
+	writeRPC(&buf, rpcResponse{ID: req.ID, Result: res, Error: rerr})
+	writeMaybeGzipped(w, r, buf.Bytes())
+}
+
+// gzipFrom is the size from which a reply is compressed for a client that
+// takes it: a long session's pages are megabytes of JSON, a quarter of
+// that gzipped, which a phone on a slow network needs.
+const gzipFrom = 8 << 10
+
+func writeMaybeGzipped(w http.ResponseWriter, r *http.Request, body []byte) {
+	w.Header().Add("Vary", "Accept-Encoding")
+	if len(body) < gzipFrom || !acceptsGzip(r.Header.Get("Accept-Encoding")) {
+		_, _ = w.Write(body)
+		return
+	}
+	w.Header().Set("Content-Encoding", "gzip")
+	gz, _ := gzip.NewWriterLevel(w, gzip.BestSpeed)
+	_, _ = gz.Write(body)
+	_ = gz.Close()
+}
+
+// acceptsGzip reads an Accept-Encoding header ("gzip, deflate, br",
+// "gzip;q=0" refusing it).
+func acceptsGzip(h string) bool {
+	for _, part := range strings.Split(h, ",") {
+		enc, params, _ := strings.Cut(strings.TrimSpace(part), ";")
+		if strings.EqualFold(strings.TrimSpace(enc), "gzip") {
+			return strings.ReplaceAll(strings.TrimSpace(params), " ", "") != "q=0"
+		}
+	}
+	return false
 }
 
 // writeRPC sends a result (always present on success, even when null) or
 // an error, never both.
-func writeRPC(w http.ResponseWriter, resp rpcResponse) {
+func writeRPC(w io.Writer, resp rpcResponse) {
 	id := resp.ID
 	if len(id) == 0 {
 		id = json.RawMessage("null")

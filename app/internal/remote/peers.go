@@ -590,7 +590,8 @@ func (p *Peers) stream(ctx context.Context, key string, cursor *string) (online 
 	var stalled atomic.Bool
 	stall := time.AfterFunc(peerStall, func() { stalled.Store(true); cancel() })
 	defer stall.Stop()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, srv.URL+"/events", nil)
+	// The window's client reads pages' trace tails (Hub.Wire).
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, srv.URL+"/events?trace=tail", nil)
 	if err != nil {
 		return false, err
 	}

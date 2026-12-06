@@ -4,6 +4,10 @@ What changed in each release of UNCLI, newest first. The release workflow
 publishes a version's section as its release notes, so each heading is
 `## <version>` exactly as tagged, without the v.
 
+## Unreleased
+
+- **A long session's history loads on the phone again.** A session whose turns use a lot of tools could show nothing on the phone (or another PC) while it worked: every tool it used sent its whole page again, megabytes for a long turn, and the phone fell further behind each time. A page now sends only the part of its trace that changed, the history comes compressed (about a quarter of the size), and opening a session that was busy elsewhere loads all its pages, not just the one in progress. While the pages load, the session shows that it's loading instead of looking empty, and if they can't load it says why, with Try again.
+
 ## 0.19.0-alpha
 
 Sessions in containers get more room to work: more folders, a fresh copy of the container to themselves, and, for any session in a git repository, a worktree of its own.

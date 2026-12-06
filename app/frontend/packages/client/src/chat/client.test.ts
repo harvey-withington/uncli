@@ -83,6 +83,34 @@ describe('ChatClient', () => {
     expect(notices).toContainEqual({ kind: 'pageDone', page: expect.objectContaining({ id: 'p-new' }) })
   })
 
+  it('leaves a session whose pages haven’t loaded to load them all when shown', async () => {
+    const { c, h } = await started()
+    const code = c.session('s-code')
+    h().pageChanged({ id: 'p-new', sessionId: 's-code', seq: 99, question: 'q', model: 'm', modifiers: [], answerMd: '', trace: [], touchedFiles: [], status: 'open' } as unknown as Page)
+    expect(code.snapshot().pages).toBeNull()
+    const pages = vi.spyOn(c.backend, 'pages')
+    await code.load()
+    expect(pages).toHaveBeenCalledWith('s-code')
+    expect(code.snapshot().pages!.map(p => p.id)).not.toContain('p-new')
+  })
+
+  it('takes a page’s trace tail onto the trace it holds, and fetches the pages afresh when it lacks the start', async () => {
+    const { c, h, backend } = await started()
+    const code = c.session('s-code')
+    await code.load()
+    const item = (id: string, done = false) => ({ id, name: 'Bash', summary: id, done, ok: done })
+    const page = { ...code.snapshot().pages![0]!, id: 'p-tail', seq: 99, status: 'open' as const, trace: [item('a'), item('b')] }
+    h().pageChanged(page)
+    h().pageChanged({ ...page, trace: [item('b', true), item('c')], traceFrom: 1 })
+    const held = () => code.snapshot().pages!.find(p => p.id === 'p-tail')!
+    expect(held().trace.map(t => [t.id, t.done])).toEqual([['a', false], ['b', true], ['c', false]])
+    expect(held()).not.toHaveProperty('traceFrom')
+    // A tail from further on than the trace held: events were missed.
+    const pages = vi.spyOn(backend, 'pages')
+    h().pageChanged({ ...page, trace: [item('e')], traceFrom: 4 })
+    expect(pages).toHaveBeenCalledWith('s-code')
+  })
+
   it('resyncs: every loaded session’s pages afresh, live text gone, the shown page kept in range, and changes meanwhile applied after', async () => {
     const backend = mockBackend()
     const { c, h, notices } = await started(backend)

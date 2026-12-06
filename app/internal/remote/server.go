@@ -285,6 +285,7 @@ func (s *Server) serveEvents(w http.ResponseWriter, r *http.Request, d Device) {
 		return
 	}
 	sub, c := s.hub.Subscribe(d.ID, r.Header.Get("Last-Event-ID"))
+	tails := r.URL.Query().Get("trace") == "tail" // the client reads pages' trace tails (Hub.Wire)
 	defer s.hub.Unsubscribe(sub)
 	s.streamOpened(d.ID)
 	defer s.streamClosed(d.ID)
@@ -300,7 +301,7 @@ func (s *Server) serveEvents(w http.ResponseWriter, r *http.Request, d Device) {
 		return
 	}
 	for _, ev := range c.Missed {
-		if !writeSSE(w, s.hub.CursorOf(ev), ev.Name, ev.Data) {
+		if !writeSSE(w, s.hub.CursorOf(ev), ev.Name, s.hub.Wire(ev, tails)) {
 			return
 		}
 	}
@@ -314,7 +315,7 @@ func (s *Server) serveEvents(w http.ResponseWriter, r *http.Request, d Device) {
 		case <-sub.Done():
 			return
 		case ev := <-sub.C:
-			if !writeSSE(w, s.hub.CursorOf(ev), ev.Name, ev.Data) {
+			if !writeSSE(w, s.hub.CursorOf(ev), ev.Name, s.hub.Wire(ev, tails)) {
 				return
 			}
 			fl.Flush()

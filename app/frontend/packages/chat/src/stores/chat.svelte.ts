@@ -182,6 +182,10 @@ export class ChatStore {
   currentPages = $derived.by(() => (this.currentId ? this.chat.dataOf(this.currentId).pages ?? [] : []))
   currentIndex = $derived.by(() => (this.currentId ? this.chat.dataOf(this.currentId).index : 0))
   currentPage = $derived.by(() => this.currentPages[this.currentIndex] ?? null)
+  // Whether the session shown has its pages yet, and why not if fetching
+  // them failed (SessionPane shows it, with Try again).
+  currentLoaded = $derived.by(() => !this.currentId || this.chat.dataOf(this.currentId).pages !== null)
+  loadError = $state<{ sessionId: string; message: string } | null>(null)
   cliReady = $derived.by(() => !!this.cli?.installed && !!this.cli?.loggedIn)
 
   // ---- lifecycle
@@ -241,14 +245,21 @@ export class ChatStore {
 
   async select(id: string) {
     this.currentId = id
-    try {
-      await this.client.session(id).load()
-    } catch (e) {
-      this.shell.toast(String(e), 'error')
-    }
+    await this.loadPages(id)
     if (this.panelShown) void this.refreshArtifacts(id)
     void this.loadCommands(id)
     await this.backend.focus(id)
+  }
+
+  // loadPages fetches a session's pages if it hasn't them yet; a failure
+  // is shown in the session's pane.
+  async loadPages(id: string) {
+    if (this.loadError?.sessionId === id) this.loadError = null
+    try {
+      await this.client.session(id).load()
+    } catch (e) {
+      this.loadError = { sessionId: id, message: e instanceof Error ? e.message : String(e) }
+    }
   }
 
   goTo(i: number) {

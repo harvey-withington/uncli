@@ -42,7 +42,13 @@ localhost only. What constrains the design:
     pattern);
   - a session event stream read with `fetch`, where each session's events
     carry a sequence number and a client that reconnects gets what it
-    missed, or a full reload when they're gone.
+    missed, or a full reload when they're gone. A client that asks for
+    them (`/events?trace=tail`) gets each page event with only the trace
+    items from the first that changed since the page was last sent
+    (`traceFrom`), and the whole trace once when the page's status changes;
+    others get whole pages. (Added 2026-12-06: a long turn resent its page,
+    megabytes, on every tool call, and the phone never caught up.) Replies
+    of 8 KB or more are gzipped for clients that accept it.
 - **Listening:** off until switched on in Settings → Remote access. When on,
   UNCLI listens on loopback and the machine's Tailscale address only, never
   the LAN or `0.0.0.0`.

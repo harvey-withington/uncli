@@ -1,12 +1,17 @@
 package remote
 
 import (
+	"bytes"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
+
+	"github.com/harvey-withington/uncli/app/internal/app"
+	"github.com/harvey-withington/uncli/app/internal/store"
 )
 
 // The hub numbers every event the app emits and keeps the latest ones, so
@@ -22,6 +27,7 @@ type Event struct {
 	Seq  uint64          `json:"seq"`
 	Name string          `json:"name"`
 	Data json.RawMessage `json:"data"`
+	page string          // a page event's page: its Data holds only the trace's tail
 }
 
 // Limits on what the hub keeps for clients catching up.
@@ -29,7 +35,28 @@ const (
 	keepEvents = 8192
 	keepBytes  = 16 << 20
 	subBuffer  = 512 // events queued for a slow client before it's dropped (it resumes from the backlog)
+	keepTraces = 32  // pages whose trace the hub remembers, to send what changed
 )
+
+// A page is sent again each time its turn uses a tool, and a long turn's
+// trace runs to thousands of items and megabytes: sent whole each time, a
+// phone fell behind for good and its history never loaded. So a page
+// event carries only the trace from the first item that changed since the
+// page was last sent, and "traceFrom" says where that is; the hub keeps
+// the trace last sent of the pages that changed lately to compare against.
+// A page whose turn ends goes whole once: a client that fetched the pages
+// partway through the turn may hold older copies of items not sent since.
+// sentPage is a page as last sent: its status and each trace item's JSON.
+type sentPage struct {
+	status string
+	items  []json.RawMessage
+}
+
+type pageTail struct {
+	store.Page
+	Trace     []json.RawMessage `json:"trace"`
+	TraceFrom int               `json:"traceFrom"`
+}
 
 // localOnly are events only this machine's window acts on.
 var localOnly = map[string]bool{"notify:open": true}
@@ -37,11 +64,13 @@ var localOnly = map[string]bool{"notify:open": true}
 type Hub struct {
 	epoch string // changes each time UNCLI starts: older numbers mean nothing
 
-	mu    sync.Mutex
-	seq   uint64
-	ring  []Event
-	bytes int
-	subs  map[*Subscription]bool
+	mu     sync.Mutex
+	seq    uint64
+	ring   []Event
+	bytes  int
+	subs   map[*Subscription]bool
+	traces map[string]sentPage // by page id
+	recent []string            // those pages, least recently sent first
 }
 
 // Subscription is one client's live stream.
@@ -61,12 +90,16 @@ func (s *Subscription) end() { s.once.Do(func() { close(s.done) }) }
 func NewHub() *Hub {
 	var b [6]byte
 	_, _ = rand.Read(b[:])
-	return &Hub{epoch: hex.EncodeToString(b[:]), subs: map[*Subscription]bool{}}
+	return &Hub{epoch: hex.EncodeToString(b[:]), subs: map[*Subscription]bool{}, traces: map[string]sentPage{}}
 }
 
 // Emit numbers an event and hands it to every client; the app's Emitter.
 func (h *Hub) Emit(name string, data any) {
 	if localOnly[name] {
+		return
+	}
+	if p, ok := data.(store.Page); ok && name == app.EvtPage {
+		h.emitPage(p)
 		return
 	}
 	raw, err := json.Marshal(data)
@@ -75,10 +108,77 @@ func (h *Hub) Emit(name string, data any) {
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	h.addLocked(Event{Name: name, Data: raw})
+}
+
+// emitPage sends a page with the tail of its trace that changed.
+func (h *Hub) emitPage(p store.Page) {
+	items := make([]json.RawMessage, len(p.Trace))
+	for i, it := range p.Trace {
+		raw, err := json.Marshal(it)
+		if err != nil {
+			return
+		}
+		items[i] = raw
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	from := 0
+	if prev, ok := h.traces[p.ID]; ok && prev.status == p.Status {
+		for from < len(prev.items) && from < len(items) && bytes.Equal(prev.items[from], items[from]) {
+			from++
+		}
+	}
+	raw, err := json.Marshal(pageTail{Page: p, Trace: items[from:], TraceFrom: from})
+	if err != nil {
+		return
+	}
+	h.rememberLocked(p.ID, sentPage{p.Status, items})
+	h.addLocked(Event{Name: app.EvtPage, Data: raw, page: p.ID})
+}
+
+// rememberLocked keeps a page's trace as sent, forgetting the page sent
+// longest ago past keepTraces (sent again, it goes whole).
+func (h *Hub) rememberLocked(page string, sent sentPage) {
+	if i := slices.Index(h.recent, page); i >= 0 {
+		h.recent = slices.Delete(h.recent, i, i+1)
+	} else if len(h.recent) >= keepTraces {
+		delete(h.traces, h.recent[0])
+		h.recent = h.recent[1:]
+	}
+	h.recent = append(h.recent, page)
+	h.traces[page] = sent
+}
+
+// Wire is an event's data for a client: as kept for one that reads trace
+// tails, and with the page's whole trace (as last sent) for one that
+// doesn't, an older client. A page forgotten since goes as kept.
+func (h *Hub) Wire(ev Event, tails bool) json.RawMessage {
+	if tails || ev.page == "" {
+		return ev.Data
+	}
+	h.mu.Lock()
+	sent, ok := h.traces[ev.page]
+	h.mu.Unlock()
+	var m map[string]json.RawMessage
+	if !ok || json.Unmarshal(ev.Data, &m) != nil {
+		return ev.Data
+	}
+	delete(m, "traceFrom")
+	m["trace"], _ = json.Marshal(sent.items)
+	raw, err := json.Marshal(m)
+	if err != nil {
+		return ev.Data
+	}
+	return raw
+}
+
+// addLocked numbers an event, keeps it and hands it to every client.
+func (h *Hub) addLocked(ev Event) {
 	h.seq++
-	ev := Event{Seq: h.seq, Name: name, Data: raw}
+	ev.Seq = h.seq
 	h.ring = append(h.ring, ev)
-	h.bytes += len(raw)
+	h.bytes += len(ev.Data)
 	for len(h.ring) > keepEvents || (h.bytes > keepBytes && len(h.ring) > 1) {
 		h.bytes -= len(h.ring[0].Data)
 		h.ring = h.ring[1:]
