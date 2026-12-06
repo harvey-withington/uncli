@@ -6,6 +6,7 @@
   import Icon from '../components/Icon.svelte'
   import NavBar from '../components/NavBar.svelte'
   import PageView from '../components/PageView.svelte'
+  import PagesStatus from '../components/PagesStatus.svelte'
   import SessionHeader from '../components/SessionHeader.svelte'
   import SidePanel from '../components/SidePanel.svelte'
   import type { SessionView } from '../lib/api'
@@ -86,6 +87,8 @@
     <div class="content" bind:this={content}>
       {#if page}
         <PageView {page} />
+      {:else if !app.currentLoaded || app.loadError?.sessionId === session.id}
+        <PagesStatus sessionId={session.id} />
       {:else}
         <p class="empty">{t(`profile.${session.profileId}.desc`)}</p>
       {/if}

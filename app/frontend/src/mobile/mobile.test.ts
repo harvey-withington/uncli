@@ -69,6 +69,23 @@ describe('the phone app', () => {
     await waitFor(() => expect(screen.getByRole('list', { name: 'Sessions' })).toBeInTheDocument())
   })
 
+  it('says a session’s pages are loading, not that it’s empty, and why they failed, with Try again', async () => {
+    const backend = phoneBackend()
+    const real = backend.pages.bind(backend)
+    let release: () => void = () => {}
+    const pages = vi.spyOn(backend, 'pages').mockImplementationOnce(() => new Promise((_, fail) => { release = () => fail(new Error('The server took too long to answer.')) }))
+    render(MobileApp, { props: { backend } })
+    const list = await screen.findByRole('list', { name: 'Sessions' })
+    await fireEvent.click(within(list).getAllByRole('button', { name: /Fix the flaky parser test/ })[0]!)
+    expect(await screen.findByText("Loading this session's pages…")).toBeInTheDocument()
+    release()
+    expect(await screen.findByText(/Couldn't load this session's pages: The server took too long to answer\./)).toBeInTheDocument()
+    pages.mockImplementation(real)
+    await fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
+    expect(screen.queryByText(/Loading this session/)).not.toBeInTheDocument()
+  })
+
   describe('reordering the sessions with a finger', () => {
     // jsdom has no layout: give each row a 60px-tall box.
     async function rows() {
