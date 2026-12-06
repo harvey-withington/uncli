@@ -403,9 +403,16 @@ func TestUsageLimit(t *testing.T) {
 	if len(evs) != 1 {
 		t.Fatalf("usage_limit = %d", len(evs))
 	}
+	// Which windows come depends on the account when it was recorded (the
+	// five-hour one isn't always listed), so any window will do.
 	u := decode[core.UsageLimit](t, evs[0])
-	if _, ok := u.Windows["five_hour"]; !ok || u.Status != "allowed" {
+	if len(u.Windows) == 0 || u.Status != "allowed" {
 		t.Errorf("usage = %+v", u)
+	}
+	for name, w := range u.Windows {
+		if w.ResetsAt == 0 {
+			t.Errorf("%s window has no reset time: %+v", name, w)
+		}
 	}
 }
 

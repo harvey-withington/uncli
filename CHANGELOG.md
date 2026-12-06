@@ -4,9 +4,12 @@ What changed in each release of UNCLI, newest first. The release workflow
 publishes a version's section as its release notes, so each heading is
 `## <version>` exactly as tagged, without the v.
 
-## Unreleased
+## 0.20.0-alpha
 
-- **A long session's history loads on the phone again.** A session whose turns use a lot of tools could show nothing on the phone (or another PC) while it worked: every tool it used sent its whole page again, megabytes for a long turn, and the phone fell further behind each time. A page now sends only the part of its trace that changed, the history comes compressed (about a quarter of the size), and opening a session that was busy elsewhere loads all its pages, not just the one in progress. While the pages load, the session shows that it's loading instead of looking empty, and if they can't load it says why, with Try again.
+Long sessions load on the phone again, a session says when its pages are still loading, and a newer Claude Code.
+
+- **A long session's history loads on the phone again.** A session whose turns use a lot of tools could show nothing on the phone (or another PC) while it worked: every tool it used sent its whole page again, megabytes for a long turn, and the phone fell further behind each time. A page now sends only the part of its trace that changed, the history comes compressed (about a quarter of the size), and opening a session that was busy elsewhere loads all its pages, not just the one in progress. While the pages load, the session (on the phone and the desktop) says "Loading this session's pages…" with a spinner instead of looking empty, as if it had been deleted, and if they can't load it says why, with Try again.
+- **Newer Claude Code.** UNCLI now runs Claude Code 2.1.337 (was 2.1.335), downloaded and checked as before. The Antigravity CLI stays at 1.5.23 for this release: 1.5.25 is out, and moves in the next release once its recordings are made.
 
 ## 0.19.0-alpha
 

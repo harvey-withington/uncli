@@ -196,7 +196,11 @@ func TestPhase1EndToEnd(t *testing.T) {
 		if p := last(t, svc, co.ID); !strings.Contains(p.AnswerMD, "14") {
 			t.Errorf("co-work answer should read the folder: %q", p.AnswerMD)
 		}
-		if p := last(t, svc, code.ID); len(p.Trace) == 0 || !slices.ContainsFunc(p.Trace, func(i store.TraceItem) bool { return strings.Contains(i.Summary, "git status") && !i.Denied }) {
+		// git status, however the model writes it ("git -C <folder> status"
+		// cuts the summary short): what it printed says so.
+		if p := last(t, svc, code.ID); len(p.Trace) == 0 || !slices.ContainsFunc(p.Trace, func(i store.TraceItem) bool {
+			return strings.Contains(i.Summary, "git") && strings.Contains(i.Output, "On branch") && !i.Denied
+		}) {
 			t.Errorf("code session should have run git status: %+v", p.Trace)
 		}
 		if st := view(svc, code.ID).State; st != session.Idle {
