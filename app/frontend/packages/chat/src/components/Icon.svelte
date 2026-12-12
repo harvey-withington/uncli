@@ -24,6 +24,7 @@
   import Download from 'lucide-svelte/icons/download'
   import File from 'lucide-svelte/icons/file'
   import FileText from 'lucide-svelte/icons/file-text'
+  import Clapperboard from 'lucide-svelte/icons/clapperboard'
   import Flag from 'lucide-svelte/icons/flag'
   import FlaskConical from 'lucide-svelte/icons/flask-conical'
   import FastForward from 'lucide-svelte/icons/fast-forward'
@@ -114,7 +115,7 @@
     'arrow-up': ArrowUp, 'arrow-down-to-line': ArrowDownToLine, 'bar-chart': BarChart, bookmark: Bookmark, 'bookmark-check': BookmarkCheck,
     briefcase: Briefcase, check: Check, 'chevron-down': ChevronDown, 'chevron-up': ChevronUp, 'chevron-left': ChevronLeft, 'chevron-right': ChevronRight,
     'chevrons-left': ChevronsLeft, 'chevrons-right': ChevronsRight, 'circle-alert': CircleAlert, code: Code, coffee: Coffee,
-    copy: Copy, download: Download, file: File, 'file-text': FileText, image: ImageIcon, 'folder-open': FolderOpen, gauge: Gauge, loader: Loader, 'log-in': LogIn,
+    copy: Copy, download: Download, file: File, 'file-text': FileText, clapperboard: Clapperboard, image: ImageIcon, 'folder-open': FolderOpen, gauge: Gauge, loader: Loader, 'log-in': LogIn,
     'message-circle': MessageCircle, microscope: Microscope, monitor: Monitor, server: Server, 'qr-code': QrCode, smartphone: Smartphone, 'arrow-left': ArrowLeft, folder: Folder, paperclip: Paperclip, 'wifi-off': WifiOff, moon: Moon, 'panel-right-close': PanelRightClose, 'panel-right-open': PanelRightOpen, pencil: Pencil,
     plus: Plus, clock: Clock, 'circle-pause': CirclePause, 'list-plus': ListPlus, play: Play, maximize: Maximize, minimize: Minimize, presentation: Presentation, rewind: Rewind, search: Search, plug: Plug, unplug: Unplug, 'lock-keyhole': LockKeyhole, 'lock-keyhole-open': LockKeyholeOpen, 'key-round': KeyRound, 'list-checks': ListChecks, 'pencil-line': PencilLine, 'message-circle-question': MessageCircleQuestion, 'rotate-ccw': RotateCcw, shield: Shield, 'fast-forward': FastForward, settings: Settings, 'shield-check': ShieldCheck, 'shield-x': ShieldX, shrink: Shrink, sparkles: Sparkles, square: Square,
     sun: Sun, table: Table, trash: Trash, flag: Flag, 'flask-conical': FlaskConical, info: Info,

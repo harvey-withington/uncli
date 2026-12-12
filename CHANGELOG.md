@@ -7,6 +7,7 @@ publishes a version's section as its release notes, so each heading is
 ## Unreleased
 
 - **Make a session's folder while choosing it.** New session's Choose… now opens UNCLI's own folder browser on the desktop too, as on the phone. There, New folder makes an empty folder and opens it. A folder set up as a folder template (Folder Templates 2.0, as BRUV uses) has Apply template beside its name. It asks for the template's values (a project's name, say), makes the new folder and opens it, ready to use.
+- **Screenplays.** A Fountain file (`.fountain`) shows as a formatted screenplay: in the File tab, in the Artifacts tab, and wherever a reply or a Markdown file holds a `fountain` code block. That means the title page, scene headings, characters, parentheticals and dialogue at their usual indents, transitions, dual dialogue side by side, and your sections, synopses and notes shown faintly. A button shows the Fountain source instead.
 
 ## 0.20.0-alpha
 

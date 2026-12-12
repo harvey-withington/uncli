@@ -69,6 +69,7 @@
 
   --font: var(--uncli-font, 'Inter Variable', system-ui, -apple-system, 'Segoe UI', sans-serif);
   --mono: var(--uncli-mono, 'JetBrains Mono Variable', ui-monospace, 'Cascadia Code', Consolas, monospace);
+  --screenplay: var(--uncli-screenplay, 'Courier Prime', 'Courier New', Courier, monospace); /* screenplays' own typewriter face */
   --text-xs: 11.5px;
   --text-sm: 12.5px;
   --text-md: 14px;

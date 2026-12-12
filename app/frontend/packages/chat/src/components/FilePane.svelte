@@ -8,11 +8,13 @@
   import { atServer, serverTitle } from '../lib/remoteonly'
   import { keepScroll } from '../lib/scrollmemory'
   import { sandboxDoc, svgDoc } from '../lib/artifacts'
+  import { isFountain } from '../lib/fountain'
   import { forget, isMarkdown, langOf, pageKind, pick, toggleStar } from '../lib/watched'
   import AnswerBlocks from './AnswerBlocks.svelte'
   import CodeBlock from './CodeBlock.svelte'
   import CopyButton from './CopyButton.svelte'
   import FileSwitcher from './FileSwitcher.svelte'
+  import Screenplay from './Screenplay.svelte'
   import Icon from './Icon.svelte'
   import { useShell } from '../lib/shell.svelte'
 
@@ -20,7 +22,8 @@
 
   // The File tab: one text file from the session folder, read again about
   // once a second while it shows, so it follows the agent's edits (a TODO
-  // list, a plan, a log). Markdown is rendered; other text shows as code.
+  // list, a plan, a log). Markdown is rendered, a Fountain screenplay is
+  // laid out as one; other text shows as code.
   // Where the viewer is in each file holds through updates and restarts,
   // and a view at the end stays at the end (a growing log; see
   // lib/scrollmemory.ts). A file that goes missing or empty for a moment
@@ -54,6 +57,8 @@
   // An HTML or SVG file shows as a page (sandboxed as artifacts are: no
   // scripts reaching UNCLI, no network), or as its source when asked.
   const kind = $derived(pageKind(current))
+  const screenplay = $derived(isFountain(current))
+  const showRendered = $derived(screenplay ? 'watch.showScreenplay' : 'watch.showPage')
   let source = $state(false)
   $effect(() => {
     void current
@@ -144,7 +149,7 @@
   {#if current}
     <div class="bar">
       <button class="pick" onclick={() => (switching = !switching)} aria-expanded={switching} aria-label={`${t('watch.switch')}: ${current}`} title={`${t('watch.switch')}: ${current}`}>
-        <Icon name={isMarkdown(current) ? 'file-text' : 'file-code'} size={14} />
+        <Icon name={screenplay ? 'clapperboard' : isMarkdown(current) ? 'file-text' : 'file-code'} size={14} />
         <span class="name">{parts.name}</span>
         {#if parts.dir}<span class="dir">{parts.dir.slice(0, -1)}</span>{/if}
         <Icon name="chevron-down" size={13} />
@@ -155,10 +160,10 @@
         aria-label={t(starred ? 'watch.unstar' : 'watch.star')} title={t(starred ? 'watch.unstar' : 'watch.star')}>
         <Icon name="star" size={14} fill={starred} />
       </button>
-      {#if kind && file?.text}
+      {#if (kind || screenplay) && file?.text}
         <button class="btn ghost small icon" onclick={() => (source = !source)} aria-pressed={source}
-          aria-label={t(source ? 'watch.showPage' : 'watch.showSource')} title={t(source ? 'watch.showPage' : 'watch.showSource')}>
-          <Icon name={source ? 'eye' : 'code'} size={14} />
+          aria-label={t(source ? showRendered : 'watch.showSource')} title={t(source ? showRendered : 'watch.showSource')}>
+          <Icon name={!source ? 'code' : screenplay ? 'clapperboard' : 'eye'} size={14} />
         </button>
       {/if}
       {#if file?.text}<CopyButton text={file.text} label={t('watch.copy')} />{/if}
@@ -200,6 +205,8 @@
     {:else if asPage}
       <!-- svg gets no scripts at all; html's run inside the frame only. -->
       <iframe class="page" title={parts.name} sandbox={kind === 'svg' ? '' : 'allow-scripts'} srcdoc={pageDoc}></iframe>
+    {:else if screenplay && !source}
+      <Screenplay text={file.text} />
     {:else if isMarkdown(current)}
       <div class="doc"><AnswerBlocks markdown={file.text} diagrams /></div>
     {:else}
