@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/harvey-withington/uncli/app/internal/adapter/manifest"
+	"github.com/harvey-withington/uncli/app/internal/core"
 	"github.com/harvey-withington/uncli/app/internal/hub"
 	"github.com/harvey-withington/uncli/app/internal/session"
 )
@@ -181,6 +182,32 @@ func TestPluginHubRefuses(t *testing.T) {
 	}
 	if _, err := svc.RemovePlugin("claude"); err == nil {
 		t.Error("a built-in was removed")
+	}
+}
+
+// The models a plugin's session reports (an ACP agent's, as its
+// conversation starts) are kept, through a restart, for its model picker.
+func TestReportedModels(t *testing.T) {
+	config := t.TempDir()
+	svc := pluginService(t, config, map[string]string{"antigravity-manifest": agyText(t)})
+	ms := []core.ModelInfo{{Value: "auto", DisplayName: "Auto"}, {Value: "gemini-2.5-pro", DisplayName: "gemini-2.5-pro"}}
+	svc.reportedModels("antigravity-manifest", ms)
+	c, _ := svc.cli("antigravity-manifest")
+	c.mu.Lock()
+	got := svc.reportedOf(c)
+	c.mu.Unlock()
+	if len(got) != 2 || got[1].Value != "gemini-2.5-pro" {
+		t.Fatalf("kept = %+v", got)
+	}
+	svc.Close()
+
+	again := pluginService(t, config, nil)
+	c, _ = again.cli("antigravity-manifest")
+	c.mu.Lock()
+	got = again.reportedOf(c)
+	c.mu.Unlock()
+	if len(got) != 2 || got[0].DisplayName != "Auto" {
+		t.Errorf("after a restart = %+v", got)
 	}
 }
 

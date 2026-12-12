@@ -3,10 +3,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import App from '../App.svelte'
 import { mockBackend } from '@uncli/client/mock'
 
-async function providersTab() {
+async function settingsTab(name: string) {
   await fireEvent.click(await screen.findByRole('button', { name: /Claude Code 2\./ }))
   const settings = within(await screen.findByRole('dialog', { name: 'Settings' }))
-  await fireEvent.click(settings.getByRole('tab', { name: 'AI Providers' }))
+  await fireEvent.click(settings.getByRole('tab', { name }))
   return settings
 }
 
@@ -19,8 +19,9 @@ describe('The plugin hub', () => {
     const refresh = vi.spyOn(backend, 'pluginHub')
     const openURL = vi.spyOn(backend, 'openURL')
     render(App, { props: { backend } })
-    const settings = await providersTab()
+    const settings = await settingsTab('Plugins')
     const hub = within(settings.getByRole('region', { name: 'Plugin hub' }))
+    expect(settings.queryByRole('region', { name: /Grok Build/ })).not.toBeInTheDocument() // the providers are on their own tab
 
     // UNCLI's own copy first, then the hub's.
     const row = (name: string) => within(hub.getByText(name).closest('li') as HTMLElement)
@@ -35,12 +36,13 @@ describe('The plugin hub', () => {
     expect(row('goose').getByText('Not for this computer')).toBeInTheDocument()
     expect(row('Grok Build').getByRole('button', { name: 'Update' })).toBeInTheDocument()
 
-    // Installed: listed above at once, disabled until enabled.
+    // Installed: listed under AI Providers at once, disabled until enabled.
     await fireEvent.click(codex.getByRole('button', { name: 'Install' }))
+    expect(await screen.findByText(/Codex installed. Enable it under AI Providers/)).toBeInTheDocument()
+    await waitFor(() => expect(row('Codex').getByText('Installed')).toBeInTheDocument())
+    await fireEvent.click(settings.getByRole('tab', { name: 'AI Providers' }))
     const section = within(await settings.findByRole('region', { name: /^Codex/ }))
     expect(section.getByRole('button', { name: 'Enable Codex' })).toBeInTheDocument()
-    expect(await screen.findByText(/Codex installed/)).toBeInTheDocument()
-    await waitFor(() => expect(row('Codex').getByText('Installed')).toBeInTheDocument())
 
     // Reporting opens the hub's form, filled in.
     await fireEvent.click(section.getByRole('button', { name: "It doesn't work" }))
@@ -53,13 +55,15 @@ describe('The plugin hub', () => {
     const confirm = within(await screen.findByRole('dialog', { name: 'Remove Codex?' }))
     await fireEvent.click(confirm.getByRole('button', { name: 'Remove' }))
     await waitFor(() => expect(settings.queryByRole('region', { name: /^Codex/ })).not.toBeInTheDocument())
-    await waitFor(() => expect(row('Codex').getByRole('button', { name: 'Install' })).toBeInTheDocument())
+    await fireEvent.click(settings.getByRole('tab', { name: 'Plugins' }))
+    const again = within(settings.getByRole('region', { name: 'Plugin hub' }))
+    await waitFor(() => expect(within(again.getByText('Codex').closest('li') as HTMLElement).getByRole('button', { name: 'Install' })).toBeInTheDocument())
   })
 
   it('offers only removing a plugin that can\'t be used', async () => {
     history.replaceState(null, '', '/?plugins')
     render(App, { props: { backend: mockBackend() } })
-    const settings = await providersTab()
+    const settings = await settingsTab('AI Providers')
     const broken = within(settings.getByRole('region', { name: /half-done/ }))
     expect(broken.getByRole('button', { name: 'Remove' })).toBeInTheDocument()
     expect(broken.queryByRole('button', { name: 'It works' })).not.toBeInTheDocument()

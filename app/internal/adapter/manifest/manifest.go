@@ -151,6 +151,10 @@ type Status struct {
 	// prints (defaults: the first https link, and a code like ABCD-1234).
 	DeviceURL  string `yaml:"deviceUrl"`
 	DeviceCode string `yaml:"deviceCode"`
+	// SignedInFiles: for a CLI with no command that says whether it's signed
+	// in, the files its sign-in leaves ({state}/…): signed in only when one
+	// is there (and the output above agrees).
+	SignedInFiles []string `yaml:"signedInFiles"`
 }
 
 type Models struct {
@@ -357,6 +361,11 @@ func (m *Manifest) check() error {
 	for path := range m.Files {
 		if !strings.HasPrefix(path, "{state}/") || strings.Contains(path, "..") {
 			bad("files %q: only files in {state} can be written", path)
+		}
+	}
+	for _, path := range m.Status.SignedInFiles {
+		if !strings.HasPrefix(path, "{state}/") || strings.Contains(path, "..") || !m.State {
+			bad("status.signedInFiles %q: only files in {state} (with state on) are looked at", path)
 		}
 	}
 	if len(m.Files) > 0 && !m.State {

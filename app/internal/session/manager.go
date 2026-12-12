@@ -93,6 +93,10 @@ type Deps struct {
 	// retired it) starts on the CLI's default instead of failing every
 	// turn. nil: never checked.
 	ListedModels func(provider string) []core.ModelInfo
+	// ReportedModels is told the models a provider other than the first
+	// reported as its session started (an ACP agent lists them then), for
+	// CLIs whose sign-in check can't. nil: not kept.
+	ReportedModels func(provider string, models []core.ModelInfo)
 	// FolderProblem says why a folder can't be one of a session's folders
 	// (folders.go), or "" if it can: the app refuses those that would undo
 	// a container's isolation. nil: none is refused.

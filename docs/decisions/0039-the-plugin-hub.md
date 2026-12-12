@@ -67,8 +67,17 @@ name a bare binary until now.
   Agent, Qwen Code and Cline. Each was installed and its sign-in check run
   on Windows before publishing. All start untested until someone reports.
 - Some CLIs have no command that says whether they're signed in (Copilot,
-  Gemini, Qwen Code, Cline). Their plugins take it that they are, and a
-  session that isn't says so.
+  Gemini, Qwen Code, Cline). A plugin can name the files a sign-in leaves
+  (`status.signedInFiles`; Gemini's does). Otherwise it's taken as signed
+  in, and a session that isn't says so.
+- An agent that can't start a conversation (not signed in, say) is ended
+  rather than left half-started: the session says why, and its next message
+  starts the CLI afresh (2026-12-12, after Gemini sat at Starting).
+- An ACP agent's models, as its session reports them, are kept per provider
+  for New session and the model picker, for CLIs whose sign-in check
+  doesn't list them.
+- The hub has a Settings tab of its own (Plugins), so AI Providers stays
+  about the providers (Harvey, 2026-12-12).
 - The hub's workflows need `uncli-plugin` at the ref they name (the
   repository variable `UNCLI_REF`, else `main`).
 - The shipped index (`internal/hub/shipped/index.json`) is rebuilt from the

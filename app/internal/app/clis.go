@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -30,6 +31,39 @@ type cliProvider struct {
 	auth     *core.AuthInfo
 	models   []core.ModelInfo // listed by its sign-in check, for CLIs that do
 	authTime time.Time
+	// reported: what its sessions last reported (an ACP agent lists its
+	// models as a conversation starts), for a CLI whose sign-in check
+	// doesn't list them; kept in the store (reportedKey). nil: not read yet.
+	reported []core.ModelInfo
+}
+
+func reportedKey(id string) string { return "cli." + id + ".models" }
+
+// reportedModels keeps the models a provider's session reported, and tells
+// the UI, so New session and the model picker offer them.
+func (s *Service) reportedModels(provider string, models []core.ModelInfo) {
+	c, err := s.cli(provider)
+	if err != nil || len(models) == 0 {
+		return
+	}
+	if b, err := json.Marshal(models); err == nil {
+		_ = s.Store.SetSetting(reportedKey(provider), string(b))
+	}
+	c.mu.Lock()
+	c.reported = models
+	c.mu.Unlock()
+	s.emit.Emit(EvtProviderStatus, s.ProviderStatus(context.Background(), provider, false))
+}
+
+// reportedOf is what the provider's sessions last reported. Caller holds c.mu.
+func (s *Service) reportedOf(c *cliProvider) []core.ModelInfo {
+	if c.reported == nil {
+		c.reported = []core.ModelInfo{}
+		if v, _ := s.Store.Setting(reportedKey(c.adapter.ID())); v != "" {
+			_ = json.Unmarshal([]byte(v), &c.reported)
+		}
+	}
+	return c.reported
 }
 
 // modelLister is an adapter whose sign-in check lists the models the
@@ -134,6 +168,7 @@ func (s *Service) ProviderStatus(ctx context.Context, id string, fresh bool) CLI
 	}
 	c.mu.Lock()
 	cached, models := c.auth, c.models
+	reported := s.reportedOf(c)
 	if fresh || cached == nil || time.Since(c.authTime) > 30*time.Second {
 		cached = nil
 	}
@@ -151,6 +186,9 @@ func (s *Service) ProviderStatus(ctx context.Context, id string, fresh bool) CLI
 	}
 	st.LoggedIn, st.Email, st.Subscription = cached.LoggedIn, cached.Email, cached.Subscription
 	st.Models = models
+	if len(models) == 0 && st.LoggedIn {
+		st.Models = reported
+	}
 	return st
 }
 

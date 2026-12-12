@@ -28,7 +28,7 @@
   // editor, quick tasks, Smart Bookmark), Application (notifications, tray and start-up,
   // updates), Approvals (safe and unsafe, the
   // decision model), AI Providers (each CLI's version, account and
-  // container sign-in), Remote access and, on Windows, Containers. It opens on the last
+  // container sign-in), Plugins (the plugin hub), Remote access and, on Windows, Containers. It opens on the last
   // tab, or on a section's tab when opened at one (the header's shield,
   // palette commands).
   const app = useApp()
@@ -120,8 +120,9 @@
         {#each app.boot?.providers ?? [] as p (p.id)}
           <ProviderSection provider={p} />
         {/each}
-        <PluginHub />
         {#if prefs}<CacheSection {prefs} {savePrefs} />{/if}
+      {:else if tab === 'plugins'}
+        <PluginHub />
       {:else if tab === 'remote'}
         <RemoteSection />
         <PeersSection />

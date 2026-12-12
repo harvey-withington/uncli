@@ -248,7 +248,7 @@ func NewWith(paths Paths, emit Emitter, opts Options) (*Service, error) {
 		Judge: s.judgeCommand, JudgeTools: s.judgeTools, Unknown: func() string { return s.Preferences().UnknownCommands }, DeciderKey: s.deciderKey,
 		Online: netcheck.Online, PromptCache: func() string { return s.Preferences().PromptCacheTTL() },
 		SmartBookmark: func() smartmark.Settings { return s.Preferences().SmartBookmark }, HostMCP: opts.HostMCP, HostTool: opts.HostTool,
-		ListedModels: s.listedModels, FolderProblem: folderProblem,
+		ListedModels: s.listedModels, ReportedModels: s.reportedModels, FolderProblem: folderProblem,
 	})
 	if err != nil {
 		db.Close()

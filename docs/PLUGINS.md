@@ -160,6 +160,18 @@ models:
   line: '^([^\s:]+)\t(.+)$'
 ```
 
+A CLI with no command that says whether it's signed in can name the files
+its sign-in leaves in its state folder, `status.signedInFiles`: it's signed
+in only once one of them is there. An ACP agent that lists its models only
+as a conversation starts needs no `models.line`: the models its sessions
+report are kept and offered.
+
+```yaml
+status:
+  args: ["--list-models"]
+  signedInFiles: ["{state}/.gemini/oauth_creds.json", "{state}/.gemini/.env"]
+```
+
 ### capabilities
 
 What the CLI can do, as UNCLI's capability names: `partialStreaming`,

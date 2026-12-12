@@ -34,6 +34,7 @@ type fakeACP struct {
 	received []map[string]any // what UNCLI sent, every process
 	signedIn bool
 	loaded   []string // sessions loaded
+	reported []string // provider:first model, as the session passed them on
 }
 
 func (f *fakeACP) ID() string { return "local" }
@@ -221,6 +222,11 @@ func newACPHarness(t *testing.T, signedIn bool) (*Manager, *fakeACP, string) {
 	rt := &fakeACP{signedIn: signedIn}
 	mgr, err := NewManager(Deps{
 		Store: db, Adapter: claude.New(nil), Others: []core.Adapter{grok}, Runtime: rt, Profiles: set, Sink: &recSink{},
+		ReportedModels: func(provider string, ms []core.ModelInfo) {
+			rt.mu.Lock()
+			defer rt.mu.Unlock()
+			rt.reported = append(rt.reported, provider+":"+ms[0].Value)
+		},
 		ScratchDir: filepath.Join(dir, "scratch"),
 		Binary:     func(_ context.Context, p string) (string, string, error) { return p + ".exe", "test", nil },
 	})
@@ -282,6 +288,13 @@ func TestACPSession(t *testing.T) {
 	}
 	if got, _ := m.View(v.ID); got.ProviderSID != "grok-session-1" {
 		t.Errorf("provider session = %q", got.ProviderSID)
+	}
+	// The models it listed went to the app, for its model picker.
+	rt.mu.Lock()
+	reported := strings.Join(rt.reported, ",")
+	rt.mu.Unlock()
+	if !strings.HasPrefix(reported, "grok:") {
+		t.Errorf("models passed on: %q", reported)
 	}
 
 	// A write waits on a card; allowed, it's done and listed.
@@ -383,9 +396,10 @@ func TestACPResume(t *testing.T) {
 	}
 }
 
-// Signed out, the turn fails with what to do, and the next is refused at once.
+// Signed out, the turn fails with what to do and the CLI is ended; signed
+// in, the next message starts it afresh and works.
 func TestACPSignedOut(t *testing.T) {
-	m, _, _ := newACPHarness(t, false)
+	m, rt, _ := newACPHarness(t, false)
 	v, err := m.CreateWith(NewSession{Profile: "chat", Provider: "grok"})
 	if err != nil {
 		t.Fatal(err)
@@ -393,11 +407,47 @@ func TestACPSignedOut(t *testing.T) {
 	if err := m.Send(context.Background(), v.ID, "hi"); err != nil {
 		t.Fatal(err)
 	}
-	waitView(t, m, v.ID, func(v View) bool { return !v.Busy }, "the failed turn")
+	got := waitView(t, m, v.ID, func(v View) bool { return !v.Busy && !v.Running }, "the failed turn, the CLI ended")
 	if p := lastPage(t, m, v.ID); p.Status != "error" || !strings.Contains(p.Error, "isn't signed in") {
 		t.Errorf("page = %s %q", p.Status, p.Error)
 	}
-	if err := m.Send(context.Background(), v.ID, "hi"); err == nil || !strings.Contains(err.Error(), "signed in") {
-		t.Errorf("second send: %v", err)
+	if got.State != Errored {
+		t.Errorf("state = %s", got.State)
+	}
+	rt.mu.Lock()
+	rt.signedIn = true
+	rt.mu.Unlock()
+	if err := m.Send(context.Background(), v.ID, "hi"); err != nil {
+		t.Fatal(err)
+	}
+	waitView(t, m, v.ID, func(v View) bool { return !v.Busy }, "the answer once signed in")
+	if p := lastPage(t, m, v.ID); p.Status != "done" || p.AnswerMD != "Hello!" || len(rt.starts) != 2 {
+		t.Errorf("page = %s %q, processes %d", p.Status, p.AnswerMD, len(rt.starts))
+	}
+}
+
+// Started with no message (opened, for its commands) and signed out, the
+// session doesn't sit at Starting: it says why and ends the CLI, and the
+// first message starts it again.
+func TestACPSignedOutWarm(t *testing.T) {
+	m, rt, _ := newACPHarness(t, false)
+	v, err := m.CreateWith(NewSession{Profile: "chat", Provider: "grok"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, _ := m.get(v.ID)
+	if err := s.warm(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	got := waitView(t, m, v.ID, func(v View) bool { return v.State == Errored && !v.Running }, "the failed start")
+	if !strings.Contains(got.Error, "isn't signed in") {
+		t.Errorf("error = %q", got.Error)
+	}
+	if err := m.Send(context.Background(), v.ID, "hi"); err != nil {
+		t.Fatalf("the first message was refused: %v", err)
+	}
+	waitView(t, m, v.ID, func(v View) bool { return !v.Busy && !v.Running }, "the failed turn")
+	if p := lastPage(t, m, v.ID); p.Status != "error" || len(rt.starts) != 2 {
+		t.Errorf("page = %s, processes %d", p.Status, len(rt.starts))
 	}
 }

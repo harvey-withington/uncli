@@ -229,7 +229,20 @@ func (a *Adapter) ParseAuthStatus(out []byte) (core.AuthInfo, error) {
 	default:
 		in = len(a.ParseModels(out)) > 0
 	}
+	if len(a.M.Status.SignedInFiles) > 0 {
+		in = in && a.anyFile(a.M.Status.SignedInFiles)
+	}
 	return core.AuthInfo{LoggedIn: in, Method: a.M.Status.Method}, nil
+}
+
+// anyFile says whether any of the files is there ({state} expanded).
+func (a *Adapter) anyFile(paths []string) bool {
+	for _, p := range a.expandAll(paths, nil) {
+		if st, err := os.Stat(p); err == nil && !st.IsDir() {
+			return true
+		}
+	}
+	return false
 }
 
 // ACP says whether the CLI speaks the Agent Client Protocol (decision 0014).

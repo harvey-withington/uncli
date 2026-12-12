@@ -138,18 +138,20 @@ func (d *acp) response(m rpc, raw []byte) ([]core.Event, [][]byte) {
 		if s, ok := m.Error.Data.(string); ok && s != "" {
 			msg += " (" + s + ")"
 		}
-		if strings.Contains(strings.ToLower(m.Error.Message), "auth") {
-			msg = d.a.M.Name + " isn't signed in: sign in under Settings → AI Providers."
+		if signedOut(m.Error.Code, m.Error.Message) {
+			msg = d.a.M.Name + " isn't signed in: sign in under Settings → AI Providers. (" + strings.TrimSpace(m.Error.Message) + ")"
 		}
 		switch method {
 		case "initialize", "session/new", "session/load":
+			// No conversation: the CLI can't go on. A waiting turn fails, then
+			// the session ends the CLI (Fatal, last, since it stops reading).
 			d.failed = errors.New(msg)
-			evs := []core.Event{core.NewEvent(core.EvError, core.ErrorInfo{Message: msg}, raw)}
+			var evs []core.Event
 			if len(d.queued) > 0 {
 				d.queued = nil
 				evs = append(evs, core.NewEvent(core.EvTurnResult, core.TurnResult{IsError: true, ErrorCode: "not_ready", Text: msg}, nil))
 			}
-			return evs, nil
+			return append(evs, core.NewEvent(core.EvError, core.ErrorInfo{Message: msg, Fatal: true}, raw)), nil
 		case "session/prompt":
 			evs := d.flushText()
 			return append(evs, core.NewEvent(core.EvTurnResult, core.TurnResult{IsError: true, Text: msg, DurationMS: d.elapsed()}, raw)), nil
@@ -220,6 +222,18 @@ func (d *acp) response(m rpc, raw []byte) ([]core.Event, [][]byte) {
 		return append(evs, core.NewEvent(core.EvTurnResult, tr, raw)), nil
 	}
 	return nil, nil
+}
+
+// acpAuthRequired is ACP's error code for "authenticate first".
+const acpAuthRequired = -32000
+
+// signedOut says whether an agent's error means it isn't signed in: ACP's
+// code for it, or words that say so (Gemini: "Gemini API key is missing or
+// not configured").
+func signedOut(code int, msg string) bool {
+	m := strings.ToLower(msg)
+	return code == acpAuthRequired || strings.Contains(m, "auth") || strings.Contains(m, "api key") ||
+		strings.Contains(m, "not signed in") || strings.Contains(m, "not logged in")
 }
 
 // usage is the turn's tokens, where the manifest says the agent puts them.
