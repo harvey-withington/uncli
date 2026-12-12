@@ -11,6 +11,7 @@
   import AnswerBlocks from './AnswerBlocks.svelte'
   import CodeBlock from './CodeBlock.svelte'
   import CopyButton from './CopyButton.svelte'
+  import Screenplay from './Screenplay.svelte'
   import Icon from './Icon.svelte'
   import { useShell } from '../lib/shell.svelte'
 
@@ -20,7 +21,8 @@
   // origin (sandbox without allow-same-origin) and a policy that allows no
   // network, so it can't reach UNCLI, the bridge or the web; SVG and
   // Mermaid diagrams show the same way with no scripts at all. Markdown
-  // goes through the app's renderer (raw HTML cleaned), text through Shiki.
+  // goes through the app's renderer (raw HTML cleaned), a Fountain
+  // screenplay is laid out as one, text goes through Shiki.
 
   interface Props {
     sessionId: string
@@ -121,6 +123,8 @@
       <iframe title={name} sandbox="" srcdoc={svgDoc(diagram, '#ffffff')}></iframe>
     {:else if kind === 'markdown'}
       <div class="doc"><AnswerBlocks markdown={text} diagrams /></div>
+    {:else if kind === 'screenplay'}
+      <Screenplay {text} />
     {:else if kind === 'image' && data}
       <div class="picture"><img src={`data:${imageType(entry.path)};base64,${data}`} alt={name} /></div>
     {:else if kind === 'text'}

@@ -25,6 +25,21 @@ function seed(now: number): Record<string, { text: string; modified: number }> {
     'tests/setup/server/instance-01/log/ProcessError_20261023095109_95632424_Cube.GeneralLedger.Demo.LoadFromFile.log': { text: 'Error: no such cube\n', modified: now - 60 * MIN },
     'docs/report.html': { text: '<!doctype html><html><head><style>body{font:15px system-ui;margin:24px;color:#222}h1{color:#c2410c}td{padding:4px 12px;border-bottom:1px solid #ddd}</style></head><body><h1>Test report</h1><p>All <b>42</b> tests passed.</p><table><tr><td>parser</td><td>18</td></tr><tr><td>session</td><td>24</td></tr></table><script>document.body.insertAdjacentHTML("beforeend", "<p id=js>Scripts run inside the page.</p>")</script></body></html>\n', modified: now - 30 * MIN },
     'build.log': { text: 'building…\nok\n', modified: now - 90 * MIN },
+    'scripts/pilot.fountain': {
+      text: [
+        'Title: **THE NIGHT SHIFT**', 'Credit: Written by', 'Author: Sam Rivera', 'Draft date: 12 December 2026', '',
+        '# Act One', '', '= Marge closes up; a stranger doesn\'t leave.', '',
+        'INT. ROADSIDE DINER - NIGHT #1#', '', 'Rain streaks the glass. A neon sign buzzes: OPEN, the N dead.', '',
+        'MARGE (60s, apron, tired eyes) wipes the counter for the third time.', '',
+        'MARGE', '(to herself)', 'Coffee\'s *cold* again. Course it is.', '',
+        'The door chimes. A STRANGER, soaked, takes the last stool.', '',
+        'STRANGER', 'One coffee. However cold.', '',
+        'MARGE', 'We close at two.', '', 'STRANGER ^', 'I know.', '',
+        'He checks his watch: 1:58. [[Hold on the watch?]]', '',
+        'CUT TO:', '', 'EXT. PARKING LOT - CONTINUOUS #2#', '', 'A truck idles, headlights off.', '', '> THE END <', '',
+      ].join('\n'),
+      modified: now - 4 * 24 * 60 * MIN,
+    },
     'logo.bin': { text: '\0', modified: now - 5 * 24 * 60 * MIN },
   }
 }

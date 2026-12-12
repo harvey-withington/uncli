@@ -66,7 +66,7 @@ export function editorLabel(prefs: Pick<Preferences, 'editor' | 'editorCommand'>
 // Documents and media the default app may open (kept in step with
 // documentTypes in internal/ide): anything else is only shown in its folder.
 const DOCUMENT_TYPES = new Set([
-  'html', 'htm', 'svg', 'md', 'markdown', 'txt', 'pdf', 'png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'ico',
+  'html', 'htm', 'svg', 'md', 'markdown', 'fountain', 'txt', 'pdf', 'png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'ico',
   'csv', 'tsv', 'json', 'xml', 'yaml', 'yml', 'log', 'docx', 'xlsx', 'pptx', 'odt', 'ods', 'odp', 'rtf',
   'mp3', 'wav', 'mp4', 'webm', 'mov',
 ])

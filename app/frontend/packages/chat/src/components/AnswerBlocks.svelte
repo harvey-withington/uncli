@@ -9,6 +9,7 @@
   import CodeBlock from './CodeBlock.svelte'
   import CopyButton from './CopyButton.svelte'
   import MermaidBlock from './MermaidBlock.svelte'
+  import ScreenplayBlock from './ScreenplayBlock.svelte'
   import Icon from './Icon.svelte'
   import { useShell } from '../lib/shell.svelte'
 
@@ -63,6 +64,8 @@
         {#if m}{@render marker(m)}{/if}
         {#if diagrams && b.lang?.toLowerCase() === 'mermaid' && b.code?.trim()}
           <MermaidBlock code={b.code} />
+        {:else if b.lang?.toLowerCase() === 'fountain' && b.code?.trim()}
+          <ScreenplayBlock code={b.code} streaming={streaming && i === blocks.length - 1} />
         {:else}
           <CodeBlock code={b.code ?? ''} lang={b.lang ?? ''} streaming={streaming && i === blocks.length - 1} />
         {/if}

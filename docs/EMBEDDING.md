@@ -209,7 +209,7 @@ You theme it through UNCLI's public tokens (decision 0010):
 
 **Fonts.**
 - The chat uses your page's font, and the system monospace for code.
-- To use UNCLI's own fonts (Inter and JetBrains Mono), load them in your page and set `--uncli-font` and `--uncli-mono`.
+- To use UNCLI's own fonts (Inter and JetBrains Mono), load them in your page and set `--uncli-font` and `--uncli-mono`. Screenplays use `--uncli-screenplay` (Courier Prime if the page has it, else Courier New).
 - The element doesn't load fonts or write anything into your document.
 
 **Overlays.** Toasts and confirm dialogs stay inside the element.

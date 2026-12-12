@@ -172,7 +172,7 @@ func OpenInEditor(template, file string, line int, folder string) error {
 // app: documents, media and plain data. Anything that could run (programs,
 // scripts, shortcuts, installers) is only ever shown in its folder.
 var documentTypes = map[string]bool{
-	".html": true, ".htm": true, ".svg": true, ".md": true, ".markdown": true, ".txt": true, ".pdf": true,
+	".html": true, ".htm": true, ".svg": true, ".md": true, ".markdown": true, ".fountain": true, ".txt": true, ".pdf": true,
 	".png": true, ".jpg": true, ".jpeg": true, ".gif": true, ".webp": true, ".bmp": true, ".ico": true,
 	".csv": true, ".tsv": true, ".json": true, ".xml": true, ".yaml": true, ".yml": true, ".log": true,
 	".docx": true, ".xlsx": true, ".pptx": true, ".odt": true, ".ods": true, ".odp": true, ".rtf": true,

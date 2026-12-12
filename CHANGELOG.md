@@ -11,6 +11,7 @@ publishes a version's section as its release notes, so each heading is
 - **Plugins can install from archives and npm.** A plugin's CLI can come as a zip or tar.gz, or as an npm package run with UNCLI's own Node, every package pinned by a lockfile, with no install scripts.
 - **A plugin's models can be chosen** when its CLI lists them only as a conversation starts: the models a session reports are kept for New session and the model picker.
 - **Fixed: a session whose CLI couldn't start a conversation no longer sits at Starting**, refusing every message. A provider that isn't signed in says so and how to sign in, and the next message starts its CLI afresh.
+- **Screenplays.** A Fountain file (`.fountain`) shows as a formatted screenplay: in the File tab, in the Artifacts tab, and wherever a reply or a Markdown file holds a `fountain` code block. That means the title page, scene headings, characters, parentheticals and dialogue at their usual indents, transitions, dual dialogue side by side, and your sections, synopses and notes shown faintly. A button shows the Fountain source instead.
 
 ## 0.20.0-alpha
 

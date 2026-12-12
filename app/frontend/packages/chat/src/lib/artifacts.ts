@@ -5,10 +5,11 @@
 // with an opaque origin and a policy that allows no network at all.
 import type { ArtifactFile, Page } from './api'
 
-export type ArtifactKind = 'html' | 'svg' | 'mermaid' | 'markdown' | 'image' | 'text' | 'pdf' | 'other'
+export type ArtifactKind = 'html' | 'svg' | 'mermaid' | 'markdown' | 'screenplay' | 'image' | 'text' | 'pdf' | 'other'
 
 const KINDS: Record<string, ArtifactKind> = {
   html: 'html', htm: 'html', svg: 'svg', mmd: 'mermaid', mermaid: 'mermaid', md: 'markdown', markdown: 'markdown',
+  fountain: 'screenplay', spmd: 'screenplay',
   png: 'image', jpg: 'image', jpeg: 'image', gif: 'image', webp: 'image', bmp: 'image', ico: 'image', pdf: 'pdf',
 }
 
@@ -36,7 +37,7 @@ export function artifactLang(path: string): string {
 }
 
 export const KIND_ICON: Record<ArtifactKind, string> = {
-  html: 'code', svg: 'image', mermaid: 'layers', markdown: 'file-text', image: 'image', text: 'file-code', pdf: 'file', other: 'file',
+  html: 'code', svg: 'image', mermaid: 'layers', markdown: 'file-text', screenplay: 'clapperboard', image: 'image', text: 'file-code', pdf: 'file', other: 'file',
 }
 
 const IMAGE_TYPES: Record<string, string> = {

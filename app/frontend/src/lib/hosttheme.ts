@@ -14,7 +14,7 @@ export const THEME_TOKENS = [
   'danger', 'warning', 'success',
   'shadow-sm', 'shadow-md', 'shadow-lg', 'scrim',
   'chart-bar',
-  'font', 'mono',
+  'font', 'mono', 'screenplay',
   'radius-sm', 'radius', 'radius-lg',
 ] as const
 

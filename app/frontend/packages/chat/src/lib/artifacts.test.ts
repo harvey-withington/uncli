@@ -38,6 +38,7 @@ describe('artifactKind', () => {
     expect(artifactKind('a/Report.HTML')).toBe('html')
     expect(artifactKind('flow.mmd')).toBe('mermaid')
     expect(artifactKind('notes.md')).toBe('markdown')
+    expect(artifactKind('Pilot.fountain')).toBe('screenplay')
     expect(artifactKind('x.png')).toBe('image')
     expect(artifactKind('data.json')).toBe('text')
     expect(artifactKind('deck.pptx')).toBe('other')
