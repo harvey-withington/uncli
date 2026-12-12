@@ -47,6 +47,8 @@
   import QrCode from 'lucide-svelte/icons/qr-code'
   import ArrowLeft from 'lucide-svelte/icons/arrow-left'
   import Folder from 'lucide-svelte/icons/folder'
+  import FolderPlus from 'lucide-svelte/icons/folder-plus'
+  import LayoutTemplate from 'lucide-svelte/icons/layout-template'
   import Paperclip from 'lucide-svelte/icons/paperclip'
   import WifiOff from 'lucide-svelte/icons/wifi-off'
   import Smartphone from 'lucide-svelte/icons/smartphone'
@@ -120,6 +122,7 @@
     eye: Eye, 'globe-lock': GlobeLock, hand: Hand, zap: Zap,
     bell: Bell, 'file-pen': FilePen, 'git-branch': GitBranch, 'git-branch-plus': GitBranchPlus,'radio-tower': RadioTower, 'circle-arrow-up': CircleArrowUp, 'sliders-horizontal': SlidersHorizontal, 'file-plus': FilePlus, terminal: Terminal, 'external-link': ExternalLink, 'folder-search': FolderSearch, layers: Layers, 'file-x': FileX, 'file-code': FileCode, history: History, star: Star, scale: Scale, 'table-of-contents': TableOfContents,
     pin: Pin, 'pin-off': PinOff, archive: Archive, 'archive-restore': ArchiveRestore,
+    'folder-plus': FolderPlus, 'layout-template': LayoutTemplate,
   } as const
 
   export type IconName = keyof typeof ICONS

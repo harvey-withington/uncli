@@ -151,7 +151,8 @@
   let imported = $state(0)
 
   let startButton: HTMLButtonElement | undefined = $state()
-  // Away from the server there's no folder dialog: its folders are browsed.
+  // Folders are browsed in UNCLI's own browser, on this PC as on a server:
+  // the OS dialog only opens at the server and can't apply folder templates.
   // What's being chosen: the session's folder, or one more for it.
   let browsing = $state<'own' | 'more' | null>(null)
   const pickTitle = $derived(profile?.folder === 'repo' ? t('newSession.pickRepo') : t('newSession.pickFolder'))
@@ -171,17 +172,8 @@
     startButton?.focus()
   }
 
-  async function pick(what: 'own' | 'more' = 'own') {
+  function pick(what: 'own' | 'more' = 'own') {
     browsing = what
-    if (!here) return
-    try {
-      const dir = await app.backend.pickFolder(what === 'more' ? t('newSession.pickMore') : pickTitle)
-      if (dir) await picked(dir)
-    } catch (e) {
-      shell.toast(String(e), 'error')
-    } finally {
-      browsing = null
-    }
   }
 
   // Enter anywhere in the dialog body does the next useful thing: start the
@@ -313,7 +305,7 @@
   {/snippet}
 </Modal>
 
-{#if browsing && !here}
+{#if browsing}
   <FolderBrowser backend={place.backend} title={browsing === 'more' ? t('newSession.pickMore') : pickTitle} start={folder} onpick={picked} onclose={() => (browsing = null)} />
 {/if}
 {#if importing}

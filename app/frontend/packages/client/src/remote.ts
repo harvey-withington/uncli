@@ -220,6 +220,9 @@ export function remoteBackend(tr: Transport): Backend {
       throw new Error(`no server ${key} here`)
     },
     listFolder: p => call('ListFolder', p),
+    makeFolder: (parent, name) => call('MakeFolder', parent, name),
+    folderTemplate: p => call('FolderTemplate', p),
+    applyFolderTemplate: (p, values) => call('ApplyFolderTemplate', p, values),
     gitRepo: f => call('GitRepo', f),
     upload: (file, name) => tr.upload(file, name),
     pushKey: () => call('PushKey'),

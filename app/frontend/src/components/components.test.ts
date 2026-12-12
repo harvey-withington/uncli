@@ -9,6 +9,7 @@ import NavBar from '@uncli/chat/components/NavBar.svelte'
 import OutlinePanel from '@uncli/chat/components/OutlinePanel.svelte'
 import PageView from '@uncli/chat/components/PageView.svelte'
 import Sidebar from './Sidebar.svelte'
+import { openAt, useFolder } from './browse.testutil'
 
 async function store() {
   const s = new AppStore(mockBackend())
@@ -217,11 +218,14 @@ describe('New session dialog', () => {
   const lastDialog = async () => (await screen.findAllByRole('dialog', { name: 'New session' })).at(-1) as HTMLElement
 
   it('starts from the last choices: type, and that type’s model and folder', async () => {
-    render(App, { props: { backend: mockBackend({ empty: true }) } })
+    const backend = mockBackend({ empty: true })
+    openAt(backend, 'C:\\Users\\you\\projects\\demo')
+    render(App, { props: { backend } })
     await fireEvent.click(await screen.findByRole('button', { name: /^Code/ }))
     let dialog = await lastDialog()
     await fireEvent.change(within(dialog).getByRole('combobox', { name: 'Model' }), { target: { value: 'haiku' } })
     await fireEvent.click(within(dialog).getByRole('button', { name: /Choose/ }))
+    await useFolder()
     await within(dialog).findByText(/projects.demo$/)
     await fireEvent.click(within(dialog).getByRole('button', { name: 'Start session' }))
     await screen.findByRole('heading', { name: 'New session' }) // the new session's pane
@@ -264,10 +268,13 @@ describe('Outline panel', () => {
 
   it('shows in a new session with no page yet, with its File tab', async () => {
     localStorage.clear()
-    render(App, { props: { backend: mockBackend({ empty: true }) } })
+    const backend = mockBackend({ empty: true })
+    openAt(backend, 'C:\\Users\\you\\projects\\demo')
+    render(App, { props: { backend } })
     await fireEvent.click(await screen.findByRole('button', { name: /^Code/ }))
     const dialog = (await screen.findAllByRole('dialog', { name: 'New session' })).at(-1) as HTMLElement
     await fireEvent.click(within(dialog).getByRole('button', { name: /Choose/ }))
+    await useFolder()
     await within(dialog).findByText(/projects.demo$/)
     await fireEvent.click(within(dialog).getByRole('button', { name: 'Start session' }))
     await screen.findByRole('heading', { name: 'New session' })
@@ -435,7 +442,7 @@ describe('New session from the keyboard', () => {
 
   it('Code without a folder: Enter picks one, the next Enter starts', async () => {
     const backend = mockBackend({ empty: true })
-    const pick = vi.spyOn(backend, 'pickFolder')
+    openAt(backend, 'C:\\Users\\you\\projects\\demo')
     const create = vi.spyOn(backend, 'createSession')
     render(App, { props: { backend } })
     await fireEvent.click(await screen.findByRole('button', { name: /^Code/ }))
@@ -443,7 +450,7 @@ describe('New session from the keyboard', () => {
     const code = within(dialog).getByRole('radio', { name: /Code/ })
     await waitFor(() => expect(code).toBeChecked())
     await fireEvent.keyDown(code, { key: 'Enter' })
-    await waitFor(() => expect(pick).toHaveBeenCalled())
+    await useFolder()
     const start = within(dialog).getByRole('button', { name: 'Start session' })
     await waitFor(() => expect(start).toHaveFocus())
     expect(create).not.toHaveBeenCalled()
@@ -453,7 +460,6 @@ describe('New session from the keyboard', () => {
 
   it('a remembered folder means Ctrl+N, Enter', async () => {
     const backend = mockBackend({ empty: true, lastNew: { profileId: 'code', folders: { code: 'D:/work/repo' }, models: { code: 'haiku' } } })
-    const pick = vi.spyOn(backend, 'pickFolder')
     const create = vi.spyOn(backend, 'createSession')
     render(App, { props: { backend } })
     await screen.findByRole('heading', { name: 'Welcome to UNCLI' })
@@ -462,7 +468,7 @@ describe('New session from the keyboard', () => {
     await waitFor(() => expect(code).toBeChecked())
     await fireEvent.keyDown(code, { key: 'Enter' })
     await waitFor(() => expect(create).toHaveBeenCalledWith('code', expect.stringMatching(/repo$/), 'haiku', '', '', null))
-    expect(pick).not.toHaveBeenCalled()
+    expect(screen.queryByRole('button', { name: 'Use this folder' })).not.toBeInTheDocument()
   })
 })
 

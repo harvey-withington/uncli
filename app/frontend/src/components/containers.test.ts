@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/sve
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import App from '../App.svelte'
 import { mockBackend } from '@uncli/client/mock'
+import { openAt, useFolder } from './browse.testutil'
 
 async function openSettings(tab: string) {
   await fireEvent.click(await screen.findByRole('button', { name: /Claude Code 2\./ }))
@@ -96,19 +97,22 @@ describe('Containers', () => {
     const create = vi.spyOn(backend, 'createSession')
     const demo = 'C:\\Users\\you\\projects\\demo'
     const old = 'D:\\old\\app'
-    vi.spyOn(backend, 'pickFolder').mockResolvedValueOnce(demo).mockResolvedValueOnce(demo).mockResolvedValueOnce(old)
+    openAt(backend, demo, demo, old)
     render(App, { props: { backend } })
     await fireEvent.click(await screen.findByRole('button', { name: /New session/ }))
     const dialog = within(await screen.findByRole('dialog', { name: 'New session' }))
     await fireEvent.change(await dialog.findByRole('combobox', { name: 'Run in' }), { target: { value: 'sandbox' } })
     const add = dialog.getByRole('button', { name: 'Add a folder…' })
     await fireEvent.click(add)
+    await useFolder()
     expect(await dialog.findByText(demo)).toBeInTheDocument()
     expect(dialog.getByText(/^Folders the session can use beside its own/)).toBeInTheDocument()
     // The same folder twice is said, not added.
     await fireEvent.click(add)
+    await useFolder()
     expect(await screen.findByText("That folder is already one of the session's.")).toBeInTheDocument()
     await fireEvent.click(add)
+    await useFolder()
     await fireEvent.change(await dialog.findByRole('combobox', { name: `Access to ${old}` }), { target: { value: 'rw' } })
     await fireEvent.click(dialog.getByRole('button', { name: `Remove ${demo}` }))
     expect(dialog.queryByText(demo)).not.toBeInTheDocument()

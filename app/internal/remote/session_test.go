@@ -199,6 +199,13 @@ func TestRefusals(t *testing.T) {
 		if err := r.call(nil, "ListFolder", p); err == nil || !strings.Contains(err.Error(), "network path") {
 			t.Errorf("ListFolder(%s) = %v", p, err)
 		}
+		// Nor a place to make a folder in or apply a folder template from.
+		if err := r.call(nil, "MakeFolder", p, "new"); err == nil || !strings.Contains(err.Error(), "network path") {
+			t.Errorf("MakeFolder(%s) = %v", p, err)
+		}
+		if err := r.call(nil, "ApplyFolderTemplate", p, map[string]string{}); err == nil || !strings.Contains(err.Error(), "network path") {
+			t.Errorf("ApplyFolderTemplate(%s) = %v", p, err)
+		}
 		if err := r.call(nil, "CreateSession", "code", p, "haiku", "", "", []string{}); err == nil || !strings.Contains(err.Error(), "network path") {
 			t.Errorf("CreateSession(%s) = %v", p, err)
 		}

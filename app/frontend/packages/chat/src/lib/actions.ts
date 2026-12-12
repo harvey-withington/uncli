@@ -78,6 +78,14 @@ export function focusTrap(node: HTMLElement) {
   return { destroy() { node.removeEventListener('keydown', onKey) } }
 }
 
+// takeFocus focuses the node when it appears, when on is true (the
+// default), even when something else has focus: the autofocus attribute
+// only moves focus away from the page itself, so it loses to a dialog's
+// close button.
+export function takeFocus(node: HTMLElement, on = true) {
+  if (on) queueMicrotask(() => node.focus())
+}
+
 // autosize grows a textarea with its content up to max pixels, and shrinks
 // it again. Typing resizes it; so does value, the text bound to it, when the
 // text changes from code (cleared after Send, a draft loaded, a slash

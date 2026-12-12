@@ -155,6 +155,9 @@ export function wailsBackend(): Backend {
     // Links and the clipboard are this PC's, whichever server a session is on.
     peer: key => (peers[key] ??= withServer({ ...peerBackend(bridge, key, () => bases[key] ?? ''), openURL: self.openURL, copyText: self.copyText }, key)),
     listFolder: p => call('ListFolder', p),
+    makeFolder: (parent, name) => call('MakeFolder', parent, name),
+    folderTemplate: p => call('FolderTemplate', p),
+    applyFolderTemplate: (p, values) => call('ApplyFolderTemplate', p, values),
     gitRepo: f => call('GitRepo', f),
     // Only remote clients send files or open links to them.
     upload: () => Promise.reject(new Error('uploads are for remote clients')),

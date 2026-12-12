@@ -1,15 +1,25 @@
 // The server's folders, uploads and push, for the browser mock: a small
 // folder tree under C:\Users\you, uploads that remember only their name,
 // and a push subscription that's only remembered.
-import type { AttachmentKind, FolderListing, GitRepo, NotifySetting, PushState, PushSubscriptionInfo, Upload } from '../types'
+import type { AttachmentKind, FolderListing, FolderTemplate, GitRepo, NotifySetting, PushState, PushSubscriptionInfo, Upload } from '../types'
 
-const TREE: Record<string, string[]> = {
+const tree = (): Record<string, string[]> => ({
   '': ['C:\\Users\\you', 'C:\\', 'D:\\'],
   'C:\\Users\\you': ['code', 'Documents', 'Downloads', 'projects'],
-  'C:\\Users\\you\\code': ['uncli', 'website', 'notes'],
+  'C:\\Users\\you\\code': ['_template_{projectName}', 'uncli', 'website', 'notes'],
   'C:\\Users\\you\\projects': ['demo'], // its .uncli suggests containers (mock/containers.ts)
   'C:\\': ['Users', 'Projects'],
   'D:\\': ['Backups'],
+})
+
+// The one folder template: a project, made beside it as <name>\<name>-<version>.
+const TEMPLATE = 'C:\\Users\\you\\code\\_template_{projectName}'
+const PROJECT: FolderTemplate = {
+  name: 'Project', description: 'A new project with its README, licence and website.', target: 'C:\\Users\\you\\code',
+  params: [
+    { name: 'projectName', prompt: 'Project name', placeholder: 'my-app', default: '' },
+    { name: 'projectVersion', prompt: 'Version', placeholder: '', default: '1.0' },
+  ],
 }
 
 const parentOf = (p: string) => {
@@ -30,14 +40,43 @@ function kindOf(type: string, name: string): AttachmentKind {
 export function mockFiles() {
   let n = 0
   const push: PushState = { subscribed: false, setting: 'all' }
+  const folders = tree()
+  const add = (parent: string, name: string) => {
+    const there = (folders[parent] ??= [])
+    if (there.some(f => f.toLowerCase() === name.toLowerCase())) throw new Error(`${name} is already there`)
+    there.push(name)
+    there.sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()))
+    return join(parent, name)
+  }
   return {
     // Every folder is a repository on main but those under Documents.
     async gitRepo(folder: string): Promise<GitRepo> {
       return folder && !/documents/i.test(folder) ? { git: true, repo: true, root: folder, branch: 'main' } : { git: true, repo: false }
     },
     async listFolder(path: string): Promise<FolderListing> {
-      const names = TREE[path] ?? []
-      return { path, parent: parentOf(path), folders: names.map(name => ({ name, path: path === '' ? name : join(path, name) })) }
+      const names = folders[path] ?? []
+      return {
+        path, parent: parentOf(path),
+        folders: names.map(name => {
+          const p = path === '' ? name : join(path, name)
+          return p === TEMPLATE ? { name, path: p, template: true } : { name, path: p }
+        }),
+      }
+    },
+    async makeFolder(parent: string, name: string): Promise<string> {
+      if (!name.trim()) throw new Error('give the folder a name')
+      return add(parent, name.trim())
+    },
+    async folderTemplate(path: string): Promise<FolderTemplate> {
+      if (path !== TEMPLATE) throw new Error('folder contains no .ft/template.json')
+      return structuredClone(PROJECT)
+    },
+    async applyFolderTemplate(path: string, values: Record<string, string>): Promise<string> {
+      if (path !== TEMPLATE) throw new Error('folder contains no .ft/template.json')
+      const name = values.projectName?.trim() || '{projectName}'
+      const made = add(PROJECT.target, name)
+      add(made, `${name}-${values.projectVersion || '1.0'}`)
+      return made
     },
     async upload(file: Blob, name: string): Promise<Upload> {
       const kind = kindOf(file.type, name)

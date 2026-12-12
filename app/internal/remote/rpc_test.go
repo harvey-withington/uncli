@@ -16,12 +16,12 @@ import (
 // The methods a paired device may call. Adding one here is a deliberate
 // widening of what the network can do: check it belongs (decision 0021).
 var pinnedMethods = []string{
-	"AnswerApproval", "AnswerAsk", "Archive", "ArtifactFiles", "ArtifactLink",
+	"AnswerApproval", "AnswerAsk", "ApplyFolderTemplate", "Archive", "ArtifactFiles", "ArtifactLink",
 	"Bootstrap", "BuildContainer", "CLIChannels", "CLIStatus", "CancelSignIn", "CheckForUpdates", "Commands", "Containers",
 	"CreateSession", "CreateSessionWith", "Delete", "DeleteSafeEntry", "DeleteWith", "Editors", "ExplainCommand", "ExplainPage", "ExplainSize",
-	"Focus", "GitRepo", "HasDecisionKey", "ImportContainer", "ImportTranscript", "InstallUpdate", "Interrupt", "KnownTools",
+	"Focus", "FolderTemplate", "GitRepo", "HasDecisionKey", "ImportContainer", "ImportTranscript", "InstallUpdate", "Interrupt", "KnownTools",
 	"ListFolder", "MCPCallback", "MCPCancel", "MCPReconnect", "MCPSignIn",
-	"MCPSignOut", "MCPToggle", "MarkSafe", "MoveSafeEntry", "PageChanges", "Pages", "Pinned",
+	"MCPSignOut", "MCPToggle", "MakeFolder", "MarkSafe", "MoveSafeEntry", "PageChanges", "Pages", "Pinned",
 	"PreviewClasses", "ProviderChannels", "ProviderStatus", "PushKey", "PushState", "PushSubscribe", "PushUnsubscribe", "Queue", "ReadArtifact",
 	"Rename", "Restart", "SafeList", "Search", "Send", "SendQueued", "SendWith", "SessionAllowlist", "SetAutoSummary", "SetBookmark",
 	"SetMode", "SetModel", "SetPinned", "SetPushNotifications", "SetResumeCutOff", "SetSafeEntry", "SetSafeLabel",

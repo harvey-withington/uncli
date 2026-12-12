@@ -938,7 +938,22 @@ export interface Upload extends AttachmentInfo {
 export interface FolderListing {
   path: string
   parent: string
-  folders: { name: string; path: string }[]
+  folders: { name: string; path: string; template?: boolean }[] // template: a folder template (Backend.folderTemplate)
+}
+
+// A folder template (Folder Templates 2.0): what applying it asks for, and
+// the folder it makes its copy in.
+export interface FolderTemplate {
+  name: string
+  description: string
+  target: string
+  params: TemplateParam[]
+}
+export interface TemplateParam {
+  name: string
+  prompt: string
+  placeholder: string
+  default: string
 }
 
 // Remote access (decision 0021): off, on at the machine's tailnet address,
@@ -1072,6 +1087,9 @@ export interface Backend {
   // the server to attach, and links that open an artifact or an upload in
   // the browser (http only).
   listFolder(path: string): Promise<FolderListing>
+  makeFolder(parent: string, name: string): Promise<string> // the new folder's path
+  folderTemplate(path: string): Promise<FolderTemplate>
+  applyFolderTemplate(path: string, values: Record<string, string>): Promise<string> // the folder it made
   gitRepo(folder: string): Promise<GitRepo> // for New session's worktree option
   upload(file: Blob, name: string): Promise<Upload>
   artifactLink(sessionId: string, ref: ArtifactRef): Promise<string>

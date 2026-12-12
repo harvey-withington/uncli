@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/sve
 import { describe, expect, it, vi } from 'vitest'
 import App from '../App.svelte'
 import { mockBackend } from '@uncli/client/mock'
+import { openAt, useFolder } from './browse.testutil'
 
 // The mock's folders are repositories on main, but those under Documents.
 describe('A session in a git worktree', () => {
@@ -10,6 +11,7 @@ describe('A session in a git worktree', () => {
 
   it('is offered once the folder is in a repository, needs a branch, and can go with the session', async () => {
     const backend = mockBackend({ empty: true })
+    openAt(backend, demo)
     const create = vi.spyOn(backend, 'createSession')
     const remove = vi.spyOn(backend, 'remove')
     render(App, { props: { backend } })
@@ -21,6 +23,7 @@ describe('A session in a git worktree', () => {
     expect(dialog.getByText(/^Choose a folder first/)).toBeInTheDocument()
 
     await fireEvent.click(dialog.getByRole('button', { name: /Choose/ }))
+    await useFolder()
     await waitFor(() => expect(tick).toBeEnabled())
     expect(dialog.getByText(new RegExp(`so ${demo.replaceAll('\\', '\\\\')} stays as it is \\(on main\\)`))).toBeInTheDocument()
     const start = dialog.getByRole('button', { name: 'Start session' })
@@ -44,13 +47,14 @@ describe('A session in a git worktree', () => {
 
   it('says why not for a folder that is no repository, and deletes other sessions as before', async () => {
     const backend = mockBackend()
-    vi.spyOn(backend, 'pickFolder').mockResolvedValue('C:\\Users\\you\\Documents')
+    openAt(backend, 'C:\\Users\\you\\Documents')
     const remove = vi.spyOn(backend, 'remove')
     render(App, { props: { backend } })
     await fireEvent.click(await screen.findByRole('button', { name: /New session/ }))
     const dialog = await lastDialog()
     await fireEvent.click(dialog.getByRole('radio', { name: /Co-work/ }))
     await fireEvent.click(dialog.getByRole('button', { name: /Choose/ }))
+    await useFolder()
     expect(await dialog.findByText(/^This folder isn't in a git repository/)).toBeInTheDocument()
     expect(dialog.getByRole('checkbox', { name: 'Work in a new git worktree' })).toBeDisabled()
     await fireEvent.click(dialog.getByRole('button', { name: 'Cancel' }))

@@ -61,6 +61,9 @@ var rpcMethods = []string{
 	// Files, artifacts and folders on the server, read only.
 	"WatchFiles", "WatchRead", "ArtifactFiles", "ReadArtifact", "ListFolder",
 	"ArtifactLink", "UploadLink",
+	// Making a session's folder while picking it: an empty one, or one from
+	// a folder template.
+	"MakeFolder", "FolderTemplate", "ApplyFolderTemplate",
 	// This device's notifications (push).
 	"PushKey", "PushState", "PushSubscribe", "PushUnsubscribe", "SetPushNotifications", "TestPush",
 	// UNCLI's own updates (decision 0025): the phone can start one, as a
@@ -190,6 +193,34 @@ func (c *client) ListFolder(path string) (app.FolderListing, error) {
 		return app.FolderListing{}, errNetworkPath
 	}
 	return c.API.ListFolder(path)
+}
+
+// MakeFolder, FolderTemplate and ApplyFolderTemplate work on the server's
+// own drives, as ListFolder browses them; a template is applied only where
+// it makes its folder on them too.
+func (c *client) MakeFolder(parent, name string) (string, error) {
+	if networkPath(parent) {
+		return "", errNetworkPath
+	}
+	return c.API.MakeFolder(parent, name)
+}
+
+func (c *client) FolderTemplate(path string) (app.FolderTemplate, error) {
+	if networkPath(path) {
+		return app.FolderTemplate{}, errNetworkPath
+	}
+	return c.API.FolderTemplate(path)
+}
+
+func (c *client) ApplyFolderTemplate(path string, values map[string]string) (string, error) {
+	tpl, err := c.FolderTemplate(path)
+	if err != nil {
+		return "", err
+	}
+	if networkPath(tpl.Target) {
+		return "", errNetworkPath
+	}
+	return c.API.ApplyFolderTemplate(path, values)
 }
 
 func (c *client) CreateSession(profileID, workdir, model, container, provider string, shares []string) (app.CreatedSession, error) {

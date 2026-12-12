@@ -9,9 +9,10 @@ import (
 	"strings"
 )
 
-// Folder listing: a remote client picks a session's folder on the server by
-// browsing it, since the OS folder dialog only opens on the server's own
-// screen (decision 0021). It lists folders only, never files.
+// Folder listing: New session picks a session's folder by browsing it, on
+// the desktop as from a remote client (the OS folder dialog only opens on
+// the server's own screen, decision 0021, and can't apply folder templates).
+// It lists folders only, never files.
 
 // FolderListing is one folder's subfolders. Path "" is the top: the home
 // folder and, on Windows, each drive.
@@ -22,8 +23,9 @@ type FolderListing struct {
 }
 
 type FolderEntry struct {
-	Name string `json:"name"`
-	Path string `json:"path"`
+	Name     string `json:"name"`
+	Path     string `json:"path"`
+	Template bool   `json:"template,omitempty"` // a folder template (templates.go)
 }
 
 // ListFolder lists a folder's subfolders, hidden ones left out, sorted by
@@ -50,7 +52,8 @@ func ListFolder(path string) (FolderListing, error) {
 		if !isFolder(path, e) || hiddenFolder(path, e) {
 			continue
 		}
-		out.Folders = append(out.Folders, FolderEntry{Name: e.Name(), Path: filepath.Join(path, e.Name())})
+		p := filepath.Join(path, e.Name())
+		out.Folders = append(out.Folders, FolderEntry{Name: e.Name(), Path: p, Template: isTemplate(p)})
 	}
 	slices.SortFunc(out.Folders, func(x, y FolderEntry) int {
 		return strings.Compare(strings.ToLower(x.Name), strings.ToLower(y.Name))

@@ -4,6 +4,10 @@ What changed in each release of UNCLI, newest first. The release workflow
 publishes a version's section as its release notes, so each heading is
 `## <version>` exactly as tagged, without the v.
 
+## Unreleased
+
+- **Make a session's folder while choosing it.** New session's Choose… now opens UNCLI's own folder browser on the desktop too, as on the phone. There, New folder makes an empty folder and opens it. A folder set up as a folder template (Folder Templates 2.0, as BRUV uses) has Apply template beside its name. It asks for the template's values (a project's name, say), makes the new folder and opens it, ready to use.
+
 ## 0.20.0-alpha
 
 Long sessions load on the phone again, a session says when its pages are still loading, and a newer Claude Code.
