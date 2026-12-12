@@ -54,10 +54,11 @@ func cliVersionKey(id string) string { return "cli." + id + ".version" } // empt
 func cliPathKey(id string) string    { return "cli." + id + ".path" }    // a binary instead of a managed one
 
 func (s *Service) cli(id string) (*cliProvider, error) {
+	all := s.allCLIs()
 	if id == "" {
-		return s.clis[0], nil
+		return all[0], nil
 	}
-	for _, c := range s.clis {
+	for _, c := range all {
 		if c.adapter.ID() == id {
 			return c, nil
 		}
@@ -245,11 +246,11 @@ func (s *Service) repinned(c *cliProvider) bool {
 // an install. Signed in, its sessions' idle CLIs restart at their next
 // message, so they use the new sign-in (or version).
 func (s *Service) emitStatus(st CLIStatus) {
-	id := st.Provider
+	id, first := st.Provider, s.allCLIs()[0].adapter.ID()
 	if id == "" {
-		id = s.clis[0].adapter.ID()
+		id = first
 	}
-	if id == s.clis[0].adapter.ID() {
+	if id == first {
 		s.emit.Emit(EvtCLIStatus, st)
 	}
 	s.emit.Emit(EvtProviderStatus, st)

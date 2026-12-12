@@ -25,6 +25,7 @@ import (
 	"github.com/harvey-withington/uncli/app/internal/attach"
 	"github.com/harvey-withington/uncli/app/internal/core"
 	"github.com/harvey-withington/uncli/app/internal/hook"
+	"github.com/harvey-withington/uncli/app/internal/hub"
 	"github.com/harvey-withington/uncli/app/internal/ide"
 	"github.com/harvey-withington/uncli/app/internal/netcheck"
 	"github.com/harvey-withington/uncli/app/internal/notify"
@@ -134,6 +135,9 @@ type Service struct {
 	Installer *claude.Installer
 	Sessions  *session.Manager
 
+	// clis and plugins change when plugins are installed or removed
+	// (ReloadPlugins): read them through allCLIs and allPlugins.
+	provMu  sync.RWMutex
 	clis    []*cliProvider // every provider's CLI, the first first (clis.go), plugins last
 	plugins []*plugin      // provider plugins, loaded or not (plugins.go)
 	hooks   *hook.Server   // where CLIs' hooks ask about tool calls
@@ -155,6 +159,7 @@ type Service struct {
 	remoteMu      sync.Mutex
 	remoteNotes   NoteSink // notes for paired devices (SetRemoteNotes)
 	artifactStore *artifacts.Store
+	hub           *hub.Client // the plugin hub's index (hub.go)
 	containers    containers
 	updates       updates                  // checking for and installing newer releases (updates.go)
 	providers     []Provider               // names for the interface (providers.yaml)
@@ -203,12 +208,9 @@ func NewWith(paths Paths, emit Emitter, opts Options) (*Service, error) {
 		{adapter: s.Adapter, installer: inst, binEnv: "UNCLI_CLAUDE_BIN"},
 		{adapter: agy, installer: agyInst, binEnv: "UNCLI_AGY_BIN"},
 	}
-	s.plugins = s.loadPlugins([]string{s.Adapter.ID(), agy.ID()})
-	s.clis = append(s.clis, s.pluginAdapters()...)
-	others := []core.Adapter{}
-	for _, c := range s.clis[1:] {
-		others = append(others, c.adapter)
-	}
+	s.plugins = s.loadPlugins(s.builtinIDs())
+	s.clis = append(s.clis, s.pluginAdapters(s.plugins, nil)...)
+	others := s.otherAdapters()
 	if s.hooks, err = hook.Listen(); err != nil {
 		db.Close()
 		return nil, err
@@ -226,6 +228,7 @@ func NewWith(paths Paths, emit Emitter, opts Options) (*Service, error) {
 	s.containers.building, s.containers.failed, s.containers.runtimes = map[string]string{}, map[string]string{}, map[string]*wsl.Runtime{}
 	s.containers.percent = map[string]int{}
 	s.artifactStore = artifacts.NewStore(filepath.Join(paths.Config, "artifact-store"))
+	s.hub = hub.NewClient(filepath.Join(paths.Cache, "hub"))
 	go s.clearOldUploads()
 	s.initUpdates()
 	if !opts.Embedded {
@@ -277,7 +280,7 @@ func (s *Service) Close() {
 
 // cliVersion is the version the user runs: the pinned one unless they
 // chose another at their own risk.
-func (s *Service) cliVersion() string { return s.versionOf(s.clis[0]) }
+func (s *Service) cliVersion() string { return s.versionOf(s.allCLIs()[0]) }
 
 // binary is the first provider's CLI binary and its version.
 func (s *Service) binary(ctx context.Context) (string, string, error) {

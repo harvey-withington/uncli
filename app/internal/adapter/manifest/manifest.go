@@ -63,13 +63,49 @@ type Install struct {
 	Binary string                      `yaml:"binary"` // its name in UNCLI's cache (.exe is added on Windows)
 	Builds map[string]map[string]Build `yaml:"builds"` // version → goos/goarch → build
 	Latest *Latest                     `yaml:"latest"`
+	// NPM: a CLI that ships only as an npm package, run with UNCLI's own
+	// Node (node.go), instead of Builds.
+	NPM *NPM `yaml:"npm"`
 }
 
-// Build is one download, checked against its checksum.
+// NPM is a CLI installed from npm at the pinned version, every package as
+// the plugin's package-lock.json pins it (npm ci, no install scripts).
+type NPM struct {
+	Package string `yaml:"package"` // "@agentclientprotocol/codex-acp"
+	Script  string `yaml:"script"`  // the program in the package, run with node ("dist/index.js")
+	Lock    string `yaml:"lock"`    // the sha256 of the plugin's package-lock.json
+}
+
+// Build is one download, checked against its checksum: the CLI itself, or
+// an archive (zip, tar.gz) holding it, unpacked whole into UNCLI's cache.
 type Build struct {
 	URL    string `yaml:"url"`
 	SHA512 string `yaml:"sha512"`
 	SHA256 string `yaml:"sha256"`
+	// Archive is zip or tar.gz; empty means the download is the program,
+	// unless its URL ends in .zip, .tar.gz or .tgz.
+	Archive string `yaml:"archive"`
+	// Path is the program in the archive, with forward slashes
+	// ("goose-package/goose.exe").
+	Path string `yaml:"path"`
+}
+
+// archive is the build's archive kind, "" for a bare program.
+func (b Build) archive() string {
+	if b.Archive != "" {
+		return b.Archive
+	}
+	u := strings.ToLower(b.URL)
+	if i := strings.IndexAny(u, "?#"); i >= 0 {
+		u = u[:i]
+	}
+	switch {
+	case strings.HasSuffix(u, ".zip"):
+		return "zip"
+	case strings.HasSuffix(u, ".tar.gz"), strings.HasSuffix(u, ".tgz"):
+		return "tar.gz"
+	}
+	return ""
 }
 
 // Latest is a release manifest (JSON) that names the newest build: where
@@ -263,6 +299,8 @@ var (
 	idRE      = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{1,40}$`)
 	versionRE = regexp.MustCompile(`^\d+\.\d+\.\d+([-.][0-9A-Za-z.-]+)?$`)
 	hexRE     = regexp.MustCompile(`^[0-9a-fA-F]+$`)
+	// An npm package name, scoped or not.
+	npmPackageRE = regexp.MustCompile(`^(@[a-z0-9][a-z0-9._-]*/)?[a-z0-9][a-z0-9._-]*$`)
 )
 
 var kinds = map[string]bool{"shell": true, "read": true, "search": true, "write": true, "edit": true, "web": true,
@@ -341,7 +379,18 @@ func (m *Manifest) check() error {
 	if m.Install.Binary == "" || strings.ContainsAny(m.Install.Binary, `/\:`) {
 		bad("install.binary is a plain file name")
 	}
-	if len(m.Install.Builds[m.Install.Pinned]) == 0 {
+	if n := m.Install.NPM; n != nil {
+		switch {
+		case len(m.Install.Builds) > 0 || m.Install.Latest != nil:
+			bad("install.npm installs the CLI: builds and latest aren't for it")
+		case !npmPackageRE.MatchString(n.Package):
+			bad("install.npm.package %q isn't an npm package name", n.Package)
+		case !archivePath(n.Script):
+			bad("install.npm.script, the program in the package, is a path inside it with forward slashes")
+		case !(len(n.Lock) == 64 && hexRE.MatchString(n.Lock)):
+			bad("install.npm.lock, the sha256 of the plugin's %s, is needed", LockFile)
+		}
+	} else if len(m.Install.Builds[m.Install.Pinned]) == 0 {
 		bad("install.builds has nothing for the pinned version %s", m.Install.Pinned)
 	}
 	for v, plats := range m.Install.Builds {
@@ -355,6 +404,14 @@ func (m *Manifest) check() error {
 			if !(len(b.SHA512) == 128 && hexRE.MatchString(b.SHA512)) && !(len(b.SHA256) == 64 && hexRE.MatchString(b.SHA256)) {
 				bad("install.builds %s %s: a sha512 or sha256 is needed", v, plat)
 			}
+			switch a := b.archive(); {
+			case a != "" && a != "zip" && a != "tar.gz":
+				bad("install.builds %s %s: archive is zip or tar.gz, not %q", v, plat, a)
+			case a != "" && !archivePath(b.Path):
+				bad("install.builds %s %s: path, the program in the archive, is needed (forward slashes, inside it)", v, plat)
+			case a == "" && b.Path != "":
+				bad("install.builds %s %s: path is only for an archive", v, plat)
+			}
 		}
 	}
 	if l := m.Install.Latest; l != nil {
@@ -362,7 +419,8 @@ func (m *Manifest) check() error {
 			bad("install.latest needs an https url and its version, binary and checksum fields")
 		}
 	}
-	if len(m.Launch.Args) == 0 {
+	// An ACP agent may need no arguments at all (codex-acp, vibe-acp).
+	if len(m.Launch.Args) == 0 && !acp {
 		bad("launch.args is empty")
 	}
 	if m.Turn.Line == nil && !acp {

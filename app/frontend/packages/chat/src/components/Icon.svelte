@@ -107,6 +107,9 @@
   import Scale from 'lucide-svelte/icons/scale'
   import TableOfContents from 'lucide-svelte/icons/table-of-contents'
   import PencilLine from 'lucide-svelte/icons/pencil-line'
+  import Share2 from 'lucide-svelte/icons/share-2'
+  import ThumbsUp from 'lucide-svelte/icons/thumbs-up'
+  import ThumbsDown from 'lucide-svelte/icons/thumbs-down'
 
   // Icon names as used in YAML config (Lucide's kebab-case), plus a few
   // the app uses itself. Unknown names fall back to a neutral glyph.
@@ -122,7 +125,7 @@
     eye: Eye, 'globe-lock': GlobeLock, hand: Hand, zap: Zap,
     bell: Bell, 'file-pen': FilePen, 'git-branch': GitBranch, 'git-branch-plus': GitBranchPlus,'radio-tower': RadioTower, 'circle-arrow-up': CircleArrowUp, 'sliders-horizontal': SlidersHorizontal, 'file-plus': FilePlus, terminal: Terminal, 'external-link': ExternalLink, 'folder-search': FolderSearch, layers: Layers, 'file-x': FileX, 'file-code': FileCode, history: History, star: Star, scale: Scale, 'table-of-contents': TableOfContents,
     pin: Pin, 'pin-off': PinOff, archive: Archive, 'archive-restore': ArchiveRestore,
-    'folder-plus': FolderPlus, 'layout-template': LayoutTemplate,
+    'folder-plus': FolderPlus, 'layout-template': LayoutTemplate, 'share-2': Share2, 'thumbs-up': ThumbsUp, 'thumbs-down': ThumbsDown,
   } as const
 
   export type IconName = keyof typeof ICONS

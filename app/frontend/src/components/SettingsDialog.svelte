@@ -9,6 +9,7 @@
   import DecisionSection from './DecisionSection.svelte'
   import EditorSection from './EditorSection.svelte'
   import NotifySection from './NotifySection.svelte'
+  import PluginHub from './PluginHub.svelte'
   import ProviderSection from './ProviderSection.svelte'
   import QuickSection from './QuickSection.svelte'
   import PeersSection from './PeersSection.svelte'
@@ -119,6 +120,7 @@
         {#each app.boot?.providers ?? [] as p (p.id)}
           <ProviderSection provider={p} />
         {/each}
+        <PluginHub />
         {#if prefs}<CacheSection {prefs} {savePrefs} />{/if}
       {:else if tab === 'remote'}
         <RemoteSection />

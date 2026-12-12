@@ -7,6 +7,8 @@ publishes a version's section as its release notes, so each heading is
 ## Unreleased
 
 - **Make a session's folder while choosing it.** New session's Choose… now opens UNCLI's own folder browser on the desktop too, as on the phone. There, New folder makes an empty folder and opens it. A folder set up as a folder template (Folder Templates 2.0, as BRUV uses) has Apply template beside its name. It asks for the template's values (a project's name, say), makes the new folder and opens it, ready to use.
+- **The plugin hub.** Settings → AI Providers lists the community's provider plugins from [uncli-cli-plugins](https://github.com/harvey-withington/uncli-cli-plugins). Each shows whether people have reported it working, and installs with one click, disabled until you enable it. Ten to start: Codex, GitHub Copilot CLI, Gemini CLI, Grok Build, OpenCode, Kilo Code, goose, Cursor Agent, Qwen Code and Cline. Under each plugin, It works and It doesn't work report how it went, Share to the hub sends yours, and Remove deletes it. Check for new plugins finds one you added by hand, without restarting.
+- **Plugins can install from archives and npm.** A plugin's CLI can come as a zip or tar.gz, or as an npm package run with UNCLI's own Node, every package pinned by a lockfile, with no install scripts.
 
 ## 0.20.0-alpha
 

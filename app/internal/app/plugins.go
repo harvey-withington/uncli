@@ -97,7 +97,7 @@ func (s *Service) enabledPlugins() map[string]string {
 }
 
 func (s *Service) plugin(id string) (*plugin, bool) {
-	for _, p := range s.plugins {
+	for _, p := range s.allPlugins() {
 		if p.id == id {
 			return p, true
 		}
@@ -145,6 +145,9 @@ func (s *Service) pluginInfo(p *plugin) *PluginInfo {
 				hosts[u.Host] = true
 			}
 		}
+	}
+	if p.m.Install.NPM != nil {
+		hosts["registry.npmjs.org"], hosts["nodejs.org (UNCLI's Node)"] = true, true
 	}
 	if l := p.m.Install.Latest; l != nil {
 		if u, err := url.Parse(l.URL); err == nil {
@@ -206,15 +209,98 @@ func (s *Service) setPluginEnabled(id, hash string) error {
 	return nil
 }
 
-// pluginAdapters builds the adapters for the plugins that loaded; their
-// CLIs only run while enabled.
-func (s *Service) pluginAdapters() []*cliProvider {
+// allCLIs and allPlugins are the providers' CLIs and the plugins as they
+// are now (ReloadPlugins changes them).
+func (s *Service) allCLIs() []*cliProvider {
+	s.provMu.RLock()
+	defer s.provMu.RUnlock()
+	return s.clis
+}
+
+func (s *Service) allPlugins() []*plugin {
+	s.provMu.RLock()
+	defer s.provMu.RUnlock()
+	return s.plugins
+}
+
+// builtinIDs are the built-in providers' ids, which plugins can't use: the
+// CLIs that aren't plugins.
+func (s *Service) builtinIDs() []string {
+	var ids []string
+	for _, c := range s.clis {
+		if _, ok := c.adapter.(*manifest.Adapter); !ok {
+			ids = append(ids, c.adapter.ID())
+		}
+	}
+	return ids
+}
+
+// otherAdapters are every provider's adapter but the first's, for the
+// session manager.
+func (s *Service) otherAdapters() []core.Adapter {
+	out := []core.Adapter{}
+	for _, c := range s.allCLIs()[1:] {
+		out = append(out, c.adapter)
+	}
+	return out
+}
+
+// ReloadPlugins reads the plugins folder again, so a plugin added, changed
+// or removed there (by hand or from the hub) counts without a restart. A
+// plugin whose manifest hasn't changed keeps its CLI as it was (its
+// sign-in check, its models); a changed one is a new CLI, and needs
+// enabling again as before. Sessions on a removed plugin keep their
+// pages and can't continue.
+func (s *Service) ReloadPlugins() []Provider {
+	s.provMu.Lock()
+	builtin := s.builtinIDs()
+	plugins := s.loadPlugins(builtin)
+	kept := map[string]*cliProvider{}
+	for _, c := range s.clis {
+		if a, ok := c.adapter.(*manifest.Adapter); ok {
+			if p, found := s.pluginIn(s.plugins, a.ID()); found {
+				kept[p.id+"\x00"+p.hash] = c
+			}
+		}
+	}
+	clis := []*cliProvider{}
+	for _, c := range s.clis {
+		if _, ok := c.adapter.(*manifest.Adapter); !ok {
+			clis = append(clis, c)
+		}
+	}
+	s.clis = append(clis, s.pluginAdapters(plugins, kept)...)
+	s.plugins = plugins
+	s.provMu.Unlock()
+	if s.Sessions != nil {
+		s.Sessions.SetOthers(s.otherAdapters())
+	}
+	return s.Providers()
+}
+
+func (s *Service) pluginIn(ps []*plugin, id string) (*plugin, bool) {
+	for _, p := range ps {
+		if p.id == id && p.err == nil {
+			return p, true
+		}
+	}
+	return nil, false
+}
+
+// pluginAdapters builds the adapters for the plugins that loaded (reusing
+// kept's, by id and hash); their CLIs only run while enabled.
+func (s *Service) pluginAdapters(plugins []*plugin, kept map[string]*cliProvider) []*cliProvider {
 	var out []*cliProvider
-	for _, p := range s.plugins {
+	for _, p := range plugins {
 		if p.err != nil {
 			continue
 		}
+		if c, ok := kept[p.id+"\x00"+p.hash]; ok {
+			out = append(out, c)
+			continue
+		}
 		inst := manifest.NewInstaller(p.m, filepath.Join(s.Paths.Cache, "cli", p.id))
+		inst.PluginDir, inst.NodeDir = p.folder, filepath.Join(s.Paths.Cache, "node")
 		a := manifest.New(p.m, inst, filepath.Join(s.Paths.Config, "provider-state", p.id), hookCommand())
 		id := p.id
 		a.Allowed = func() error { return s.pluginAllowed(id) }

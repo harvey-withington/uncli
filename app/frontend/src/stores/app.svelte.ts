@@ -3,7 +3,7 @@
 // session; this adds what only the app has: dialogs, search, the sidebar
 // and its pinned pages, Settings, updates, the theme file, and starting on
 // the session open last time.
-import { namesOf, parseRef, providerOf, type Backend, type CLIStatus, type Notice, type PinnedPage, type SearchHit, type SearchResult, type DeleteOptions, type CreateOptions, type Share, type Bootstrap } from '@uncli/chat/lib/api'
+import { namesOf, parseRef, providerOf, type Backend, type CLIStatus, type Notice, type PinnedPage, type SearchHit, type SearchResult, type DeleteOptions, type CreateOptions, type Share, type Bootstrap, type Provider } from '@uncli/chat/lib/api'
 import { loadSidebarWidth, saveSidebarWidth } from '@uncli/chat/lib/panels'
 import { loadLastSession, saveLastSession } from '@uncli/chat/lib/keep'
 import type { SearchRange } from '@uncli/chat/lib/search'
@@ -202,6 +202,13 @@ export class AppStore extends ChatStore {
 
   loadProviders(fresh = false) {
     return this.client.loadProviders(fresh)
+  }
+
+  // setProviders takes the providers as they are now (a plugin installed,
+  // removed or found), and their CLIs' status afresh.
+  setProviders(providers: Provider[]) {
+    this.patchBoot({ providers })
+    return this.loadProviders(true)
   }
 
   loadContainers() {

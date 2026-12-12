@@ -31,8 +31,13 @@ type Installer struct {
 	GOOS   string // detected when empty
 	GOARCH string
 	Client *http.Client
+	// For npm plugins: the plugin's folder (its lockfile) and where UNCLI
+	// keeps its Node (node.go).
+	PluginDir string
+	NodeDir   string
 
-	mu sync.Mutex
+	nodeBuilds map[string]Build // tests: Node's builds instead of nodejs.org's
+	mu         sync.Mutex
 }
 
 func NewInstaller(m *Manifest, dir string) *Installer {
@@ -62,6 +67,10 @@ func (i *Installer) Path(version string) (string, bool) {
 		return "", false
 	}
 	p := i.binPath(version)
+	// From an archive: the program's place in it, kept when it was unpacked.
+	if rel, err := os.ReadFile(filepath.Join(i.Dir, version, programFile)); err == nil && archivePath(string(rel)) {
+		p = filepath.Join(i.Dir, version, filepath.FromSlash(string(rel)))
+	}
 	st, err := os.Stat(p)
 	return p, err == nil && st.Mode().IsRegular()
 }
@@ -128,7 +137,7 @@ func (i *Installer) latest(ctx context.Context) (string, Build, error) {
 
 // Channels reports the latest build; with no release manifest, the pinned.
 func (i *Installer) Channels(ctx context.Context) (map[string]string, error) {
-	if i.M.Install.Latest == nil {
+	if i.M.Install.Latest == nil || i.M.Install.NPM != nil {
 		return map[string]string{"stable": i.Pinned(), "latest": i.Pinned()}, nil
 	}
 	v, _, err := i.latest(ctx)
@@ -165,6 +174,9 @@ func (i *Installer) Ensure(ctx context.Context, version string, progress func(do
 	defer i.mu.Unlock()
 	if p, ok := i.Path(version); ok {
 		return p, nil
+	}
+	if i.M.Install.NPM != nil {
+		return i.ensureNPM(ctx, version, progress)
 	}
 	b, err := i.build(ctx, version)
 	if err != nil {
@@ -203,6 +215,9 @@ func (i *Installer) Ensure(ctx context.Context, version string, progress func(do
 	if got := hex.EncodeToString(h.Sum(nil)); !strings.EqualFold(got, want) {
 		return "", errors.New("download: checksum does not match")
 	}
+	if kind := b.archive(); kind != "" {
+		return i.unpackBuild(kind, tmp.Name(), version, b.Path)
+	}
 	if err := os.Chmod(tmp.Name(), 0o755); err != nil {
 		return "", err
 	}
@@ -211,6 +226,37 @@ func (i *Installer) Ensure(ctx context.Context, version string, progress func(do
 		return "", err
 	}
 	return final, nil
+}
+
+// unpackBuild unpacks a checked archive into the version's folder (afresh:
+// what an unfinished unpacking left goes first), and keeps where the
+// program is.
+func (i *Installer) unpackBuild(kind, archive, version, program string) (string, error) {
+	dir := filepath.Join(i.Dir, version)
+	tmp, err := os.MkdirTemp(i.Dir, "unpack-*")
+	if err != nil {
+		return "", err
+	}
+	defer os.RemoveAll(tmp)
+	if err := unpack(kind, archive, tmp); err != nil {
+		return "", err
+	}
+	p := filepath.Join(tmp, filepath.FromSlash(program))
+	if st, err := os.Stat(p); err != nil || !st.Mode().IsRegular() {
+		return "", fmt.Errorf("the archive has no %s", program)
+	}
+	if err := os.WriteFile(filepath.Join(tmp, programFile), []byte(program), 0o644); err != nil {
+		return "", err
+	}
+	// The version's folder (holding the download, unpacked by now) is
+	// replaced whole.
+	if err := os.RemoveAll(dir); err != nil {
+		return "", err
+	}
+	if err := os.Rename(tmp, dir); err != nil {
+		return "", err
+	}
+	return filepath.Join(dir, filepath.FromSlash(program)), nil
 }
 
 type progressWriter struct {

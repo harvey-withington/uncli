@@ -77,6 +77,36 @@ install:
     sha512: sha512
 ```
 
+A build can be an **archive** (zip or tar.gz) holding the program and its
+files: say so with `archive`, or let the URL's `.zip`, `.tar.gz` or `.tgz`
+say it, and name the program in it with `path` (forward slashes). The
+archive is unpacked whole into UNCLI's cache.
+
+```yaml
+      windows/amd64:
+        url: https://…/goose-x86_64-pc-windows-msvc.zip
+        sha256: …
+        path: goose-package/goose.exe
+```
+
+A CLI that ships only on **npm** names its package, the program in it, and
+the sha256 of the plugin's `package-lock.json` (beside the manifest)
+instead of `builds`. UNCLI installs the pinned version with `npm ci
+--ignore-scripts` and runs the program with its own Node, so every package
+is the one the lockfile pins and no install script runs. `status` and
+`launch` arguments go to the program. `uncli-plugin lock <plugin folder>`
+makes the lockfile and fills in `lock`.
+
+```yaml
+install:
+  pinned: 2.14.0
+  binary: codex-acp
+  npm:
+    package: "@agentclientprotocol/codex-acp"
+    script: dist/index.js
+    lock: b0801448…
+```
+
 ### env, state
 
 `env` is set for every run; use it to stop the CLI updating itself. `state:
@@ -259,7 +289,40 @@ acp:
 ```
 
 `app/testdata/providers/grok/provider.yaml` is the complete Grok Build
-plugin; copy that folder to the config folder's `providers/grok` to use it.
+plugin. The plugin hub has it, so Settings installs it.
+
+## The plugin hub
+
+The hub ([uncli-cli-plugins](https://github.com/harvey-withington/uncli-cli-plugins),
+decision 0039) is the community's plugins, which Settings → AI Providers
+lists and installs. A plugin there is a folder named after its id: its
+`provider.yaml`, a `plugin.json` (`description`, `homepage`, `maintainers`,
+and `reports`, which the hub's bot keeps), and an npm plugin's
+`package-lock.json`.
+
+Its status comes from reports, for the manifest as it is (its hash):
+**tested** once someone says it works, **broken** when the newest report
+says it doesn't, **untested** until then.
+
+To share a plugin, from UNCLI:
+
+1. Put its folder in the config folder's `providers`, and press **Check for
+   new plugins** in Settings → AI Providers.
+2. Enable it and try a session.
+3. Press **Share to the hub** under it. The hub's submission form opens on
+   GitHub with the manifest filled in; say what the CLI is and submit it.
+
+A bot checks the manifest as UNCLI would load it, makes an npm plugin's
+lockfile, and opens a pull request for a maintainer, or comments with what
+to fix. **It works** and **It doesn't work** open a report the same way.
+
+`uncli-plugin` (`app/cmd/uncli-plugin`) is the hub's tooling, and works
+locally too:
+
+```
+go run github.com/harvey-withington/uncli/app/cmd/uncli-plugin@main check <plugins folder>
+go run github.com/harvey-withington/uncli/app/cmd/uncli-plugin@main lock <plugin folder>
+```
 
 ## Testing a plugin
 

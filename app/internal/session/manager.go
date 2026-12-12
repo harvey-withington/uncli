@@ -145,12 +145,28 @@ func (m *Manager) adapterNamed(id string) (core.Adapter, error) {
 	if id == "" || id == m.d.Adapter.ID() {
 		return m.d.Adapter, nil
 	}
-	for _, a := range m.d.Others {
+	for _, a := range m.others() {
 		if a.ID() == id {
 			return a, nil
 		}
 	}
 	return nil, fmt.Errorf("no AI provider %q", id)
+}
+
+// others are the providers' adapters but the first's, as they are now.
+func (m *Manager) others() []core.Adapter {
+	m.othersMu.RLock()
+	defer m.othersMu.RUnlock()
+	return m.d.Others
+}
+
+// SetOthers changes the providers' adapters but the first's, when plugins
+// are installed or removed. A session's next start uses its provider's
+// adapter as it is then; one whose provider has gone can't start.
+func (m *Manager) SetOthers(others []core.Adapter) {
+	m.othersMu.Lock()
+	m.d.Others = others
+	m.othersMu.Unlock()
 }
 
 // adapterOf is the adapter a session runs on. One whose provider this UNCLI
@@ -166,7 +182,8 @@ func (m *Manager) adapterOf(rec store.Session) core.Adapter {
 var ErrNoCLI = errors.New("the CLI is not installed yet")
 
 type Manager struct {
-	d Deps
+	d        Deps
+	othersMu sync.RWMutex // d.Others (SetOthers)
 
 	mu       sync.Mutex
 	sessions map[string]*Session

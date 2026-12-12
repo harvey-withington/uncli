@@ -53,7 +53,7 @@ func loadProviders(defaults fs.FS) ([]Provider, error) {
 // first, with the names providers.yaml gives them.
 func (s *Service) Providers() []Provider {
 	out := []Provider{}
-	for _, c := range s.clis {
+	for _, c := range s.allCLIs() {
 		id := c.adapter.ID()
 		if _, ok := c.adapter.(*manifest.Adapter); ok {
 			continue // a plugin: listed below, with what Settings shows about it
@@ -67,7 +67,7 @@ func (s *Service) Providers() []Provider {
 		p.Capabilities = c.adapter.Capabilities()
 		out = append(out, p)
 	}
-	for _, p := range s.plugins {
+	for _, p := range s.allPlugins() {
 		out = append(out, s.pluginProvider(p))
 	}
 	return out

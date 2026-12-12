@@ -89,6 +89,21 @@ func (a *API) EnablePlugin(id, hash string) error { return a.svc.EnablePlugin(id
 
 func (a *API) DisablePlugin(id string) error { return a.svc.DisablePlugin(id) }
 
+// ReloadPlugins looks at the plugins folder again (Check for new plugins).
+func (a *API) ReloadPlugins() []Provider { return a.svc.ReloadPlugins() }
+
+// The plugin hub (hub.go): its plugins, installing and removing them, and
+// the hub's forms for sharing one and saying how one went.
+func (a *API) PluginHub(refresh bool) HubListing { return a.svc.PluginHub(a.ctx(), refresh) }
+func (a *API) InstallHubPlugin(id string) ([]Provider, error) {
+	return a.svc.InstallHubPlugin(id)
+}
+func (a *API) RemovePlugin(id string) ([]Provider, error) { return a.svc.RemovePlugin(id) }
+func (a *API) PluginShareURL(id string) (string, error)   { return a.svc.PluginShareURL(id) }
+func (a *API) PluginReportURL(id string, works bool) (string, error) {
+	return a.svc.PluginReportURL(id, works)
+}
+
 // CreateSession creates a session; the choices made are remembered for the
 // next new-session dialog and returned with it.
 func (a *API) CreateSession(profileID, workdir, model, container, provider string, shares []string) (CreatedSession, error) {

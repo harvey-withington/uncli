@@ -690,6 +690,36 @@ export interface PluginInfo {
   error?: string // why it can't be used
 }
 
+// The plugin hub (decision 0039): the community repository of provider
+// plugins, as UNCLI last read it.
+export interface HubListing {
+  repo: string // its GitHub page
+  plugins: HubPlugin[]
+  fetched?: string // when it was last read from the hub (RFC 3339); absent: UNCLI's own copy
+  error?: string // why the last refresh failed
+}
+
+export type HubStatus = 'tested' | 'untested' | 'broken'
+
+// A plugin in the hub, and how it stands here: '' not installed, 'same' as
+// the hub has it, 'update' the hub has a newer one, 'edited' changed here
+// since, 'local' a plugin of the same id that didn't come from the hub.
+export interface HubPlugin {
+  id: string
+  name: string
+  description: string
+  homepage?: string
+  maintainers?: string[]
+  status: HubStatus
+  works: number // reports that it worked, as its manifest is now
+  broken: number // and that it didn't
+  cliVersion: string
+  protocol: string
+  install: 'download' | 'archive' | 'npm'
+  fits: boolean // it has a build for this computer
+  installed: '' | 'same' | 'update' | 'edited' | 'local'
+}
+
 // What the user picked last time in the new-session dialog: the type, and
 // per type the model and folder.
 export interface NewSessionChoices {
@@ -999,6 +1029,16 @@ export interface Backend {
   startDeviceSignIn(id: string): Promise<DeviceSignIn> // the link (already opened) and the code to approve; status follows by itself
   cancelDeviceSignIn(id: string): Promise<void>
   disablePlugin(id: string): Promise<void>
+  // Plugins: read the plugins folder again (one added by hand), the hub's
+  // list (refresh: read it from the hub afresh), install or update one from
+  // it (disabled until enabled), remove one, and the hub's forms filled in
+  // for sharing a plugin and reporting how it went.
+  reloadPlugins(): Promise<Provider[]>
+  pluginHub(refresh: boolean): Promise<HubListing>
+  installHubPlugin(id: string): Promise<Provider[]>
+  removePlugin(id: string): Promise<Provider[]>
+  pluginShareURL(id: string): Promise<string>
+  pluginReportURL(id: string, works: boolean): Promise<string>
   pickFolder(title: string): Promise<string>
   // container: a container profile id, "" for this machine; provider: an AI provider's id, "" for the first
   // shares: what it has of the user's own; null for its type's defaults.

@@ -10,6 +10,7 @@ const SERVER = 'deviant.tail2ebd58.ts.net:9871'
 const NOT_SESSION = [
   'subscribe', 'bootstrap', 'cliStatus', 'installCLI', 'signIn', 'submitLoginCode', 'cancelSignIn', 'setCLIVersion',
   'cliChannels', 'providerStatus', 'installProvider', 'setProviderVersion', 'providerChannels', 'enablePlugin',
+  'reloadPlugins', 'pluginHub', 'installHubPlugin', 'removePlugin', 'pluginShareURL', 'pluginReportURL',
   'disablePlugin', 'signInTerminal', 'revealCLI', 'startDeviceSignIn', 'cancelDeviceSignIn', 'pickFolder',
   'createSession', 'describePaths', 'describeAttachments', 'search', 'clipboardFiles', 'pinned', 'setPreferences', 'setResumeCutOff', 'setSmartBookmark', 'setAutoSummary',
   'setDecisionKey', 'hasDecisionKey', 'testDecisionModel', 'testNotification', 'usage', 'usageReport', 'updateStatus', 'checkForUpdates', 'installUpdate', 'containers',

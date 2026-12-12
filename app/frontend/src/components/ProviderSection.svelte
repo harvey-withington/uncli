@@ -6,6 +6,7 @@
   import Icon from '@uncli/chat/components/Icon.svelte'
   import CodeSignIn from '@uncli/chat/components/CodeSignIn.svelte'
   import LinkSignIn from './LinkSignIn.svelte'
+  import PluginActions from './PluginActions.svelte'
   import { useShell } from '@uncli/chat/lib/shell.svelte'
 
   const shell = useShell()
@@ -277,6 +278,7 @@
       <button class="btn small" onclick={disable}>{t('plugin.disable', names)}</button>
     </div>
   {/if}
+  {#if plugin}<PluginActions {provider} />{/if}
 
   {#if containers}
     <div id="settings-provider-containers" class="part">
