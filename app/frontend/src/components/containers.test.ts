@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import App from '../App.svelte'
-import { mockBackend } from '@uncli/client/mock'
+import { mockBackend } from '@goodegg/uncli-client/mock'
 import { openAt, useFolder } from './browse.testutil'
 
 async function openSettings(tab: string) {

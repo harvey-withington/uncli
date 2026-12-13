@@ -1,10 +1,10 @@
 <script lang="ts">
-  import type { Preferences } from '@uncli/chat/lib/api'
+  import type { Preferences } from '@goodegg/uncli-chat/lib/api'
   import { useApp } from '../lib/context'
-  import { relativeTime } from '@uncli/chat/lib/format'
-  import { t } from '@uncli/chat/lib/i18n.svelte'
-  import Icon from '@uncli/chat/components/Icon.svelte'
-  import { useShell } from '@uncli/chat/lib/shell.svelte'
+  import { relativeTime } from '@goodegg/uncli-chat/lib/format'
+  import { t } from '@goodegg/uncli-chat/lib/i18n.svelte'
+  import Icon from '@goodegg/uncli-chat/components/Icon.svelte'
+  import { useShell } from '@goodegg/uncli-chat/lib/shell.svelte'
 
   // Settings → Updates (decision 0025): the version this is, whether it
   // looks for newer releases by itself, Check now, and Update now when

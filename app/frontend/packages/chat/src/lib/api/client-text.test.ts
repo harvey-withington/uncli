@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CLIENT_TEXT } from '@uncli/client'
+import { CLIENT_TEXT } from '@goodegg/uncli-client'
 import en from '../../locales/en.json'
 
 describe('the client’s own messages', () => {

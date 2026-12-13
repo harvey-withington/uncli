@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { SessionView } from '@uncli/chat/lib/api'
+import type { SessionView } from '@goodegg/uncli-chat/lib/api'
 import { recentFolders, sameFolder } from './recentfolders'
 
 const s = (workdir: string, updatedAt: number, profileId = 'code') => ({ id: `s${updatedAt}`, workdir, updatedAt, profileId }) as SessionView

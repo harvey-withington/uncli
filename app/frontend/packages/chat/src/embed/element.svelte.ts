@@ -34,7 +34,7 @@
 // one card in the approval cards' place (lib/hostreview.ts), and resolves
 // with their answer.
 import { mount, unmount } from 'svelte'
-import { chatClient, setHostHeaders, type Backend, type SessionSnapshot } from '@uncli/client'
+import { chatClient, setHostHeaders, type Backend, type SessionSnapshot } from '@goodegg/uncli-client'
 import Chat from '../components/Chat.svelte'
 import { setHostText } from '../lib/i18n.svelte'
 import { keyedMemory } from '../lib/layoutmemory'

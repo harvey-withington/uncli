@@ -1,8 +1,8 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte'
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest'
 import App from '../App.svelte'
-import { combinedBackend, type Backend } from '@uncli/client'
-import { mockBackend } from '@uncli/client/mock'
+import { combinedBackend, type Backend } from '@goodegg/uncli-client'
+import { mockBackend } from '@goodegg/uncli-client/mock'
 
 // The window as the app runs it: this PC's mock, paired (?peers=on) with
 // workshop (online, sessions of its own) and studio (offline).

@@ -12,7 +12,7 @@
 // otherwise).
 // Events (composed): uncli-ready, uncli-select; detail: { session }.
 import { mount, unmount } from 'svelte'
-import { chatClient, type Backend } from '@uncli/client'
+import { chatClient, type Backend } from '@goodegg/uncli-client'
 import SessionList from '../components/SessionList.svelte'
 import { keyedMemory } from '../lib/layoutmemory'
 import { keepInMemory } from '../lib/storage'

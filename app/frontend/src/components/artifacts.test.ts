@@ -1,10 +1,10 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte'
 import { describe, expect, it, vi } from 'vitest'
 import { tick } from 'svelte'
-import { mockBackend } from '@uncli/client/mock'
+import { mockBackend } from '@goodegg/uncli-client/mock'
 import { APP_CONTEXT } from '../lib/context'
 import { AppStore } from '../stores/app.svelte'
-import SessionPane from '@uncli/chat/components/SessionPane.svelte'
+import SessionPane from '@goodegg/uncli-chat/components/SessionPane.svelte'
 
 async function chat() {
   localStorage.clear()

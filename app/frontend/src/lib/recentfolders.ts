@@ -3,7 +3,7 @@
 // each. Sessions in a fresh folder of their own (Chat's scratch) aren't
 // projects, so they're left out. Each shows by its name; two with the same
 // name show their parent folder too. The full path is the tooltip.
-import type { SessionView } from '@uncli/chat/lib/api'
+import type { SessionView } from '@goodegg/uncli-chat/lib/api'
 
 export interface RecentFolder {
   path: string

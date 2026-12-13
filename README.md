@@ -245,7 +245,7 @@ npm run test:e2e          # real app and CLI on Windows, driven in headless Edge
 npm run website           # landing page on http://localhost:5180
 npm run notices           # regenerate THIRD-PARTY-NOTICES.md after changing dependencies
 npm run release           # build a release into dist/ (needs RELEASE_VERSION and NSIS)
-npm run set-version -- 1.0.0-alpha  # give @uncli/client and @uncli/chat the release's version
+npm run set-version -- 1.0.0-alpha  # give @goodegg/uncli-client and @goodegg/uncli-chat the release's version
 npm run install-build     # install the built installer on this PC and start UNCLI again, even from a session (app/internal/update/install-build.ps1)
 ```
 

@@ -1,8 +1,8 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte'
 import { afterEach, describe, expect, it } from 'vitest'
 import App from '../App.svelte'
-import { combinedBackend } from '@uncli/client'
-import { mockBackend } from '@uncli/client/mock'
+import { combinedBackend } from '@goodegg/uncli-client'
+import { mockBackend } from '@goodegg/uncli-client/mock'
 
 // The new session dialog's recent folders (lib/recentfolders): the
 // folders its place's sessions used last, by name, the path as tooltip.

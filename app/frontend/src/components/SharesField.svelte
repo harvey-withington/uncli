@@ -1,10 +1,10 @@
 <script lang="ts">
   // New session → what an isolated session type can use of the user's own
   // (decision 0016): a checkbox for each, and what it costs.
-  import type { Share } from '@uncli/chat/lib/api'
-  import { t } from '@uncli/chat/lib/i18n.svelte'
-  import type { ProviderNames } from '@uncli/chat/lib/api'
-  import { toggled } from '@uncli/chat/lib/shares'
+  import type { Share } from '@goodegg/uncli-chat/lib/api'
+  import { t } from '@goodegg/uncli-chat/lib/i18n.svelte'
+  import type { ProviderNames } from '@goodegg/uncli-chat/lib/api'
+  import { toggled } from '@goodegg/uncli-chat/lib/shares'
 
   let { shareable, shares = $bindable(), names }: { shareable: Share[]; shares: Share[]; names: ProviderNames } = $props()
 </script>

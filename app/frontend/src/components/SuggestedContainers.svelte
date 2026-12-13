@@ -1,9 +1,9 @@
 <script lang="ts">
-  import type { SuggestedContainer, Suggestions } from '@uncli/chat/lib/api'
+  import type { SuggestedContainer, Suggestions } from '@goodegg/uncli-chat/lib/api'
   import { useApp } from '../lib/context'
   import { thisPC, type Place } from '../stores/place.svelte'
-  import { t } from '@uncli/chat/lib/i18n.svelte'
-  import Icon from '@uncli/chat/components/Icon.svelte'
+  import { t } from '@goodegg/uncli-chat/lib/i18n.svelte'
+  import Icon from '@goodegg/uncli-chat/components/Icon.svelte'
 
   // The containers a session folder's repository suggests in .uncli
   // (decision 0028), in the new session dialog: Import for a new one, Sync

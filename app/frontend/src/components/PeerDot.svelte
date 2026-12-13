@@ -1,7 +1,7 @@
 <script lang="ts">
   // A paired server's connection as a dot: green online, amber connecting,
   // red unpaired, grey offline. The words go beside it or in a title.
-  import type { PeerState } from '@uncli/chat/lib/api'
+  import type { PeerState } from '@goodegg/uncli-chat/lib/api'
 
   let { state, size = 7 }: { state: PeerState['state']; size?: number } = $props()
 </script>

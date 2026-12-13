@@ -1,9 +1,9 @@
 <script lang="ts">
-  import type { NotifySetting, Preferences } from '@uncli/chat/lib/api'
+  import type { NotifySetting, Preferences } from '@goodegg/uncli-chat/lib/api'
   import { useApp } from '../lib/context'
-  import { t } from '@uncli/chat/lib/i18n.svelte'
-  import Icon from '@uncli/chat/components/Icon.svelte'
-  import { useShell } from '@uncli/chat/lib/shell.svelte'
+  import { t } from '@goodegg/uncli-chat/lib/i18n.svelte'
+  import Icon from '@goodegg/uncli-chat/components/Icon.svelte'
+  import { useShell } from '@goodegg/uncli-chat/lib/shell.svelte'
 
   const shell = useShell()
 

@@ -1,7 +1,7 @@
 // Picking folders in tests: New session browses for them (FolderBrowser).
 import { fireEvent, screen, waitFor } from '@testing-library/svelte'
 import { expect, vi } from 'vitest'
-import type { Backend } from '@uncli/chat/lib/api'
+import type { Backend } from '@goodegg/uncli-chat/lib/api'
 
 // openAt has the folder browser open at each path in turn, whatever it
 // asks for, so useFolder then picks it.

@@ -19,7 +19,7 @@ node_modules/
 **/frontend/dist/*
 !**/frontend/dist/.gitkeep
 **/frontend/dist-embed/
-**/frontend/packages/chat/dist/
+**/frontend/packages/*/dist/
 .svelte-kit/
 .vite/
 

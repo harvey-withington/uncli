@@ -1,14 +1,14 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte'
 import { describe, expect, it, vi } from 'vitest'
-import { mockBackend } from '@uncli/client/mock'
+import { mockBackend } from '@goodegg/uncli-client/mock'
 import { APP_CONTEXT } from '../lib/context'
 import { AppStore } from '../stores/app.svelte'
-import SessionPane from '@uncli/chat/components/SessionPane.svelte'
+import SessionPane from '@goodegg/uncli-chat/components/SessionPane.svelte'
 
 // Mermaid needs a real layout engine, which jsdom hasn't: a stand-in draws
 // a flowchart and refuses anything else, as Mermaid would.
-vi.mock('@uncli/chat/lib/mermaid', async real => ({
-  ...(await real<typeof import('@uncli/chat/lib/mermaid')>()),
+vi.mock('@goodegg/uncli-chat/lib/mermaid', async real => ({
+  ...(await real<typeof import('@goodegg/uncli-chat/lib/mermaid')>()),
   renderMermaid: async (src: string) => {
     if (!src.startsWith('flowchart')) throw new Error('Parse error on line 1:\nnot a diagram')
     return '<svg viewBox="0 0 400 100"><text>scan</text></svg>'

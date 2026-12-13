@@ -2,7 +2,7 @@
 // notifications from UNCLI, and turning them on and off. The browser's
 // subscription goes to the server, which pushes to it when a session
 // needs approval or finishes; the service worker (m/public/sw.js) shows it.
-import type { Backend, PushSubscriptionInfo } from '@uncli/chat/lib/api'
+import type { Backend, PushSubscriptionInfo } from '@goodegg/uncli-chat/lib/api'
 
 // noService: the browser has the API but no push service behind it (the
 // Meta Quest's), found only when subscribing fails.

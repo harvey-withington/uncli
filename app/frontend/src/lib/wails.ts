@@ -1,4 +1,4 @@
-import { peerBackend, withServer, type Backend, type Bridge, type Handlers, type PeerState } from '@uncli/client'
+import { peerBackend, withServer, type Backend, type Bridge, type Handlers, type PeerState } from '@goodegg/uncli-client'
 
 // The Wails runtime injects window.go (bound methods) and window.runtime
 // (events, clipboard). We call them directly rather than through generated

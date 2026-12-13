@@ -1,11 +1,11 @@
 <script lang="ts">
-  import { useShell } from '@uncli/chat/lib/shell.svelte'
-  import type { PeerState } from '@uncli/chat/lib/api'
+  import { useShell } from '@goodegg/uncli-chat/lib/shell.svelte'
+  import type { PeerState } from '@goodegg/uncli-chat/lib/api'
   import { useApp } from '../lib/context'
-  import { relativeTime } from '@uncli/chat/lib/format'
-  import { t } from '@uncli/chat/lib/i18n.svelte'
-  import { peerStatus } from '@uncli/chat/lib/servers'
-  import Icon from '@uncli/chat/components/Icon.svelte'
+  import { relativeTime } from '@goodegg/uncli-chat/lib/format'
+  import { t } from '@goodegg/uncli-chat/lib/i18n.svelte'
+  import { peerStatus } from '@goodegg/uncli-chat/lib/servers'
+  import Icon from '@goodegg/uncli-chat/components/Icon.svelte'
   import PeerDot from './PeerDot.svelte'
 
   // Settings → Remote servers → the paired servers (decision 0031): each

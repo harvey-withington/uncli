@@ -22,7 +22,7 @@ break (`internal/core/seams_test.go` enforces the first two):
 - Only `internal/bridge` imports Wails. Everything the UI calls lives in
   `internal/app`, which a different bridge (an HTTP server, say) can reuse.
 - The UI never parses provider JSON: it sees UNCLI's events and pages
-  through the `Backend` interface in `@uncli/client`
+  through the `Backend` interface in `@goodegg/uncli-client`
   (`frontend/packages/client`, decision 0026), which the chat
   (`frontend/packages/chat`) and the app import through the chat's
   `lib/api`. Provider details stay in the adapter. The client imports

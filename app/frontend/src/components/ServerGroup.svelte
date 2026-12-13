@@ -3,9 +3,9 @@
   // SessionGroup with its status dot. A server that can't be reached keeps
   // its heading and says why; one that no longer accepts this PC says so,
   // with Settings to pair again.
-  import type { ServerGroup } from '@uncli/chat/lib/servers'
-  import { peerStatus } from '@uncli/chat/lib/servers'
-  import { t } from '@uncli/chat/lib/i18n.svelte'
+  import type { ServerGroup } from '@goodegg/uncli-chat/lib/servers'
+  import { peerStatus } from '@goodegg/uncli-chat/lib/servers'
+  import { t } from '@goodegg/uncli-chat/lib/i18n.svelte'
   import { useApp } from '../lib/context'
   import SessionGroup from './SessionGroup.svelte'
 

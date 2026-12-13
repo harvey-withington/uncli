@@ -4,9 +4,9 @@
 // ?mock=never pick a starting scenario for the mock (?peers=on pairs it
 // with two servers). Either way the window shows this PC's sessions and
 // its paired servers' (decision 0031).
-import { combinedBackend } from '@uncli/client'
-import { mockBackend } from '@uncli/client/mock'
-import type { Backend } from '@uncli/chat/lib/api'
+import { combinedBackend } from '@goodegg/uncli-client'
+import { mockBackend } from '@goodegg/uncli-client/mock'
+import type { Backend } from '@goodegg/uncli-chat/lib/api'
 import { hasWails, wailsBackend } from './wails'
 
 export function createBackend(): Backend {

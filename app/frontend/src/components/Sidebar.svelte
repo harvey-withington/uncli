@@ -1,18 +1,18 @@
 <script lang="ts">
   import { useApp } from '../lib/context'
-  import { t } from '@uncli/chat/lib/i18n.svelte'
+  import { t } from '@goodegg/uncli-chat/lib/i18n.svelte'
   import { theme, cycleTheme } from '../lib/theme.svelte'
-  import Icon from '@uncli/chat/components/Icon.svelte'
+  import Icon from '@goodegg/uncli-chat/components/Icon.svelte'
   import PinnedList from './PinnedList.svelte'
-  import ResizeHandle from '@uncli/chat/components/ResizeHandle.svelte'
+  import ResizeHandle from '@goodegg/uncli-chat/components/ResizeHandle.svelte'
   import SearchPanel from './SearchPanel.svelte'
   import ServerGroup from './ServerGroup.svelte'
   import SessionGroup from './SessionGroup.svelte'
   import UpdateNotice from './UpdateNotice.svelte'
   import AdminNotice from './AdminNotice.svelte'
-  import { SIDEBAR_MAX, SIDEBAR_MIN } from '@uncli/chat/lib/panels'
-  import { groupSessions } from '@uncli/chat/lib/servers'
-  import { LOCAL } from '@uncli/chat/lib/api'
+  import { SIDEBAR_MAX, SIDEBAR_MIN } from '@goodegg/uncli-chat/lib/panels'
+  import { groupSessions } from '@goodegg/uncli-chat/lib/servers'
+  import { LOCAL } from '@goodegg/uncli-chat/lib/api'
 
   const app = useApp()
   // The tab that needs the user, if any: the dot opens Settings there.

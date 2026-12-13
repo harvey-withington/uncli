@@ -1,9 +1,17 @@
 {
-  "name": "@uncli/chat",
+  "name": "@goodegg/uncli-chat",
   "version": "0.20.0-alpha",
   "description": "UNCLI's chat: the Svelte components, the <uncli-chat> and <uncli-session-list> elements, and the ChatStore they run on.",
   "license": "MIT",
-  "private": true,
+  "author": "Good Egg Software",
+  "homepage": "https://github.com/harvey-withington/uncli/blob/main/docs/EMBEDDING.md",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/harvey-withington/uncli.git",
+    "directory": "app/frontend/packages/chat"
+  },
+  "bugs": "https://github.com/harvey-withington/uncli/issues",
+  "keywords": ["uncli", "ai", "cli", "chat", "coding-agent", "web-component", "custom-element", "svelte"],
   "type": "module",
   "sideEffects": [
     "**/*.css",
@@ -20,7 +28,7 @@
     "./*": "./src/*"
   },
   "dependencies": {
-    "@uncli/client": "0.20.0-alpha",
+    "@goodegg/uncli-client": "0.20.0-alpha",
     "dompurify": "^3.4.17",
     "lucide-svelte": "^1.0.1",
     "markdown-it": "^15.0.2",
@@ -34,6 +42,9 @@
     "src",
     "dist",
     "element.d.ts",
-    "!**/*.test.ts"
-  ]
+    "!**/*.test.*"
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
 }

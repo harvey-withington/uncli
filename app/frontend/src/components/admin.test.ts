@@ -1,8 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/svelte'
 import { afterEach, describe, expect, it } from 'vitest'
 import App from '../App.svelte'
-import { serverKey, withServer } from '@uncli/chat/lib/api'
-import { mockBackend } from '@uncli/client/mock'
+import { serverKey, withServer } from '@goodegg/uncli-chat/lib/api'
+import { mockBackend } from '@goodegg/uncli-client/mock'
 import MobileApp from '../mobile/MobileApp.svelte'
 
 // UNCLI running as administrator (AdminNotice): ?admin on the browser mock.

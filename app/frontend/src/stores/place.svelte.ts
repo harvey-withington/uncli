@@ -1,7 +1,7 @@
 // Where a new session runs (decision 0031): this PC, or a paired server.
 // Each has its own profiles, providers, models and containers; New session
 // reads them from the place chosen, and starts the session there.
-import { LOCAL, namesOf, providerOf, type Backend, type Bootstrap, type CLIStatus, type ContainersInfo, type ModelInfo, type ProviderNames } from '@uncli/chat/lib/api'
+import { LOCAL, namesOf, providerOf, type Backend, type Bootstrap, type CLIStatus, type ContainersInfo, type ModelInfo, type ProviderNames } from '@goodegg/uncli-chat/lib/api'
 import type { AppStore } from './app.svelte'
 
 export interface Place {

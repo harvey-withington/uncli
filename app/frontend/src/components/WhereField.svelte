@@ -3,10 +3,10 @@
   // server that isn't connected is listed, not chosen, with why. Without
   // paired servers it says where to add one.
   import { useApp } from '../lib/context'
-  import { t } from '@uncli/chat/lib/i18n.svelte'
-  import { LOCAL } from '@uncli/chat/lib/api'
-  import { peerStatus } from '@uncli/chat/lib/servers'
-  import Icon from '@uncli/chat/components/Icon.svelte'
+  import { t } from '@goodegg/uncli-chat/lib/i18n.svelte'
+  import { LOCAL } from '@goodegg/uncli-chat/lib/api'
+  import { peerStatus } from '@goodegg/uncli-chat/lib/servers'
+  import Icon from '@goodegg/uncli-chat/components/Icon.svelte'
 
   interface Props {
     where: string

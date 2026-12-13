@@ -1,8 +1,8 @@
-// Types for @uncli/chat/element, the built <uncli-chat> and
+// Types for @goodegg/uncli-chat/element, the built <uncli-chat> and
 // <uncli-session-list> (decisions 0026 and 0027), for TypeScript hosts. The
 // element is plain JavaScript with Svelte inside; these describe only what
 // a host uses. Kept in step with src/embed by embed/types.test.ts.
-import type { Backend, ChatClient } from '@uncli/client'
+import type { Backend, ChatClient } from '@goodegg/uncli-client'
 
 // A host's own controls in the message box (src/lib/composercontrols.ts).
 export type Tone = 'accent' | 'success' | 'warning' | 'danger' | 'muted'

@@ -1,9 +1,9 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte'
 import { describe, expect, it, vi } from 'vitest'
-import { mockBackend } from '@uncli/client/mock'
+import { mockBackend } from '@goodegg/uncli-client/mock'
 import { CHAT_CONTEXT } from '../lib/context'
-import { ChatStore } from '@uncli/chat/stores/chat.svelte'
-import SessionPane from '@uncli/chat/components/SessionPane.svelte'
+import { ChatStore } from '@goodegg/uncli-chat/stores/chat.svelte'
+import SessionPane from '@goodegg/uncli-chat/components/SessionPane.svelte'
 
 // The chat without the app (decision 0026): a session view with only a
 // ChatStore, as an embedded element will have.

@@ -2,7 +2,7 @@
 // server, decision 0031): whether each is collapsed, whether its archived
 // sessions are hidden, and whether its Archived list is open. Remembered
 // between runs, by the group's key (LOCAL or the server's).
-import { store } from '@uncli/chat/lib/storage'
+import { store } from '@goodegg/uncli-chat/lib/storage'
 
 export interface GroupState {
   collapsed?: boolean // the whole group folded under its heading

@@ -2,9 +2,9 @@
   // A list of sessions in the sidebar. Sortable, its sessions are dragged
   // (or moved with Alt+arrows) among themselves: one server's, since each
   // keeps its own order (decision 0031).
-  import type { SessionView } from '@uncli/chat/lib/api'
-  import { dragSort } from '@uncli/chat/lib/actions'
-  import SessionItem from '@uncli/chat/components/SessionItem.svelte'
+  import type { SessionView } from '@goodegg/uncli-chat/lib/api'
+  import { dragSort } from '@goodegg/uncli-chat/lib/actions'
+  import SessionItem from '@goodegg/uncli-chat/components/SessionItem.svelte'
   import { useApp } from '../lib/context'
 
   interface Props {

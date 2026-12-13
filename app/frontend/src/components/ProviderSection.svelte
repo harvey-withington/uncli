@@ -1,12 +1,12 @@
 <script lang="ts">
-  import type { CLIStatus, Provider } from '@uncli/chat/lib/api'
+  import type { CLIStatus, Provider } from '@goodegg/uncli-chat/lib/api'
   import { useApp } from '../lib/context'
-  import { t } from '@uncli/chat/lib/i18n.svelte'
-  import { namesOf } from '@uncli/chat/lib/api'
-  import Icon from '@uncli/chat/components/Icon.svelte'
-  import CodeSignIn from '@uncli/chat/components/CodeSignIn.svelte'
+  import { t } from '@goodegg/uncli-chat/lib/i18n.svelte'
+  import { namesOf } from '@goodegg/uncli-chat/lib/api'
+  import Icon from '@goodegg/uncli-chat/components/Icon.svelte'
+  import CodeSignIn from '@goodegg/uncli-chat/components/CodeSignIn.svelte'
   import LinkSignIn from './LinkSignIn.svelte'
-  import { useShell } from '@uncli/chat/lib/shell.svelte'
+  import { useShell } from '@goodegg/uncli-chat/lib/shell.svelte'
 
   const shell = useShell()
 

@@ -1,7 +1,7 @@
 // Containers a repository suggests in .uncli (decision 0028): what the
 // import form starts from, and what it says reaches outside the container
 // as the user changes it.
-import type { ContainerProfile, StepRisks, SuggestedContainer } from '@uncli/chat/lib/api'
+import type { ContainerProfile, StepRisks, SuggestedContainer } from '@goodegg/uncli-chat/lib/api'
 
 export type Reach = SuggestedContainer['reaches'][number]
 

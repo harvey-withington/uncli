@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-// @uncli/client stands alone (decision 0026): nothing from the app, and no
+// @goodegg/uncli-client stands alone (decision 0026): nothing from the app, and no
 // Svelte, so any stack can use it.
 const ROOT = join(import.meta.dirname)
 
@@ -12,7 +12,7 @@ function sources(dir: string): string[] {
   )
 }
 
-describe('@uncli/client', () => {
+describe('@goodegg/uncli-client', () => {
   it('imports nothing from outside the package, and no Svelte', () => {
     const bad: string[] = []
     for (const file of sources(ROOT)) {

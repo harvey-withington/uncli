@@ -2,7 +2,7 @@
 // that adopts UNCLI's theme read as :host (one stylesheet shared by all of
 // them), the host page's font for UNCLI's text, and UNCLI's scheme
 // attribute from its own scheme attribute.
-import { mountedBackend, type Backend } from '@uncli/client'
+import { mountedBackend, type Backend } from '@goodegg/uncli-client'
 import themeCss from '../styles/theme.css?inline'
 import { shadowCss } from './shadow'
 

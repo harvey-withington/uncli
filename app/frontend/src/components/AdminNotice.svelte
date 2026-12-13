@@ -1,7 +1,7 @@
 <script lang="ts">
   import { useApp } from '../lib/context'
-  import { t } from '@uncli/chat/lib/i18n.svelte'
-  import Icon from '@uncli/chat/components/Icon.svelte'
+  import { t } from '@goodegg/uncli-chat/lib/i18n.svelte'
+  import Icon from '@goodegg/uncli-chat/components/Icon.svelte'
 
   // UNCLI running with administrator rights ("Run as administrator", or
   // started by an installer that was), which it never needs: everything it

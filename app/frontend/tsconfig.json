@@ -16,7 +16,13 @@
       "@testing-library/jest-dom"
     ],
     "paths": {
-      "@uncli/chat/*": [
+      "@goodegg/uncli-client": [
+        "./packages/client/src/index.ts"
+      ],
+      "@goodegg/uncli-client/mock": [
+        "./packages/client/src/mock/index.ts"
+      ],
+      "@goodegg/uncli-chat/*": [
         "./packages/chat/src/*"
       ]
     }

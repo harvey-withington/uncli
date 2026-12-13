@@ -1,8 +1,8 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte'
 import { describe, expect, it, vi } from 'vitest'
 import App from '../App.svelte'
-import { combinedBackend } from '@uncli/client'
-import { mockBackend } from '@uncli/client/mock'
+import { combinedBackend } from '@goodegg/uncli-client'
+import { mockBackend } from '@goodegg/uncli-client/mock'
 
 describe('A turn whose sign-in failed', () => {
   it('signs in again right there, then sends the question again', async () => {

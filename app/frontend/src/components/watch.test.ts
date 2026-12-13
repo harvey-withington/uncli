@@ -1,13 +1,13 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte'
 import { describe, expect, it, vi } from 'vitest'
 import { tick } from 'svelte'
-import { mockBackend } from '@uncli/client/mock'
+import { mockBackend } from '@goodegg/uncli-client/mock'
 import { commands } from '../lib/commands'
 import { APP_CONTEXT } from '../lib/context'
-import { loadWatched } from '@uncli/chat/lib/watched'
+import { loadWatched } from '@goodegg/uncli-chat/lib/watched'
 import { AppStore } from '../stores/app.svelte'
-import FilesStrip from '@uncli/chat/components/FilesStrip.svelte'
-import SessionPane from '@uncli/chat/components/SessionPane.svelte'
+import FilesStrip from '@goodegg/uncli-chat/components/FilesStrip.svelte'
+import SessionPane from '@goodegg/uncli-chat/components/SessionPane.svelte'
 
 type Writer = { writeWatched(sid: string, path: string, text: string | null): void }
 

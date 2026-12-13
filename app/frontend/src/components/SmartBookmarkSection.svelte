@@ -1,8 +1,8 @@
 <script lang="ts">
-  import type { SmartBookmark, SmartKind } from '@uncli/chat/lib/api'
-  import { t } from '@uncli/chat/lib/i18n.svelte'
-  import { SMART_DEFAULT, SMART_KINDS, kindList, toggled } from '@uncli/chat/lib/smartmark'
-  import { useShell } from '@uncli/chat/lib/shell.svelte'
+  import type { SmartBookmark, SmartKind } from '@goodegg/uncli-chat/lib/api'
+  import { t } from '@goodegg/uncli-chat/lib/i18n.svelte'
+  import { SMART_DEFAULT, SMART_KINDS, kindList, toggled } from '@goodegg/uncli-chat/lib/smartmark'
+  import { useShell } from '@goodegg/uncli-chat/lib/shell.svelte'
   import { useApp } from '../lib/context'
   import MultiSelect from './MultiSelect.svelte'
 

@@ -1,6 +1,7 @@
 # Pushing a v* tag builds with `npm run release` and publishes everything it
-# leaves in dist/ (the installer, its checksum and the licences) as a GitHub
-# release, with CHANGELOG.md's section for the version as the release notes.
+# leaves in dist/ (the installer, uncli-core, their checksums and the
+# licences) as a GitHub release, with CHANGELOG.md's section for the version
+# as the release notes, then publishes the embedding packages to npm.
 # The tag's version, without the v, is passed as RELEASE_VERSION.
 name: Release
 
@@ -57,3 +58,35 @@ jobs:
           body_path: release-notes.md
           # v1.0.0a, v1.0.0b1, v1.0.0-rc1 ... publish as pre-releases
           prerelease: ${{ contains(github.ref_name, 'a') || contains(github.ref_name, 'b') || contains(github.ref_name, 'rc') || contains(github.ref_name, '-') }}
+
+  # The packages a host embeds UNCLI with (docs/EMBEDDING.md), published to
+  # npm once the app's release has built, at the version the release checked
+  # they carry. Tagged latest while every release is an alpha, so a plain
+  # npm install finds them. The NPM_TOKEN secret is a granular token that
+  # may publish the @goodegg scope.
+  npm:
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # provenance: npm shows which workflow run built each version
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          registry-url: https://registry.npmjs.org
+
+      - name: Build the packages
+        run: |
+          npm --prefix app/frontend ci
+          npm --prefix app/frontend run build:packages
+
+      - name: Publish
+        working-directory: app/frontend
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          npm publish --workspace @goodegg/uncli-client --provenance --tag latest
+          npm publish --workspace @goodegg/uncli-chat --provenance --tag latest

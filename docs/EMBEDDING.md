@@ -19,12 +19,12 @@ what exists today and says what doesn't yet.
 
 | | |
 |---|---|
-| **Status** | Alpha, on the `feat/embed` branch. Not published to a registry yet. Windows only, like UNCLI. |
+| **Status** | Alpha, published to npm with each UNCLI release. Windows only, like UNCLI. |
 | **The core, for Go** | `github.com/harvey-withington/uncli/app/uncli` (the `app/uncli` folder). |
 | **The core, for anything else** | `uncli-core.exe`: `go build ./cmd/uncli-core` in `app/`. Releases will carry it too, as `uncli-core-<version>-windows-x64.exe` with its checksum in `SHA256SUMS.txt`. |
-| **Packages** | `@uncli/chat` (`app/frontend/packages/chat`): the elements, built, as `@uncli/chat/element`, with TypeScript types (`element.d.ts`), and the Svelte components as source. `@uncli/client` (`app/frontend/packages/client`): the client underneath, and its mock as `@uncli/client/mock`. |
+| **Packages** | `@goodegg/uncli-chat` (`app/frontend/packages/chat`): the elements, built, as `@goodegg/uncli-chat/element`, with TypeScript types (`element.d.ts`), and the Svelte components as source. `@goodegg/uncli-client` (`app/frontend/packages/client`): the client underneath, and its mock as `@goodegg/uncli-client/mock`. |
 | **Go dependencies** | Importing `app/uncli` needs Go 1.26, and brings UNCLI's own dependencies in as indirect ones, Tailscale's client among them, with newer `golang.org/x/*` than you may have. |
-| **Getting them** | `npm --prefix app/frontend run pack:packages` builds the element and packs both packages as tarballs into `app/frontend/dist-embed/packs/`. A host installs the two tarballs (`npm install <path>/uncli-client-….tgz <path>/uncli-chat-….tgz`). |
+| **Getting them** | `npm install @goodegg/uncli-chat` (it brings `@goodegg/uncli-client`). Each UNCLI release publishes both at its version; use the same version as the core you run. To try a change before it's released, `npm --prefix app/frontend run pack:packages` builds them and packs them as tarballs into `app/frontend/dist-embed/packs/`, which a host installs the same way (`npm install <path>/goodegg-uncli-client-….tgz <path>/goodegg-uncli-chat-….tgz`). |
 | **Samples** | `npm --prefix app/frontend run build:embed` builds a sample host page into `dist-embed/sample/`. On its own it runs on UNCLI's mock. Served by a host, opened with `?src=/uncli`, it uses that host's UNCLI: `app/cmd/uncli-sample-host` is one in Go, `app/frontend/embed-sample/node-host.mjs` one in Node. |
 
 ## Running your own UNCLI
@@ -113,29 +113,29 @@ Containers aren't available in a host's UNCLI yet.
 Import the element once, anywhere in your app:
 
 ```js
-import '@uncli/chat/element' // registers <uncli-chat> and <uncli-session-list>
+import '@goodegg/uncli-chat/element' // registers <uncli-chat> and <uncli-session-list>
 ```
 
-It's built already, Svelte inside, so your bundler needs nothing special and your stack can be anything. A Svelte host can also mount the components themselves (`@uncli/chat/components/Chat.svelte` on a `ChatStore`), but then it styles and provides them like UNCLI's own app does. The element is the supported way in.
+It's built already, Svelte inside, so your bundler needs nothing special and your stack can be anything. A Svelte host can also mount the components themselves (`@goodegg/uncli-chat/components/Chat.svelte` on a `ChatStore`), but then it styles and provides them like UNCLI's own app does. The element is the supported way in.
 
 ## Showing a chat
 
 ```html
 <uncli-chat src="/uncli" session="…" scheme="dark" storage-key="card-chat"></uncli-chat>
 <script type="module">
-  import '@uncli/chat/element' // registers <uncli-chat>
+  import '@goodegg/uncli-chat/element' // registers <uncli-chat>
 </script>
 ```
 
 - **`src`** is the path your server forwards to your UNCLI. Every element with the same `src` shares one client: one event stream, one copy of the core's state. The page sends no key; your server adds it.
-- **`backend`** (property) instead takes any object implementing `Backend`, such as `@uncli/client/mock` to build against without a core.
+- **`backend`** (property) instead takes any object implementing `Backend`, such as `@goodegg/uncli-client/mock` to build against without a core.
 - **`session`** (attribute or property) is the session to show. Changing it shows another.
 - **`newSession(profile?, workdir?, model?, { meta?, provider?, title? })`** starts a session and shows it, returning its id. The profiles are `chat` (the default: a fresh folder each time), and `cowork` and `code`, which work in the `workdir` you give. `meta` is your own word on what the session is for, such as `card:42`. Your server reads it back with `core.SessionMeta(id)`, from the session's very first start, before you've recorded anything yourself; that's what `MCPServers` needs. It's kept while your UNCLI runs.
 - **`provider`** picks the CLI the session runs on, by its id from `core.Providers()` (see "Your providers and their models"); left out, the first. If that CLI can't run now (an unknown id, not installed, signed out), the promise rejects with an `Error` whose message says why in words you can show, such as "can't start a session on Claude Code: Claude Code isn't signed in", and nothing is made. `model` is one of that provider's models; left out, its `DefaultModel`.
 - **`title`** names the session from the start, in the header and in a session list. Its first question doesn't rename it: UNCLI names only a session that has no name. The user can still rename it in the chat's header. Left out or blank, the first question names it, as before.
 - **`runsOn`** is the provider and model the shown session runs on, `{ provider, model }`, once known (`null` before), and `uncli-runs-on` says when it changes: when a session is shown, or the user switches its model.
 - **When it connects.** A moment after it gets `src` or `backend`, so a `host` you set in the same go (with your sign-in headers) is in place for the first request.
-- **The client** the elements use is exported from `@uncli/chat/element` too (`chatClient`, `mountedBackend`). Import it from there, not from `@uncli/client`, so your code shares the elements' connection rather than opening its own.
+- **The client** the elements use is exported from `@goodegg/uncli-chat/element` too (`chatClient`, `mountedBackend`). Import it from there, not from `@goodegg/uncli-client`, so your code shares the elements' connection rather than opening its own.
 - **`scheme`** is `light` or `dark`. Leave it out to follow the system.
 - **`compact`** shows the phone's compact layout, and `compact="false"` the desktop's. Leave it out and the element picks by its own width: compact below 720 px.
 - **`storage-key`** remembers the user's layout and preferences under `uncli-layout:<key>` in the page's local storage. That's the only thing UNCLI ever writes to your storage, and only when you ask. It remembers:
@@ -194,7 +194,7 @@ The element sends these events. They bubble and are composed, so you can listen 
 
 In a host's page, the chat's header has **New chat** and **Delete chat**, since your page may show no session list. Delete asks first.
 
-With TypeScript, `@uncli/chat/element`'s types name each event in `HTMLElementEventMap`, so `addEventListener('uncli-new-session', e => e.detail.previous)` is typed.
+With TypeScript, `@goodegg/uncli-chat/element`'s types name each event in `HTMLElementEventMap`, so `addEventListener('uncli-new-session', e => e.detail.previous)` is typed.
 
 ## Looking like your app
 
@@ -395,7 +395,7 @@ chat.host = {
 - **Links you don't take.** They open as in UNCLI: web links in the browser, and file links at the server's screen.
 - **Mentions.** `complete` may answer at once or with a promise. While the user types an `@` and a word, the menu shows up to eight matches; Up, Down, Tab or Enter, and Escape work as in the slash-command menu.
 - **Turn context.** `turnContext` is told to the model with that turn only, among the instructions the chat hides, quoted as what your app says the user has in front of them. The model weighs it as context, not as the user's request. Up to 8,000 characters are kept.
-- **One host per page.** The schemes, strings and headers apply to every chat on the page. A page with only a `<uncli-session-list>` sets its headers with `setHostHeaders(fn)`, exported from `@uncli/chat/element`.
+- **One host per page.** The schemes, strings and headers apply to every chat on the page. A page with only a `<uncli-session-list>` sets its headers with `setHostHeaders(fn)`, exported from `@goodegg/uncli-chat/element`.
 
 **Keys.** Before the chat acts on Escape, or on Ctrl+Enter (Cmd+Enter), it sends `uncli-escape` or `uncli-submit`. They're cancelable: cancel one (`event.preventDefault()`) and the chat leaves that key alone, so layered dialogs of your own can decide first.
 

@@ -1,8 +1,8 @@
 <script lang="ts">
-  import type { AutoSummary } from '@uncli/chat/lib/api'
-  import { t } from '@uncli/chat/lib/i18n.svelte'
-  import { AUTO_SUMMARY_MIN_WORDS } from '@uncli/chat/lib/outline'
-  import { useShell } from '@uncli/chat/lib/shell.svelte'
+  import type { AutoSummary } from '@goodegg/uncli-chat/lib/api'
+  import { t } from '@goodegg/uncli-chat/lib/i18n.svelte'
+  import { AUTO_SUMMARY_MIN_WORDS } from '@goodegg/uncli-chat/lib/outline'
+  import { useShell } from '@goodegg/uncli-chat/lib/shell.svelte'
   import { useApp } from '../lib/context'
 
   // The phone's Settings → General → Summaries: which answers summarise

@@ -1,13 +1,13 @@
 <script lang="ts">
-  import type { SearchHit, SearchQuery } from '@uncli/chat/lib/api'
+  import type { SearchHit, SearchQuery } from '@goodegg/uncli-chat/lib/api'
   import { useApp } from '../lib/context'
-  import { t } from '@uncli/chat/lib/i18n.svelte'
-  import { reveal } from '@uncli/chat/lib/scrollmemory'
-  import { groupHits, RANGE_DAYS, snippetParts, type SearchRange } from '@uncli/chat/lib/search'
-  import { tintStyle } from '@uncli/chat/lib/tint'
-  import { questionLine } from '@uncli/chat/lib/pastedtext'
-  import Icon from '@uncli/chat/components/Icon.svelte'
-  import { useShell } from '@uncli/chat/lib/shell.svelte'
+  import { t } from '@goodegg/uncli-chat/lib/i18n.svelte'
+  import { reveal } from '@goodegg/uncli-chat/lib/scrollmemory'
+  import { groupHits, RANGE_DAYS, snippetParts, type SearchRange } from '@goodegg/uncli-chat/lib/search'
+  import { tintStyle } from '@goodegg/uncli-chat/lib/tint'
+  import { questionLine } from '@goodegg/uncli-chat/lib/pastedtext'
+  import Icon from '@goodegg/uncli-chat/components/Icon.svelte'
+  import { useShell } from '@goodegg/uncli-chat/lib/shell.svelte'
 
   const shell = useShell()
 

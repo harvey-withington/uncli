@@ -1,9 +1,9 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import App from '../App.svelte'
-import type { Handlers } from '@uncli/chat/lib/api'
-import { serverKey, withServer } from '@uncli/chat/lib/api'
-import { mockBackend } from '@uncli/client/mock'
+import type { Handlers } from '@goodegg/uncli-chat/lib/api'
+import { serverKey, withServer } from '@goodegg/uncli-chat/lib/api'
+import { mockBackend } from '@goodegg/uncli-client/mock'
 import MobileApp from '../mobile/MobileApp.svelte'
 
 // UNCLI's own updates (decision 0025), on the browser mock: ?update= picks

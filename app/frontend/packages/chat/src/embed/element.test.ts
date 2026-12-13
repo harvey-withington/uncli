@@ -1,7 +1,7 @@
 import { waitFor, within } from '@testing-library/svelte'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { chatClient } from '@uncli/client'
-import { mockBackend } from '@uncli/client/mock'
+import { chatClient } from '@goodegg/uncli-client'
+import { mockBackend } from '@goodegg/uncli-client/mock'
 import { defineUncliChat, type UncliChat } from './element.svelte'
 
 defineUncliChat()

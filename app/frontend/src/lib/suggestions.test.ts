@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { SuggestedContainer } from '@uncli/chat/lib/api'
+import type { SuggestedContainer } from '@goodegg/uncli-chat/lib/api'
 import { flaggedIn, importStart, reachesOf, whyKey } from './suggestions'
 
 const sug: SuggestedContainer = {

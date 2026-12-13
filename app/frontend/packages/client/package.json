@@ -1,17 +1,38 @@
 {
-  "name": "@uncli/client",
+  "name": "@goodegg/uncli-client",
   "version": "0.20.0-alpha",
   "description": "UNCLI's client without a UI: the API's types, the Backend interface, the HTTP backend and a mock.",
   "license": "MIT",
-  "private": true,
+  "author": "Good Egg Software",
+  "homepage": "https://github.com/harvey-withington/uncli/blob/main/docs/EMBEDDING.md",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/harvey-withington/uncli.git",
+    "directory": "app/frontend/packages/client"
+  },
+  "bugs": "https://github.com/harvey-withington/uncli/issues",
+  "keywords": ["uncli", "ai", "cli", "chat", "coding-agent", "agent"],
   "type": "module",
   "sideEffects": false,
   "exports": {
-    ".": "./src/index.ts",
-    "./mock": "./src/mock/index.ts"
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./mock": {
+      "types": "./dist/mock/index.d.ts",
+      "default": "./dist/mock/index.js"
+    }
   },
   "files": [
+    "dist",
     "src",
-    "!**/*.test.ts"
-  ]
+    "!**/*.test.*"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
 }

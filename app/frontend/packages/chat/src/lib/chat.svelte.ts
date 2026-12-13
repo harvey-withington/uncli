@@ -4,7 +4,7 @@
 // data is a key of a SvelteMap, so one session's streaming text wakes only
 // what reads that session.
 import { SvelteMap } from 'svelte/reactivity'
-import { EMPTY_SESSION, type ChatClient, type ClientState, type SessionData } from '@uncli/client'
+import { EMPTY_SESSION, type ChatClient, type ClientState, type SessionData } from '@goodegg/uncli-client'
 
 type Fields = Omit<ClientState, 'data'>
 

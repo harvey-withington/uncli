@@ -1,7 +1,7 @@
-// Sets the version of UNCLI's packages (@uncli/client and @uncli/chat,
+// Sets the version of UNCLI's packages (@goodegg/uncli-client and @goodegg/uncli-chat,
 // decision 0026), which move with UNCLI's own: run it while preparing a
-// release, with the changelog. @uncli/chat depends on exactly the same
-// version of @uncli/client. The release (scripts/release.mjs) stops if the
+// release, with the changelog. @goodegg/uncli-chat depends on exactly the same
+// version of @goodegg/uncli-client. The release (scripts/release.mjs) stops if the
 // packages don't carry the version being released.
 //
 //   npm run set-version -- 1.0.0-alpha
@@ -22,9 +22,9 @@ for (const name of ['client', 'chat']) {
   const path = join(packages, name, 'package.json')
   const pkg = JSON.parse(readFileSync(path, 'utf8'))
   pkg.version = version
-  if (pkg.dependencies?.['@uncli/client']) pkg.dependencies['@uncli/client'] = version
+  if (pkg.dependencies?.['@goodegg/uncli-client']) pkg.dependencies['@goodegg/uncli-client'] = version
   writeFileSync(path, JSON.stringify(pkg, null, 2) + '\n')
 }
 // The workspace's lockfile records the packages' versions too.
 execFileSync('npm', ['install', '--package-lock-only', '--ignore-scripts'], { cwd: join(root, 'app', 'frontend'), stdio: 'inherit', shell: true })
-console.log(`@uncli/client and @uncli/chat are ${version}.`)
+console.log(`@goodegg/uncli-client and @goodegg/uncli-chat are ${version}.`)

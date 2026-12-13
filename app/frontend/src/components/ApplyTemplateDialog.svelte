@@ -1,10 +1,10 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import type { Backend, FolderTemplate } from '@uncli/chat/lib/api'
-  import { t } from '@uncli/chat/lib/i18n.svelte'
-  import Icon from '@uncli/chat/components/Icon.svelte'
-  import Modal from '@uncli/chat/components/Modal.svelte'
-  import { takeFocus } from '@uncli/chat/lib/actions'
+  import type { Backend, FolderTemplate } from '@goodegg/uncli-chat/lib/api'
+  import { t } from '@goodegg/uncli-chat/lib/i18n.svelte'
+  import Icon from '@goodegg/uncli-chat/components/Icon.svelte'
+  import Modal from '@goodegg/uncli-chat/components/Modal.svelte'
+  import { takeFocus } from '@goodegg/uncli-chat/lib/actions'
 
   // Applies a folder template (Folder Templates 2.0) from FolderBrowser:
   // asks for the values the template names, then makes its copy in the

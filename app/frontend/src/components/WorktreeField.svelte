@@ -1,6 +1,6 @@
 <script lang="ts">
-  import type { GitRepo } from '@uncli/chat/lib/api'
-  import { t } from '@uncli/chat/lib/i18n.svelte'
+  import type { GitRepo } from '@goodegg/uncli-chat/lib/api'
+  import { t } from '@goodegg/uncli-chat/lib/i18n.svelte'
   import TickField from './TickField.svelte'
 
   // The new-session dialog's worktree option, for a session in a folder: a

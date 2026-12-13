@@ -1,9 +1,9 @@
 <script lang="ts">
   import { useApp } from '../lib/context'
-  import { t } from '@uncli/chat/lib/i18n.svelte'
-  import { namesOf, providerOf } from '@uncli/chat/lib/api'
-  import Icon from '@uncli/chat/components/Icon.svelte'
-  import CodeSignIn from '@uncli/chat/components/CodeSignIn.svelte'
+  import { t } from '@goodegg/uncli-chat/lib/i18n.svelte'
+  import { namesOf, providerOf } from '@goodegg/uncli-chat/lib/api'
+  import Icon from '@goodegg/uncli-chat/components/Icon.svelte'
+  import CodeSignIn from '@goodegg/uncli-chat/components/CodeSignIn.svelte'
 
   // The phone's Settings → the PC's sign-in (decision 0034): the account
   // the first provider's CLI is signed in with there, and Sign in again,

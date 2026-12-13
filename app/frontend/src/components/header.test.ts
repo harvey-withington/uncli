@@ -1,11 +1,11 @@
 import { fireEvent, render, screen, within } from '@testing-library/svelte'
 import { describe, expect, it } from 'vitest'
 import App from '../App.svelte'
-import { mockBackend } from '@uncli/client/mock'
+import { mockBackend } from '@goodegg/uncli-client/mock'
 import { APP_CONTEXT } from '../lib/context'
 import { AppStore } from '../stores/app.svelte'
-import SessionPane from '@uncli/chat/components/SessionPane.svelte'
-import SessionStatus from '@uncli/chat/components/SessionStatus.svelte'
+import SessionPane from '@goodegg/uncli-chat/components/SessionPane.svelte'
+import SessionStatus from '@goodegg/uncli-chat/components/SessionStatus.svelte'
 
 describe('Session header', () => {
   it('collapses to two lines: the folder after the title, no status lines; remembered', async () => {

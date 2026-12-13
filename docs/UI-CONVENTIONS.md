@@ -5,8 +5,8 @@ token or pattern, and keep the prop tables and keyboard behaviour in step
 with the code.
 
 The frontend is two places (decision 0026):
-- `app/frontend/packages/chat/src` is `@uncli/chat`: the chat's components, the elements, `ChatStore`, the theme, the strings, and the `lib/` they use.
-- `app/frontend/src` is the app: the window's and the phone's shell, Settings, and dialogs. It imports the chat as `@uncli/chat/...`.
+- `app/frontend/packages/chat/src` is `@goodegg/uncli-chat`: the chat's components, the elements, `ChatStore`, the theme, the strings, and the `lib/` they use.
+- `app/frontend/src` is the app: the window's and the phone's shell, Settings, and dialogs. It imports the chat as `@goodegg/uncli-chat/...`.
 
 A path below (`lib/actions.ts`, `styles/theme.css`) is in whichever of the two holds it. The chat never imports the app, and a test keeps it that way.
 
@@ -35,7 +35,7 @@ A path below (`lib/actions.ts`, `styles/theme.css`) is in whichever of the two h
   search, sidebar, Settings, updates). What only the app can do is a hook
   on `ChatStore` (`openSettings`, `openUsage`) that an embedded chat
   leaves out, and the button that needs it doesn't show. The server's
-  state itself lives in `@uncli/client`'s `ChatClient`.
+  state itself lives in `@goodegg/uncli-client`'s `ChatClient`.
 - Shared DOM behaviours (click-outside, focus trap, `takeFocus` for a field that must take focus from a dialog's close button, autosize, drag) are
   actions in `lib/actions.ts`. Code that may end up in an embedded element
   never assumes the document: it finds UNCLI's root with `rootOf(node)`
@@ -86,12 +86,12 @@ A path below (`lib/actions.ts`, `styles/theme.css`) is in whichever of the two h
   server, decision 0021) and by a mock in a plain browser. Components never
   know which: they take what they need from the backend.
   - The interface, `httpBackend`, the mock and the API's types are
-    `@uncli/client` (`packages/client`, decision 0026), which imports
+    `@goodegg/uncli-client` (`packages/client`, decision 0026), which imports
     nothing from the app and no Svelte. A test keeps it that way.
   - The app imports them through `lib/api`. That module adds the Wails
     backend and `createBackend`, and passes the app's strings to the
     client's few messages (`setClientText`).
-  - The window's backend is `combinedBackend` (`@uncli/client`'s
+  - The window's backend is `combinedBackend` (`@goodegg/uncli-client`'s
     `combined.ts`, decision 0031): this PC's plus each paired server's
     (`Backend.peer(key)`, the remote backend's method table over UNCLI's
     Go side, `peer.ts`), a call about a session going to its server; the
@@ -99,7 +99,7 @@ A path below (`lib/actions.ts`, `styles/theme.css`) is in whichever of the two h
     stays this PC's.
 - **A session id is opaque, and means server plus id.** This PC's sessions
   have bare ids; another server's come through `withServer`
-  (`@uncli/client`'s `identity.ts`) as `<host>~<id>`, where host is the server
+  (`@goodegg/uncli-client`'s `identity.ts`) as `<host>~<id>`, where host is the server
   address's host with its port (left out when it's 443, as URLs do), so every store map,
   persisted key (drafts, scroll spots, watched files) and link keys on both
   without knowing it. Never build anything from the parts of a session id.

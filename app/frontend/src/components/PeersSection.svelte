@@ -1,10 +1,10 @@
 <script lang="ts">
-  import { useShell } from '@uncli/chat/lib/shell.svelte'
+  import { useShell } from '@goodegg/uncli-chat/lib/shell.svelte'
   import { onMount } from 'svelte'
   import { useApp } from '../lib/context'
-  import { t } from '@uncli/chat/lib/i18n.svelte'
-  import { parsePairLink } from '@uncli/chat/lib/api'
-  import Icon from '@uncli/chat/components/Icon.svelte'
+  import { t } from '@goodegg/uncli-chat/lib/i18n.svelte'
+  import { parsePairLink } from '@goodegg/uncli-chat/lib/api'
+  import Icon from '@goodegg/uncli-chat/components/Icon.svelte'
   import PeerList from './PeerList.svelte'
 
   // Settings → Remote servers (decision 0031): pair this PC with another

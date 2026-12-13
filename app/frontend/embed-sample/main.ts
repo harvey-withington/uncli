@@ -3,8 +3,8 @@
 // driving the first chat, and the events they send the page. Opened with
 // ?src=/uncli (by uncli-sample-host, say), they use the host's own UNCLI
 // at that path instead (decision 0027), and New chat starts a session.
-import { mockBackend } from '@uncli/client/mock'
-import { mountedBackend, type ChatHost, type UncliChat, type UncliSessionList } from '@uncli/chat/embed'
+import { mockBackend } from '@goodegg/uncli-client/mock'
+import { mountedBackend, type ChatHost, type UncliChat, type UncliSessionList } from '@goodegg/uncli-chat/embed'
 
 const src = new URLSearchParams(location.search).get('src')
 const backend = src ? mountedBackend(src) : mockBackend()

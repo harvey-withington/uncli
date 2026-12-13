@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { namesOf, providerOf } from '@uncli/client'
+  import { namesOf, providerOf } from '@goodegg/uncli-client'
   import { useChat } from '../lib/chatcontext'
   import { bytes } from '../lib/format'
   import { t } from '../lib/i18n.svelte'

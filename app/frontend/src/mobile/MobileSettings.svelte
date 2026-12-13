@@ -1,15 +1,15 @@
 <script lang="ts">
   import AppearanceSection from '../components/AppearanceSection.svelte'
-  import Modal from '@uncli/chat/components/Modal.svelte'
+  import Modal from '@goodegg/uncli-chat/components/Modal.svelte'
   import SignInSection from '../components/SignInSection.svelte'
   import SmartBookmarkSection from '../components/SmartBookmarkSection.svelte'
   import SummarySection from '../components/SummarySection.svelte'
   import UpdateSection from '../components/UpdateSection.svelte'
-  import { t } from '@uncli/chat/lib/i18n.svelte'
+  import { t } from '@goodegg/uncli-chat/lib/i18n.svelte'
   import type { Snippet } from 'svelte'
-  import { useShell } from '@uncli/chat/lib/shell.svelte'
+  import { useShell } from '@goodegg/uncli-chat/lib/shell.svelte'
   import { PHONE_TABS, loadSettingsTab, nextTab, saveSettingsTab, type SettingsTab } from '../lib/settings'
-  import { providerOf } from '@uncli/chat/lib/api'
+  import { providerOf } from '@goodegg/uncli-chat/lib/api'
   import { useApp } from '../lib/context'
 
   const shell = useShell()

@@ -6,9 +6,9 @@
   // the active sessions, the group's own Archived (n) opens its archived
   // ones. All three are remembered per group (lib/sidebargroups.ts).
   import type { Snippet } from 'svelte'
-  import type { PeerState, SessionView } from '@uncli/chat/lib/api'
-  import { t } from '@uncli/chat/lib/i18n.svelte'
-  import Icon from '@uncli/chat/components/Icon.svelte'
+  import type { PeerState, SessionView } from '@goodegg/uncli-chat/lib/api'
+  import { t } from '@goodegg/uncli-chat/lib/i18n.svelte'
+  import Icon from '@goodegg/uncli-chat/components/Icon.svelte'
   import { useApp } from '../lib/context'
   import PeerDot from './PeerDot.svelte'
   import SidebarList from './SidebarList.svelte'

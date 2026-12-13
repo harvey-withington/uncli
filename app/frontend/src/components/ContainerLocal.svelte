@@ -1,7 +1,7 @@
 <script lang="ts">
   import { cleanLocal, localProblems } from '../lib/containers'
-  import { t } from '@uncli/chat/lib/i18n.svelte'
-  import Icon from '@uncli/chat/components/Icon.svelte'
+  import { t } from '@goodegg/uncli-chat/lib/i18n.svelte'
+  import Icon from '@goodegg/uncli-chat/components/Icon.svelte'
 
   // The container editor's own copies: paths in a session's folder, such
   // as node_modules, that the container keeps on its own disk (decision

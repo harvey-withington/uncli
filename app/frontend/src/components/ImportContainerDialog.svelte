@@ -1,13 +1,13 @@
 <script lang="ts">
-  import type { ContainerProfile, SuggestedContainer } from '@uncli/chat/lib/api'
+  import type { ContainerProfile, SuggestedContainer } from '@goodegg/uncli-chat/lib/api'
   import { untrack } from 'svelte'
   import { flaggedIn, importStart, reachesOf } from '../lib/suggestions'
   import { useApp } from '../lib/context'
   import { thisPC, type Place } from '../stores/place.svelte'
-  import { t } from '@uncli/chat/lib/i18n.svelte'
+  import { t } from '@goodegg/uncli-chat/lib/i18n.svelte'
   import ContainerEditor from './ContainerEditor.svelte'
-  import Icon from '@uncli/chat/components/Icon.svelte'
-  import Modal from '@uncli/chat/components/Modal.svelte'
+  import Icon from '@goodegg/uncli-chat/components/Icon.svelte'
+  import Modal from '@goodegg/uncli-chat/components/Modal.svelte'
 
   // Imports a container a project suggests (decision 0028), or syncs the
   // user's with it: the container editor on the project's version, saved

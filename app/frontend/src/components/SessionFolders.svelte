@@ -1,7 +1,7 @@
 <script lang="ts">
-  import type { SessionFolder } from '@uncli/chat/lib/api'
-  import { t } from '@uncli/chat/lib/i18n.svelte'
-  import Icon from '@uncli/chat/components/Icon.svelte'
+  import type { SessionFolder } from '@goodegg/uncli-chat/lib/api'
+  import { t } from '@goodegg/uncli-chat/lib/i18n.svelte'
+  import Icon from '@goodegg/uncli-chat/components/Icon.svelte'
 
   // The new-session dialog's More folders: folders a session in a container
   // sees beside its own, each read-only unless set to read

@@ -1,6 +1,6 @@
 // Section kinds: what each part of an answer is, shown as an icon in the
 // outline. Headings get a kind from a local guess; a model summary picks
-// one itself from the same list, which is the server's (@uncli/client).
+// one itself from the same list, which is the server's (@goodegg/uncli-client).
 import { SECTION_KINDS, type SectionKind } from './api'
 import type { MdBlock } from './render/markdown'
 

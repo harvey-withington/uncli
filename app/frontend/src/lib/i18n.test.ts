@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import en from '@uncli/chat/locales/en.json'
-import { t } from '@uncli/chat/lib/i18n.svelte'
-import { SECTION_KINDS } from '@uncli/chat/lib/sections'
+import en from '@goodegg/uncli-chat/locales/en.json'
+import { t } from '@goodegg/uncli-chat/lib/i18n.svelte'
+import { SECTION_KINDS } from '@goodegg/uncli-chat/lib/sections'
 
 // Every key the source uses must exist in en.json: the app's and the
 // chat package's (decision 0026), which share its strings.

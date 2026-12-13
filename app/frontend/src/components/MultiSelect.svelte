@@ -1,7 +1,7 @@
 <script lang="ts" generics="V extends string">
   import { tick } from 'svelte'
-  import Icon from '@uncli/chat/components/Icon.svelte'
-  import { clickOutside } from '@uncli/chat/lib/actions'
+  import Icon from '@goodegg/uncli-chat/components/Icon.svelte'
+  import { clickOutside } from '@goodegg/uncli-chat/lib/actions'
 
   // Several of a list, chosen in a dropdown: a button that looks like a
   // select and says what's chosen, opening a list of checkboxes over what's

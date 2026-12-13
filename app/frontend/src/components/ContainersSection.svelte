@@ -1,13 +1,13 @@
 <script lang="ts">
-  import type { ContainerInfo, ContainerSource } from '@uncli/chat/lib/api'
-  import { bytes } from '@uncli/chat/lib/format'
+  import type { ContainerInfo, ContainerSource } from '@goodegg/uncli-chat/lib/api'
+  import { bytes } from '@goodegg/uncli-chat/lib/format'
   import { useApp } from '../lib/context'
-  import { i18n, t } from '@uncli/chat/lib/i18n.svelte'
+  import { i18n, t } from '@goodegg/uncli-chat/lib/i18n.svelte'
   import { blank, idFor, profileOf } from '../lib/containers'
   import ContainerEditor from './ContainerEditor.svelte'
   import ImportFromProject from './ImportFromProject.svelte'
-  import Icon from '@uncli/chat/components/Icon.svelte'
-  import { useShell } from '@uncli/chat/lib/shell.svelte'
+  import Icon from '@goodegg/uncli-chat/components/Icon.svelte'
+  import { useShell } from '@goodegg/uncli-chat/lib/shell.svelte'
   import { confirmRebuild } from '../lib/rebuild'
 
   const shell = useShell()

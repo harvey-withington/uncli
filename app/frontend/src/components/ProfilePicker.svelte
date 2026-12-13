@@ -1,10 +1,10 @@
 <script lang="ts">
   // New session's session types, as cards: icon, name and what it's for,
   // tinted with the type's hue. One is chosen.
-  import type { Profile } from '@uncli/chat/lib/api'
-  import { t } from '@uncli/chat/lib/i18n.svelte'
-  import { tintStyle } from '@uncli/chat/lib/tint'
-  import Icon from '@uncli/chat/components/Icon.svelte'
+  import type { Profile } from '@goodegg/uncli-chat/lib/api'
+  import { t } from '@goodegg/uncli-chat/lib/i18n.svelte'
+  import { tintStyle } from '@goodegg/uncli-chat/lib/tint'
+  import Icon from '@goodegg/uncli-chat/components/Icon.svelte'
 
   let { profiles, value = $bindable() }: { profiles: Profile[]; value: string } = $props()
 </script>

@@ -3,18 +3,18 @@
 // session; this adds what only the app has: dialogs, search, the sidebar
 // and its pinned pages, Settings, updates, the theme file, and starting on
 // the session open last time.
-import { namesOf, parseRef, providerOf, type Backend, type CLIStatus, type Notice, type PinnedPage, type SearchHit, type SearchResult, type DeleteOptions, type CreateOptions, type Share, type Bootstrap } from '@uncli/chat/lib/api'
-import { loadSidebarWidth, saveSidebarWidth } from '@uncli/chat/lib/panels'
-import { loadLastSession, saveLastSession } from '@uncli/chat/lib/keep'
-import type { SearchRange } from '@uncli/chat/lib/search'
-import { setNames, t } from '@uncli/chat/lib/i18n.svelte'
-import { atServer } from '@uncli/chat/lib/remoteonly'
+import { namesOf, parseRef, providerOf, type Backend, type CLIStatus, type Notice, type PinnedPage, type SearchHit, type SearchResult, type DeleteOptions, type CreateOptions, type Share, type Bootstrap } from '@goodegg/uncli-chat/lib/api'
+import { loadSidebarWidth, saveSidebarWidth } from '@goodegg/uncli-chat/lib/panels'
+import { loadLastSession, saveLastSession } from '@goodegg/uncli-chat/lib/keep'
+import type { SearchRange } from '@goodegg/uncli-chat/lib/search'
+import { setNames, t } from '@goodegg/uncli-chat/lib/i18n.svelte'
+import { atServer } from '@goodegg/uncli-chat/lib/remoteonly'
 import { applyThemeFile } from '../lib/hosttheme'
 import { settingsAttention } from '../lib/attention'
 import { loadGroups, saveGroups, toggled, type GroupFlag, type GroupStates } from '../lib/sidebargroups'
-import { ChatStore, type ChatStoreOptions } from '@uncli/chat/stores/chat.svelte'
+import { ChatStore, type ChatStoreOptions } from '@goodegg/uncli-chat/stores/chat.svelte'
 
-export { displayAnswer, type Live } from '@uncli/chat/stores/chat.svelte'
+export { displayAnswer, type Live } from '@goodegg/uncli-chat/stores/chat.svelte'
 
 // Where a new session from a walkthrough starts, and what it starts with.
 export interface NewSessionSeed {

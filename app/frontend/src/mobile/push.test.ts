@@ -1,9 +1,9 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte'
 import { describe, expect, it, vi } from 'vitest'
-import { mockBackend } from '@uncli/client/mock'
+import { mockBackend } from '@goodegg/uncli-client/mock'
 import { APP_CONTEXT } from '../lib/context'
 import { AppStore } from '../stores/app.svelte'
-import type { Backend } from '@uncli/chat/lib/api'
+import type { Backend } from '@goodegg/uncli-chat/lib/api'
 import { keyBytes, noPushService, pushSupport, type PushEnv } from './push'
 import PushSection from './PushSection.svelte'
 

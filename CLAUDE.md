@@ -9,7 +9,7 @@ friendly UI: sessions, pages, approvals, artifacts.
 - `app/`: the Wails app. Go packages in `app/internal/` (core seams,
   adapters, runtimes, session, store, `app` service, `bridge`), the Svelte
   frontend in `app/frontend/` (the app in `src/`; the reusable packages
-  in `packages/`, an npm workspace: `@uncli/client` and `@uncli/chat`,
+  in `packages/`, an npm workspace: `@goodegg/uncli-client` and `@goodegg/uncli-chat`,
   the chat's components and elements; decision 0026), built-in YAML in `app/config/defaults/`,
   recorded CLI streams in `app/testdata/streams/`.
 - `docs/`: `BRIEF.md` (the frozen design handover), `decisions/`

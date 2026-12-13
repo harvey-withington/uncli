@@ -1,12 +1,12 @@
 <script lang="ts">
-  import type { TranscriptEntry } from '@uncli/chat/lib/api'
+  import type { TranscriptEntry } from '@goodegg/uncli-chat/lib/api'
   import { useApp } from '../lib/context'
-  import { relativeTime } from '@uncli/chat/lib/format'
-  import { t } from '@uncli/chat/lib/i18n.svelte'
-  import { tintStyle } from '@uncli/chat/lib/tint'
-  import Icon from '@uncli/chat/components/Icon.svelte'
-  import Modal from '@uncli/chat/components/Modal.svelte'
-  import { useShell } from '@uncli/chat/lib/shell.svelte'
+  import { relativeTime } from '@goodegg/uncli-chat/lib/format'
+  import { t } from '@goodegg/uncli-chat/lib/i18n.svelte'
+  import { tintStyle } from '@goodegg/uncli-chat/lib/tint'
+  import Icon from '@goodegg/uncli-chat/components/Icon.svelte'
+  import Modal from '@goodegg/uncli-chat/components/Modal.svelte'
+  import { useShell } from '@goodegg/uncli-chat/lib/shell.svelte'
 
   const shell = useShell()
 

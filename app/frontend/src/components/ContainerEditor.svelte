@@ -1,14 +1,14 @@
 <script lang="ts">
-  import type { Backend, ContainerBase, ContainerInfo, ContainerProfile, StepRisks } from '@uncli/chat/lib/api'
+  import type { Backend, ContainerBase, ContainerInfo, ContainerProfile, StepRisks } from '@goodegg/uncli-chat/lib/api'
   import { untrack, type Snippet } from 'svelte'
   import { flaggedIn, whyKey } from '../lib/suggestions'
   import { addPackages, idFor, MAX_STEP, problems, same, tidy, validPackage } from '../lib/containers'
   import { useApp } from '../lib/context'
-  import { t } from '@uncli/chat/lib/i18n.svelte'
+  import { t } from '@goodegg/uncli-chat/lib/i18n.svelte'
   import ContainerFolders from './ContainerFolders.svelte'
   import ContainerLocal from './ContainerLocal.svelte'
-  import Icon from '@uncli/chat/components/Icon.svelte'
-  import { useShell } from '@uncli/chat/lib/shell.svelte'
+  import Icon from '@goodegg/uncli-chat/components/Icon.svelte'
+  import { useShell } from '@goodegg/uncli-chat/lib/shell.svelte'
   import { confirmRebuild } from '../lib/rebuild'
 
   const shell = useShell()
