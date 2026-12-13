@@ -1,6 +1,6 @@
 {
   "name": "@goodegg/uncli-client",
-  "version": "0.20.0-alpha",
+  "version": "0.21.0-alpha",
   "description": "UNCLI's client without a UI: the API's types, the Backend interface, the HTTP backend and a mock.",
   "license": "MIT",
   "author": "Good Egg Software",
@@ -11,7 +11,14 @@
     "directory": "app/frontend/packages/client"
   },
   "bugs": "https://github.com/harvey-withington/uncli/issues",
-  "keywords": ["uncli", "ai", "cli", "chat", "coding-agent", "agent"],
+  "keywords": [
+    "uncli",
+    "ai",
+    "cli",
+    "chat",
+    "coding-agent",
+    "agent"
+  ],
   "type": "module",
   "sideEffects": false,
   "exports": {

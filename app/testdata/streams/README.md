@@ -33,18 +33,18 @@ resumed in the new recording, so the next one finds it; check that each
 resume fixture still remembers (a stale id starts a new conversation in
 Antigravity, and fails at once in Claude Code).
 
-## claude/2.1.337
+## claude/2.1.346
 
-Recorded with Claude Code 2.1.337 (`latest` on 2026-12-06) by
+Recorded with Claude Code 2.1.346 (`latest` on 2026-12-14) by
 `uncli-record`, on Haiku 5.5 (`--model haiku`). The work folder was a git
 repository holding `notes.txt` (the lines one to ten). `single-turn` was
 given an input of its own (the 2.1.285 recording had none). The fixtures
-below show the same as they did for 2.1.285, 2.1.322, 2.1.325, 2.1.332
-and 2.1.335, except where it says. `single-turn`'s `rate_limit_event`
-lists only the seven-day window this time (which windows come depends on
-the account when it's recorded), and `perm-accept-edits-bash-allowlist`
-was recorded twice: on the first run the model stopped after the denied
-`git --version` and never ran `git status`.
+below show the same as they did for 2.1.285, 2.1.322, 2.1.325, 2.1.332,
+2.1.335 and 2.1.337, except where it says. Which windows
+`single-turn`'s `rate_limit_event` lists depends on the account when it's
+recorded. `perm-accept-edits-bash-allowlist` was again recorded twice: on
+the first run the model stopped after the denied `git --version` and
+never ran `git status`.
 
 | Fixture | What it shows |
 | --- | --- |
@@ -81,7 +81,7 @@ was recorded twice: on the first run the model stopped after the denied
 | `exit-plan-mode` | `--permission-mode plan`: the plan presented with `ExitPlanMode` over stdio |
 | `mcp-auth-local`, `mcp-auth-callback`, `mcp-auth-custom`, `mcp-auth-clear` | The MCP sign-in control requests against `claude/mcp-oauth-server.mjs` (`claude/mcp-oauth.json`), with no model turn, in a config folder of their own: through the CLI's own listener, by passing the redirect with `mcp_oauth_callback_url`, with a custom redirect, and clearing a sign-in |
 
-The import transcript (`../transcripts/claude/2.1.337`) is a conversation as the CLI saved it: a write, a question, `/compact`, one more turn.
+The import transcript (`../transcripts/claude/2.1.346`) is a conversation as the CLI saved it: a write, a question, `/compact`, one more turn.
 
 ## antigravity/1.5.23
 

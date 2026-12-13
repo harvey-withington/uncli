@@ -4,7 +4,9 @@ What changed in each release of UNCLI, newest first. The release workflow
 publishes a version's section as its release notes, so each heading is
 `## <version>` exactly as tagged, without the v.
 
-## Unreleased
+## 0.21.0-alpha
+
+The plugin hub, screenplays, UNCLI's chat on npm for your own web apps, and a newer Claude Code.
 
 - **Make a session's folder while choosing it.** New session's Choose… now opens UNCLI's own folder browser on the desktop too, as on the phone. There, New folder makes an empty folder and opens it. A folder set up as a folder template (Folder Templates 2.0, as BRUV uses) has Apply template beside its name. It asks for the template's values (a project's name, say), makes the new folder and opens it, ready to use.
 - **The plugin hub.** Settings → Plugins lists the community's provider plugins from [uncli-cli-plugins](https://github.com/harvey-withington/uncli-cli-plugins). Each shows whether people have reported it working, and installs with one click, disabled until you enable it. Ten to start: Codex, GitHub Copilot CLI, Gemini CLI, Grok Build, OpenCode, Kilo Code, goose, Cursor Agent, Qwen Code and Cline. Check for new plugins finds one you added by hand, without restarting. Each installed plugin, in its section under AI Providers, has It works and It doesn't work to report how it went, Share to the hub to send it in, and Remove.
@@ -13,6 +15,7 @@ publishes a version's section as its release notes, so each heading is
 - **Fixed: a session whose CLI couldn't start a conversation no longer sits at Starting**, refusing every message. A provider that isn't signed in says so and how to sign in, and the next message starts its CLI afresh.
 - **Screenplays.** A Fountain file (`.fountain`) shows as a formatted screenplay: in the File tab, in the Artifacts tab, and wherever a reply or a Markdown file holds a `fountain` code block. That means the title page, scene headings, characters, parentheticals and dialogue at their usual indents, transitions, dual dialogue side by side, and your sections, synopses and notes shown faintly. A button shows the Fountain source instead.
 - **UNCLI's chat on npm.** The packages for showing UNCLI's chat in your own web app are now on npm, renamed `@goodegg/uncli-chat` and `@goodegg/uncli-client` (they were `@uncli/…`, only as tarballs). `npm install @goodegg/uncli-chat` gives you the `<uncli-chat>` and `<uncli-session-list>` elements for any stack, and each release publishes them at its version. See [Embedding UNCLI](docs/EMBEDDING.md).
+- **Newer Claude Code.** UNCLI now runs Claude Code 2.1.346 (was 2.1.337), downloaded and checked as before. The Antigravity CLI stays at 1.5.23: 1.5.30 is out, but it lets a tool call go ahead when UNCLI's approval check fails (crashes, takes too long or answers nonsense), where 1.5.23 blocks it. It stays unpinned until that's fixed.
 
 ## 0.20.0-alpha
 
