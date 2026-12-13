@@ -310,6 +310,9 @@ const ErrAuthFailed = "authentication_failed"
 
 type ErrorInfo struct {
 	Message string `json:"message"`
+	// Fatal: the CLI can't go on (it failed to start a conversation). The
+	// session ends it, and its next message starts it afresh.
+	Fatal bool `json:"fatal,omitempty"`
 }
 
 type Exited struct {

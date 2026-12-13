@@ -17,6 +17,7 @@ import { mockUpdate } from './update'
 import { mockTranscriptPages, mockTranscripts } from './import'
 import { mockWatch } from './watch'
 import { MOCK_CHANGES } from './changes'
+import { mockHub } from './hub'
 
 const profiles: Bootstrap['profiles'] = [
   { id: 'chat', label: 'Chat', icon: 'message-circle', hue: 205, folder: 'scratch', model: 'sonnet', tools: ['WebSearch', 'WebFetch', 'Write'], modifiersOn: [], ideLinks: false, artifacts: true, isolated: true, shares: ['tools', 'skills'] },
@@ -579,6 +580,7 @@ export function mockBackend(opts: { cli?: Partial<CLIStatus>; signInFailed?: boo
       const p = plugin(id)
       if (p) p.enabled = false
     },
+    ...mockHub(providers),
     async providerChannels(id) { return id === 'antigravity' ? { stable: '1.5.23', latest: '1.5.23' } : this.cliChannels() },
     async pickFolder() { return 'C:\\Users\\you\\projects\\demo' },
     async createSession(profileId, workdir, model, container, provider, shares, opts) {

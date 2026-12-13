@@ -157,7 +157,7 @@ func (m *Manager) KnownTools(id string) ([]string, error) {
 // adapter says.
 func (m *Manager) statePaths() []string {
 	var out []string
-	for _, a := range append([]core.Adapter{m.d.Adapter}, m.d.Others...) {
+	for _, a := range append([]core.Adapter{m.d.Adapter}, m.others()...) {
 		if sp, ok := a.(core.StatePather); ok {
 			out = append(out, sp.StatePaths()...)
 		}

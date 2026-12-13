@@ -800,11 +800,15 @@ func (s *Session) handle(gen int, ev core.Event) {
 		if s.state == Starting && !turnOpen {
 			s.state = Idle
 		}
-		// The models list is the first provider's (others report theirs
-		// through their sign-in check).
+		// The models list is the first provider's; another's goes to the
+		// app, for CLIs that report theirs only here (ACP agents).
 		a, _ := core.Decode[core.Account](ev)
-		if len(a.Models) > 0 && s.ad() == s.m.d.Adapter {
+		switch ad := s.ad(); {
+		case len(a.Models) == 0:
+		case ad == s.m.d.Adapter:
 			go s.m.setModels(a.Models)
+		case s.m.d.ReportedModels != nil:
+			go s.m.d.ReportedModels(ad.ID(), a.Models)
 		}
 		// The MCP servers connect as the CLI starts: watch until none is pending.
 		if s.ad().Capabilities().MCPSignIn && s.proc != nil {
@@ -912,6 +916,19 @@ func (s *Session) handle(gen int, ev core.Event) {
 	case core.EvError:
 		e, _ := core.Decode[core.ErrorInfo](ev)
 		s.err = e.Message
+		if e.Fatal {
+			// The CLI can't go on (it couldn't start a conversation): end it,
+			// so the next message starts it afresh, once the user has put
+			// right what it said (a sign-in, say).
+			s.stopLocked()
+			if s.page != nil {
+				s.closePage("error", e.Message)
+			}
+			s.state = Errored
+			s.changed()
+			s.m.d.Sink.SessionEvent(s.rec.ID, ev)
+			return
+		}
 	}
 	s.state = next(s.state, ev.Kind, s.runningTools, turnOpen)
 	if s.waitingForUserLocked() && s.page != nil {

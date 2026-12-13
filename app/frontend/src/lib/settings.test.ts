@@ -18,8 +18,8 @@ describe('settings tabs', () => {
   })
 
   it('shows Containers only on Windows', () => {
-    expect(tabsFor('windows')).toEqual(['general', 'application', 'approvals', 'providers', 'remote', 'containers'])
-    expect(tabsFor('darwin')).toEqual(['general', 'application', 'approvals', 'providers', 'remote'])
+    expect(tabsFor('windows')).toEqual(['general', 'application', 'approvals', 'providers', 'plugins', 'remote', 'containers'])
+    expect(tabsFor('darwin')).toEqual(['general', 'application', 'approvals', 'providers', 'plugins', 'remote'])
   })
 
   it('remembers the last tab, if it is shown', () => {

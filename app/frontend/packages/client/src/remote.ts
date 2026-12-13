@@ -96,6 +96,13 @@ export function remoteBackend(tr: Transport): Backend {
     setProviderVersion: only('setProviderVersion'),
     enablePlugin: only('enablePlugin'),
     disablePlugin: only('disablePlugin'),
+    // The plugin hub is setup: the desktop's, kept off the allowlist.
+    reloadPlugins: only('reloadPlugins'),
+    pluginHub: only('pluginHub'),
+    installHubPlugin: only('installHubPlugin'),
+    removePlugin: only('removePlugin'),
+    pluginShareURL: only('pluginShareURL'),
+    pluginReportURL: only('pluginReportURL'),
     signInTerminal: only('signInTerminal'),
     revealCLI: only('revealCLI'),
     startDeviceSignIn: only('startDeviceSignIn'),

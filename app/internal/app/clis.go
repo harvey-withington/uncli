@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -30,6 +31,39 @@ type cliProvider struct {
 	auth     *core.AuthInfo
 	models   []core.ModelInfo // listed by its sign-in check, for CLIs that do
 	authTime time.Time
+	// reported: what its sessions last reported (an ACP agent lists its
+	// models as a conversation starts), for a CLI whose sign-in check
+	// doesn't list them; kept in the store (reportedKey). nil: not read yet.
+	reported []core.ModelInfo
+}
+
+func reportedKey(id string) string { return "cli." + id + ".models" }
+
+// reportedModels keeps the models a provider's session reported, and tells
+// the UI, so New session and the model picker offer them.
+func (s *Service) reportedModels(provider string, models []core.ModelInfo) {
+	c, err := s.cli(provider)
+	if err != nil || len(models) == 0 {
+		return
+	}
+	if b, err := json.Marshal(models); err == nil {
+		_ = s.Store.SetSetting(reportedKey(provider), string(b))
+	}
+	c.mu.Lock()
+	c.reported = models
+	c.mu.Unlock()
+	s.emit.Emit(EvtProviderStatus, s.ProviderStatus(context.Background(), provider, false))
+}
+
+// reportedOf is what the provider's sessions last reported. Caller holds c.mu.
+func (s *Service) reportedOf(c *cliProvider) []core.ModelInfo {
+	if c.reported == nil {
+		c.reported = []core.ModelInfo{}
+		if v, _ := s.Store.Setting(reportedKey(c.adapter.ID())); v != "" {
+			_ = json.Unmarshal([]byte(v), &c.reported)
+		}
+	}
+	return c.reported
 }
 
 // modelLister is an adapter whose sign-in check lists the models the
@@ -54,10 +88,11 @@ func cliVersionKey(id string) string { return "cli." + id + ".version" } // empt
 func cliPathKey(id string) string    { return "cli." + id + ".path" }    // a binary instead of a managed one
 
 func (s *Service) cli(id string) (*cliProvider, error) {
+	all := s.allCLIs()
 	if id == "" {
-		return s.clis[0], nil
+		return all[0], nil
 	}
-	for _, c := range s.clis {
+	for _, c := range all {
 		if c.adapter.ID() == id {
 			return c, nil
 		}
@@ -133,6 +168,7 @@ func (s *Service) ProviderStatus(ctx context.Context, id string, fresh bool) CLI
 	}
 	c.mu.Lock()
 	cached, models := c.auth, c.models
+	reported := s.reportedOf(c)
 	if fresh || cached == nil || time.Since(c.authTime) > 30*time.Second {
 		cached = nil
 	}
@@ -150,6 +186,9 @@ func (s *Service) ProviderStatus(ctx context.Context, id string, fresh bool) CLI
 	}
 	st.LoggedIn, st.Email, st.Subscription = cached.LoggedIn, cached.Email, cached.Subscription
 	st.Models = models
+	if len(models) == 0 && st.LoggedIn {
+		st.Models = reported
+	}
 	return st
 }
 
@@ -245,11 +284,11 @@ func (s *Service) repinned(c *cliProvider) bool {
 // an install. Signed in, its sessions' idle CLIs restart at their next
 // message, so they use the new sign-in (or version).
 func (s *Service) emitStatus(st CLIStatus) {
-	id := st.Provider
+	id, first := st.Provider, s.allCLIs()[0].adapter.ID()
 	if id == "" {
-		id = s.clis[0].adapter.ID()
+		id = first
 	}
-	if id == s.clis[0].adapter.ID() {
+	if id == first {
 		s.emit.Emit(EvtCLIStatus, st)
 	}
 	s.emit.Emit(EvtProviderStatus, st)

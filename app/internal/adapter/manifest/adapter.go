@@ -143,7 +143,18 @@ func (a *Adapter) BuildCommand(bin string, s core.LaunchSpec) (core.Command, err
 	if gated {
 		env[hook.CmdEnv] = a.Hook
 	}
-	return core.Command{Path: bin, Args: args, Env: env}, nil
+	return a.command(bin, args, env), nil
+}
+
+// command runs bin with args: an npm plugin's bin is its script, run with
+// UNCLI's Node, which comes first on its PATH (node.go).
+func (a *Adapter) command(bin string, args []string, env map[string]string) core.Command {
+	if a.M.Install.NPM == nil || a.installer == nil {
+		return core.Command{Path: bin, Args: args, Env: env}
+	}
+	node, _ := a.installer.NodePath()
+	env["PATH"] = NodeEnvPath(node)
+	return core.Command{Path: node, Args: append([]string{bin}, args...), Env: env}
 }
 
 // WriteHooks writes the hook's files into the state folder.
@@ -203,7 +214,7 @@ func writeIfChanged(path string, b []byte) error {
 }
 
 func (a *Adapter) AuthStatusCommand(bin string) core.Command {
-	return core.Command{Path: bin, Args: a.expandAll(a.M.Status.Args, nil), Env: a.env(nil)}
+	return a.command(bin, a.expandAll(a.M.Status.Args, nil), a.env(nil))
 }
 
 // ParseAuthStatus: signed in when the output says so, or doesn't say it
@@ -218,7 +229,20 @@ func (a *Adapter) ParseAuthStatus(out []byte) (core.AuthInfo, error) {
 	default:
 		in = len(a.ParseModels(out)) > 0
 	}
+	if len(a.M.Status.SignedInFiles) > 0 {
+		in = in && a.anyFile(a.M.Status.SignedInFiles)
+	}
 	return core.AuthInfo{LoggedIn: in, Method: a.M.Status.Method}, nil
+}
+
+// anyFile says whether any of the files is there ({state} expanded).
+func (a *Adapter) anyFile(paths []string) bool {
+	for _, p := range a.expandAll(paths, nil) {
+		if st, err := os.Stat(p); err == nil && !st.IsDir() {
+			return true
+		}
+	}
+	return false
 }
 
 // ACP says whether the CLI speaks the Agent Client Protocol (decision 0014).
@@ -256,7 +280,7 @@ func (a *Adapter) ParseModels(out []byte) []core.ModelInfo {
 // LoginCommand: plugins' CLIs sign in in their own interface, which UNCLI
 // opens in a terminal window.
 func (a *Adapter) LoginCommand(bin string) core.Command {
-	return core.Command{Path: bin, Args: a.expandAll(a.M.Status.Login, nil), Env: a.env(nil)}
+	return a.command(bin, a.expandAll(a.M.Status.Login, nil), a.env(nil))
 }
 
 func (a *Adapter) LoginURL([]byte) (string, bool) { return "", false }
