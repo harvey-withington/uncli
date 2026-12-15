@@ -171,6 +171,12 @@
       <span class="hint">{t('containerEdit.whenApplied')}</span>
     </div>
 
+    <span class="label">{t('containerEdit.network')}</span>
+    <div class="shares">
+      <label class="check"><input type="checkbox" checked={draft.network === 'internet'} onchange={e => (draft.network = e.currentTarget.checked ? 'internet' : 'full')} />{t('containerEdit.internetOnly')}</label>
+      <span class="hint">{t('containerEdit.internetOnlyNote')}</span>
+    </div>
+
     <span class="label">{t('containerEdit.folders')}</span>
     <ContainerFolders bind:folders={() => draft.folders ?? [], v => (draft.folders = v)} {uid} />
 

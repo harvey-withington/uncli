@@ -43,13 +43,14 @@ export function profileOf(c: ContainerInfo): ContainerProfile {
     mcp: c.mcp || 'none',
     connectors: c.connectors || 'none',
     secrets: c.secrets || 'none',
+    network: c.network === 'internet' ? 'internet' : 'full',
     folders: (c.folders ?? []).map(f => ({ source: f.source, name: f.name, access: f.access === 'rw' ? 'rw' : 'ro' })),
     local: [...(c.local ?? [])],
   }
 }
 
 export function blank(id: string, base: string): ContainerProfile {
-  return { id, label: '', description: '', base, packages: [], setup: [], brain: 'sandboxed', mcp: 'none', connectors: 'none', secrets: 'none', folders: [], local: [] }
+  return { id, label: '', description: '', base, packages: [], setup: [], brain: 'sandboxed', mcp: 'none', connectors: 'none', secrets: 'none', network: 'full', folders: [], local: [] }
 }
 
 // What stops a profile being saved, as locale keys.

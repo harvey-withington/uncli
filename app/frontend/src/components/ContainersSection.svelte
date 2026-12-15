@@ -165,6 +165,7 @@
             <span class="name">{c.label}</span>
             <span class="detail" title={c.packages.join(' ')}>{[c.baseLabel, ...c.packages].join(' · ')}</span>
             {#if shares(c)}<span class="shares">{shares(c)}</span>{/if}
+            {#if c.network === 'internet'}<span class="shares">{t('containers.internetOnly')}</span>{/if}
             {#if c.from}<span class="shares">{fromLine(c.from)}</span>{/if}
             {#if c.missing?.length}<span class="missing" role="note"><Icon name="triangle-alert" size={13} />{t('containers.missing', { list: c.missing.join(', ') })}</span>{/if}
             {#if c.copies}<span class="shares">{t(c.copies === 1 ? 'containers.copy' : 'containers.copies', { n: c.copies, size: bytes(c.copyBytes ?? 0) })}</span>{/if}

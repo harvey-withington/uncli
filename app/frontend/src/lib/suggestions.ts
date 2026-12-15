@@ -20,6 +20,7 @@ export function importStart(s: SuggestedContainer): ContainerProfile {
     mcp: p.mcp || 'none',
     connectors: p.connectors || 'none',
     secrets: p.secrets || 'none',
+    network: p.network === 'internet' ? 'internet' : 'full',
     folders: (p.folders ?? []).map(f => ({ source: f.source, name: f.name, access: f.access === 'rw' ? 'rw' : 'ro' })),
     local: [...(p.local ?? [])],
   }

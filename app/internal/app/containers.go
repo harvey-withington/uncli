@@ -67,6 +67,10 @@ type ContainerProfile struct {
 	// (%USERPROFILE%\.secrets) read-only at ~/.secrets; "none" (the
 	// default) doesn't.
 	Secrets string `yaml:"secrets,omitempty" json:"secrets"`
+	// Network is "internet" to keep the container to the internet: this PC
+	// and the local network (home, office, Tailscale) are refused
+	// (decision 0042); "full" (the default) reaches whatever WSL does.
+	Network string `yaml:"network,omitempty" json:"network"`
 	// Folders are more Windows folders it mounts (container_folders.go).
 	Folders []ContainerFolder `yaml:"folders,omitempty" json:"folders"`
 	// Local is paths in a session's folder the container keeps on its own
@@ -87,6 +91,8 @@ const (
 	MCPNone          = "none"
 	ConnectorsShared = "shared"
 	ConnectorsNone   = "none"
+	NetworkInternet  = "internet"
+	NetworkFull      = "full"
 )
 
 type containersFile struct {
@@ -145,6 +151,9 @@ func validProfile(p ContainerProfile, bases []Base) error {
 	}
 	if p.Secrets != "" && p.Secrets != SecretsShared && p.Secrets != SecretsNone {
 		return fmt.Errorf("container %q: secrets is shared or none, not %q", p.ID, p.Secrets)
+	}
+	if p.Network != "" && p.Network != NetworkInternet && p.Network != NetworkFull {
+		return fmt.Errorf("container %q: network is internet or full, not %q", p.ID, p.Network)
 	}
 	if err := validFolders(p.ID, p.Folders); err != nil {
 		return err
@@ -548,6 +557,7 @@ func (s *Service) runtimeFor(id, ref, own string) (core.Runtime, error) {
 				q, _ := s.profile(ref)
 				return q.Connectors == ConnectorsShared && s.containerAccount() != ""
 			}
+			r.InternetOnly = func() bool { q, _ := s.profile(ref); return q.Network == NetworkInternet }
 		}
 	}
 	c.runtimes[key] = r

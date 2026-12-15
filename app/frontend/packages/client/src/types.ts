@@ -1231,6 +1231,7 @@ export interface ContainerProfile {
   mcp?: 'shared' | 'none' | '' // shared: the user's MCP servers that can run on Linux
   connectors?: 'shared' | 'none' | '' // shared: the user's claude.ai connectors, with the full account sign-in
   secrets?: 'shared' | 'none' | '' // shared: %USERPROFILE%\.secrets, read-only at ~/.secrets
+  network?: 'internet' | 'full' | '' // internet: this PC and the local network are refused (decision 0042)
   folders?: ContainerFolder[] // more Windows folders it mounts, at /home/uncli/<name>
   // Paths in a session's folder (node_modules) it keeps on its own disk,
   // which Windows never sees (decision 0032); they stay inside it.

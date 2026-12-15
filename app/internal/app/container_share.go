@@ -179,6 +179,9 @@ func containerBrief(p ContainerProfile, mounts []wsl.Mount) string {
 			local = append(local, m.Name)
 		}
 	}
+	if p.Network == NetworkInternet {
+		b += " Its network reaches the internet only: this PC, the local network and private addresses are refused, so don't try to reach services on them."
+	}
 	if len(local) > 0 {
 		b += fmt.Sprintf(" These paths in the project are the container's own (kind %q in the manifest): %s. "+
 			"What's in them stays in the container and isn't on Windows, and Windows keeps its own copies there, which you can't see; "+

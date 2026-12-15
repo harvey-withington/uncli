@@ -178,12 +178,14 @@ apply changes.
   itself instead, kept until the session is archived. The built-in Sandbox shares your
   memories, skills, MCP servers and, once you sign in with your whole
   account (Settings → AI Providers), your claude.ai connectors; Isolated
-  shares nothing. Containers are defined in `containers.yaml`: packages,
+  shares nothing and reaches only the internet. Containers are defined in `containers.yaml`: packages,
   `setup` steps (shell commands run as root at build time), `brain: shared`
   or `sandboxed`, `mcp` and `connectors: shared` or `none`, `secrets:
   shared` (your `%USERPROFILE%\.secrets` folder, one file per service,
   read-only at `~/.secrets`) and `folders` (more Windows folders at
-  `/home/uncli/<name>`, read-only unless `access: rw`; decision 0017), and
+  `/home/uncli/<name>`, read-only unless `access: rw`; decision 0017),
+  `network: internet` (this PC and your local network refused; decision
+  0042), and
   `local` (paths in the session's folder, such as `node_modules`, the
   container keeps its own copy of, which Windows never sees; decision
   0032). Each

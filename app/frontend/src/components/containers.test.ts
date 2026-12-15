@@ -279,6 +279,24 @@ describe('Containers', () => {
     })))
   })
 
+  it('restricts a container\'s network to the internet only, and lifts it', async () => {
+    const backend = mockBackend()
+    const save = vi.spyOn(backend, 'saveContainer')
+    render(App, { props: { backend } })
+    const settings = await openSettings('Containers')
+    expect(await settings.findByText('Network restricted to internet only')).toBeInTheDocument()
+
+    await fireEvent.click(settings.getByRole('button', { name: 'Edit Node' }))
+    const form = within(settings.getByRole('form', { name: 'Edit Node' }))
+    const box = form.getByRole('checkbox', { name: 'Restrict network to internet only' })
+    expect(box).toBeChecked()
+    expect(form.getByText(/Blocks this PC and your local network/)).toBeInTheDocument()
+    await fireEvent.click(box)
+    await fireEvent.click(form.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(save).toHaveBeenCalledWith(expect.objectContaining({ id: 'node-dev', network: 'full' })))
+    await waitFor(() => expect(settings.queryByText('Network restricted to internet only')).not.toBeInTheDocument())
+  })
+
   it('keeps its own copies of paths in the project, and refuses one outside it', async () => {
     const backend = mockBackend()
     const save = vi.spyOn(backend, 'saveContainer')

@@ -73,6 +73,10 @@ type Runtime struct {
 	// distro: a session's own copy of a container is made here when it
 	// isn't there. Optional.
 	Ensure func(ctx context.Context) error
+	// InternetOnly reports whether the container is kept to the internet,
+	// with this PC and the local network refused (netlimit.go), from its
+	// next CLI start. Optional.
+	InternetOnly func() bool
 
 	run runner
 
@@ -80,9 +84,6 @@ type Runtime struct {
 	keeper core.Proc
 	live   map[*gentle]bool // the CLIs it started that are still running
 	mounts map[string]Mount // what UNCLI mounted while the keeper holds the distro up, by target
-	// netDone is whether the distro has been given Windows' host names and
-	// certificates since the keeper started (hostNet).
-	netDone bool
 }
 
 // New is the runtime for a container profile's distro.
@@ -338,7 +339,6 @@ func (r *Runtime) keepRunning(ctx context.Context) error {
 	// A new keeper means the distro may have stopped: what was mounted may
 	// be gone, so nothing is taken for granted.
 	r.mounts = map[string]Mount{}
-	r.netDone = false
 	// It waits on its input: closing that ends it, with nothing killed.
 	// First it closes the GUI bridge, for a distro built before its boot
 	// command did (closeGUI).

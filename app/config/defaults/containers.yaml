@@ -19,6 +19,11 @@
 #   secrets: shared   your secrets folder (%USERPROFILE%\.secrets, one file
 #                     per service) read-only at ~/.secrets, with
 #                     $UNCLI_SECRETS_DIR set; none (the default) leaves it out
+#   network: internet  restrict the network to the internet only: this PC
+#                     and your local network (home, office, Tailscale) are
+#                     refused, so a CLI that's been tricked can't reach your
+#                     other services (decision 0042)
+#   network: full     whatever WSL reaches (the default)
 #   folders:          more Windows folders, each at /home/uncli/<name>,
 #                     read-only unless access: rw, e.g.
 #                       - {source: '%USERPROFILE%\notes', name: notes}
@@ -41,7 +46,8 @@
 # 127.0.0.1 or ::1 (but localhost) point at Windows in its /etc/hosts, and
 # the authorities Windows trusts are added to its certificates (with
 # $NODE_EXTRA_CA_CERTS set), so it reaches Windows' local HTTPS services as
-# Windows does (decision 0041).
+# Windows does (decision 0041); one restricted to the internet gets the
+# authorities but not the names.
 #   setup:            shell steps run as root, in order, after the packages
 #                     (with the network on), e.g. - pip install httpie;
 #                     a step that fails stops the build
@@ -78,9 +84,10 @@ containers:
 
   - id: isolated
     label: Isolated
-    description: "A clean Linux that knows nothing of you: no memories, MCP servers or connectors."
+    description: "A clean Linux that knows nothing of you: no memories, MCP servers or connectors, and only the internet."
     base: alpine-3.24
     brain: sandboxed
     mcp: none
     connectors: none
+    network: internet
     packages: [coreutils, findutils, grep, sed, less, curl, jq, ripgrep]

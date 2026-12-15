@@ -24,7 +24,7 @@ const SUGGESTED: ContainerProfile[] = [
 // What a container builds and shares, to compare (names and descriptions don't count).
 const canon = (p: ContainerProfile) => JSON.stringify({
   base: p.base, packages: p.packages, setup: p.setup, brain: p.brain || 'sandboxed', mcp: p.mcp || 'none',
-  connectors: p.connectors || 'none', secrets: p.secrets === 'shared' ? 'shared' : '', folders: p.folders ?? [], local: p.local ?? [],
+  connectors: p.connectors || 'none', secrets: p.secrets === 'shared' ? 'shared' : '', network: p.network === 'internet' ? 'internet' : '', folders: p.folders ?? [], local: p.local ?? [],
 })
 const reachesOf = (p: ContainerProfile): SuggestedContainer['reaches'] => [
   ...(p.brain === 'shared' ? ['brain' as const] : []), ...(p.mcp === 'shared' ? ['mcp' as const] : []),
@@ -42,7 +42,7 @@ export function mockContainers(emit: (c: ContainersInfo) => void) {
       { id: 'sandbox', label: 'Sandbox', description: 'Linux with the usual tools, your memories and your MCP servers. A session there sees only its own folder.', base: 'alpine-3.24', baseLabel: 'Alpine Linux 3.24', brain: 'shared', mcp: 'shared', connectors: 'shared', packages: ['coreutils', 'findutils', 'grep', 'sed', 'less', 'curl', 'jq', 'ripgrep', 'make', 'nodejs', 'npm', 'python3', 'py3-pip'], setup: [], builtin: true, edited: false, built: mode === 'built', changes: mode === 'built' ? ['packages'] : [] },
       {
         id: 'node-dev', label: 'Node', base: 'alpine-3.24', baseLabel: 'Alpine Linux 3.24', packages: ['nodejs', 'npm'], setup: [], builtin: false, edited: true, built: false,
-        secrets: 'shared', folders: [{ source: '%USERPROFILE%\\notes', name: 'notes', access: 'ro' }], missing: [SECRETS],
+        secrets: 'shared', network: 'internet', folders: [{ source: '%USERPROFILE%\\notes', name: 'notes', access: 'ro' }], missing: [SECRETS],
       },
     ],
   }

@@ -3,6 +3,7 @@ package wsl
 import (
 	"context"
 	"encoding/pem"
+	"errors"
 	"io"
 	"runtime"
 	"slices"
@@ -39,41 +40,68 @@ func TestLoopbackNames(t *testing.T) {
 	}
 }
 
-// The names and certificates go in as root, once while the keeper holds
-// the distro up, and again once it has started again.
-func TestHostNetOncePerStart(t *testing.T) {
+// The network mode, names and certificates go in as root before each CLI
+// start, so a changed setting applies at the next one.
+func TestHostNetEachStart(t *testing.T) {
 	var calls [][]string
 	var input string
+	fail := false
 	r := &Runtime{Distro: "uncli-dev", keeper: held{}, run: func(_ context.Context, stdin io.Reader, args ...string) ([]byte, error) {
 		b, _ := io.ReadAll(stdin)
 		input = string(b)
 		calls = append(calls, args)
+		if fail {
+			return nil, errors.New("apk: no network")
+		}
 		return nil, nil
 	}}
-	for range 2 {
-		if err := r.hostNet(context.Background()); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if len(calls) != 1 {
-		t.Fatalf("ran %d times", len(calls))
+	if err := r.hostNet(context.Background()); err != nil {
+		t.Fatal(err)
 	}
 	line := strings.Join(calls[0], " ")
-	for _, want := range []string{"--distribution uncli-dev --user root --exec sh -c", "update-ca-certificates", "/etc/hosts", "/etc/profile.d/uncli-ca.sh"} {
+	for _, want := range []string{"--distribution uncli-dev --user root --exec sh -c", "update-ca-certificates", "/etc/hosts", "/etc/profile.d/uncli-ca.sh", "--gid-owner"} {
 		if !strings.Contains(line, want) {
 			t.Errorf("lacks %q: %s", want, line)
 		}
+	}
+	if c := calls[0]; c[len(c)-1] != NetFull {
+		t.Errorf("mode = %s", c[len(c)-1])
 	}
 	// The names go in on the input, ended by --, before the certificates.
 	names, certs, ok := strings.Cut(input, "--\n")
 	if !ok || strings.Contains(names, "BEGIN") || runtime.GOOS == "windows" && !strings.HasPrefix(certs, "-----BEGIN CERTIFICATE-----") {
 		t.Errorf("input = %.200q", input)
 	}
-	r.mu.Lock()
-	r.netDone = false // as keepRunning leaves it for a new keeper
-	r.mu.Unlock()
+	// Kept to the internet from the next start: no names (Windows is
+	// refused), and a failure stops the start rather than run it open.
+	internet := true
+	r.InternetOnly = func() bool { return internet }
 	if err := r.hostNet(context.Background()); err != nil || len(calls) != 2 {
-		t.Errorf("after a restart: %d runs, %v", len(calls), err)
+		t.Fatalf("%d runs, %v", len(calls), err)
+	}
+	if c := calls[1]; c[len(c)-1] != NetInternet || !strings.HasPrefix(input, "--\n") {
+		t.Errorf("mode %s, input %.40q", c[len(c)-1], input)
+	}
+	fail = true
+	if err := r.hostNet(context.Background()); err == nil || !strings.Contains(err.Error(), "wasn't started") {
+		t.Errorf("a failed restriction: %v", err)
+	}
+}
+
+// The restriction's rules match UNCLI's group alone, refuse this PC, the
+// local network and Tailscale, keep the loopback and DNS, and are in place
+// before the user joins the group.
+func TestNetworkScript(t *testing.T) {
+	for _, want := range []string{"--gid-owner \"$gid\" --suppl-groups", "-o lo -j ACCEPT", "--dport 53", "172.16.0.0/12", "192.168.0.0/16", "10.0.0.0/8", "100.64.0.0/10", "fc00::/7", "iptables-restore -n", "ip6tables-restore -n"} {
+		if !strings.Contains(networkScript, want) {
+			t.Errorf("lacks %q", want)
+		}
+	}
+	if strings.Index(networkScript, "-j UNCLI-NET || exit 1") > strings.Index(networkScript, `addgroup "$u" "$g"`) {
+		t.Error("the user joins the group before the rules are in place")
+	}
+	if strings.Contains(networkScript, "-A OUTPUT -j") || strings.Contains(networkScript, "-F OUTPUT") {
+		t.Error("a rule for every distro's traffic")
 	}
 }
 

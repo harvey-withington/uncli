@@ -17,7 +17,7 @@ import (
 // file points at its own loopback, and trusts it through a local authority
 // in its certificate stores. In the distro, WSL's DNS answers that name
 // with 127.0.0.1 too, which is the distro's own loopback, and the
-// authority is unknown. So each time the distro starts, the names Windows
+// authority is unknown. So before each CLI start, the names Windows
 // keeps on its loopback point at Windows (the distro's default gateway,
 // which changes when WSL restarts) in /etc/hosts, and the authorities
 // Windows trusts are added to the distro's own (CABundle). Nothing on
@@ -55,30 +55,31 @@ rm -f "$d"/uncli-windows-*.crt
 awk -v d="$d" '/-----BEGIN CERTIFICATE-----/ {n++; f = sprintf("%s/uncli-windows-%03d.crt", d, n)} f {print > f} /-----END CERTIFICATE-----/ {close(f); f = ""}' "$d/.uncli-windows.new" || exit 1
 update-ca-certificates >/dev/null 2>&1 && mv "$d/.uncli-windows.new" "$d/.uncli-windows"`
 
-// hostNet points the names Windows keeps on its loopback at Windows and
-// adds the authorities it trusts, once each time the distro starts.
+// hostNet sets up the distro's network before each CLI start: its mode
+// (networkScript), and the names Windows keeps on its loopback, pointed at
+// Windows, and the authorities it trusts. Each start, not each distro
+// start: a changed setting, a moved gateway or another tool's flushed
+// firewall is put right at the next one. A container kept to the internet
+// gets no names, since Windows is refused to it.
 func (r *Runtime) hostNet(ctx context.Context) error {
 	if err := r.keepRunning(ctx); err != nil {
 		return err
 	}
-	r.mu.Lock()
-	done := r.netDone
-	r.mu.Unlock()
-	if done {
-		return nil
+	mode, names := NetFull, loopbackNames(readHosts())
+	if r.InternetOnly != nil && r.InternetOnly() {
+		mode, names = NetInternet, nil
 	}
-	names := loopbackNames(readHosts())
 	certs, err := windowsRoots()
 	if err != nil {
 		return fmt.Errorf("could not read the certificates Windows trusts: %w", err)
 	}
 	in := strings.Join(append(names, "--", ""), "\n") + string(certs)
-	if _, err := r.run(ctx, strings.NewReader(in), "--distribution", r.Distro, "--user", "root", "--exec", "sh", "-c", hostNetScript); err != nil {
+	if _, err := r.run(ctx, strings.NewReader(in), "--distribution", r.Distro, "--user", "root", "--exec", "sh", "-c", networkScript+hostNetScript, "sh", mode); err != nil {
+		if mode == NetInternet {
+			return fmt.Errorf("could not keep %s to the internet, so the session wasn't started: %w", r.Distro, err)
+		}
 		return fmt.Errorf("could not give %s Windows' host names and certificates: %w", r.Distro, err)
 	}
-	r.mu.Lock()
-	r.netDone = true
-	r.mu.Unlock()
 	return nil
 }
 

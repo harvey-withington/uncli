@@ -7,6 +7,7 @@ publishes a version's section as its release notes, so each heading is
 ## Unreleased
 
 - **Containers reach Windows' local HTTPS services.** Some services, often behind a local proxy such as Caddy, are reached on Windows through a hosts-file name and a locally trusted certificate. A container's tools now reach them by the same name, with the certificate checked, Claude Code's HTTP MCP servers included. Each time a container starts, UNCLI points those names at Windows (wherever WSL has put it that time) and adds the authorities Windows trusts. Nothing on Windows is changed, no container needs rebuilding, and there's nothing to set up. Before, the connection was refused, or the certificate wasn't trusted. The service must listen on more than 127.0.0.1, and Windows' firewall must let WSL in.
+- **Restrict a container's network to the internet only.** A new option in Settings → Containers, under Network. It blocks this PC and your local network (home, office, Tailscale) for that container's CLI and everything it runs, so a CLI that's been tricked by something it read can't reach your other services. Installs, web fetches and cloud services still work. It applies from the container's next session, with no rebuild. If the restriction can't be put in place, the session doesn't start rather than run open. Other WSL distros and your other containers aren't affected. The built-in Isolated container now has it on.
 
 ## 0.21.0-alpha
 

@@ -110,6 +110,9 @@ func tidyProfile(p ContainerProfile) ContainerProfile {
 	if p.Secrets != SecretsShared {
 		p.Secrets = ""
 	}
+	if p.Network != NetworkInternet {
+		p.Network = "" // full, the default
+	}
 	return p
 }
 
