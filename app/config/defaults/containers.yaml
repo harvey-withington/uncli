@@ -36,6 +36,12 @@
 #
 # Every mount is listed in /etc/uncli/mounts.json ($UNCLI_MOUNTS) inside the
 # container, and a missing folder is skipped (Settings says which).
+#
+# Each time a container starts, the names Windows' hosts file points at
+# 127.0.0.1 or ::1 (but localhost) point at Windows in its /etc/hosts, and
+# the authorities Windows trusts are added to its certificates (with
+# $NODE_EXTRA_CA_CERTS set), so it reaches Windows' local HTTPS services as
+# Windows does (decision 0041).
 #   setup:            shell steps run as root, in order, after the packages
 #                     (with the network on), e.g. - pip install httpie;
 #                     a step that fails stops the build

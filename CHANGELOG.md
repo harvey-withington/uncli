@@ -4,6 +4,10 @@ What changed in each release of UNCLI, newest first. The release workflow
 publishes a version's section as its release notes, so each heading is
 `## <version>` exactly as tagged, without the v.
 
+## Unreleased
+
+- **Containers reach Windows' local HTTPS services.** Some services, often behind a local proxy such as Caddy, are reached on Windows through a hosts-file name and a locally trusted certificate. A container's tools now reach them by the same name, with the certificate checked, Claude Code's HTTP MCP servers included. Each time a container starts, UNCLI points those names at Windows (wherever WSL has put it that time) and adds the authorities Windows trusts. Nothing on Windows is changed, no container needs rebuilding, and there's nothing to set up. Before, the connection was refused, or the certificate wasn't trusted. The service must listen on more than 127.0.0.1, and Windows' firewall must let WSL in.
+
 ## 0.21.0-alpha
 
 The plugin hub, screenplays, UNCLI's chat on npm for your own web apps, and a newer Claude Code.

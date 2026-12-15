@@ -62,7 +62,7 @@ func TestCommandUsesExecAndOnlyListedEnv(t *testing.T) {
 	if slices.Contains(cmd.Args, "--") {
 		t.Error("a plain -- hands the line to a shell")
 	}
-	if cmd.Env["WSLENV"] != "CLAUDE_CODE_OAUTH_TOKEN:FOO" || cmd.Env[TokenEnv] != "tok" || cmd.Env["WSL_UTF8"] != "1" {
+	if cmd.Env["WSLENV"] != "CLAUDE_CODE_OAUTH_TOKEN:FOO:NODE_EXTRA_CA_CERTS" || cmd.Env[TokenEnv] != "tok" || cmd.Env["WSL_UTF8"] != "1" || cmd.Env[CAEnv] != CABundle {
 		t.Errorf("env = %v", cmd.Env)
 	}
 }
@@ -299,7 +299,7 @@ func TestStatusWhenWSLHangs(t *testing.T) {
 func TestRuntimeEnv(t *testing.T) {
 	r := &Runtime{Distro: "uncli-dev", Env: map[string]string{"MCP_CONNECTION_NONBLOCKING": "0"}}
 	cmd := r.command(core.Command{Env: map[string]string{"FOO": "1"}}, "/w", "tok")
-	if cmd.Env["MCP_CONNECTION_NONBLOCKING"] != "0" || cmd.Env["WSLENV"] != "CLAUDE_CODE_OAUTH_TOKEN:FOO:MCP_CONNECTION_NONBLOCKING" {
+	if cmd.Env["MCP_CONNECTION_NONBLOCKING"] != "0" || cmd.Env["WSLENV"] != "CLAUDE_CODE_OAUTH_TOKEN:FOO:MCP_CONNECTION_NONBLOCKING:NODE_EXTRA_CA_CERTS" {
 		t.Errorf("env = %v", cmd.Env)
 	}
 }

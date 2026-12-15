@@ -80,6 +80,9 @@ type Runtime struct {
 	keeper core.Proc
 	live   map[*gentle]bool // the CLIs it started that are still running
 	mounts map[string]Mount // what UNCLI mounted while the keeper holds the distro up, by target
+	// netDone is whether the distro has been given Windows' host names and
+	// certificates since the keeper started (hostNet).
+	netDone bool
 }
 
 // New is the runtime for a container profile's distro.
@@ -118,6 +121,9 @@ func (r *Runtime) StartWith(ctx context.Context, cmd core.Command, workdir strin
 		if err := r.Ensure(ctx); err != nil {
 			return nil, err
 		}
+	}
+	if err := r.hostNet(ctx); err != nil {
+		return nil, err
 	}
 	var err error
 	dir := "/home/" + User
@@ -173,8 +179,10 @@ func (r *Runtime) StartWith(ctx context.Context, cmd core.Command, workdir strin
 // shell, which would expand $ and run anything after a ;.
 func (r *Runtime) command(cmd core.Command, dir, token string) core.Command {
 	args := append([]string{"--distribution", r.Distro, "--user", User, "--cd", dir, "--exec", CLIPath}, cmd.Args...)
-	env := map[string]string{}
-	names := []string{}
+	// Node trusts what the distro trusts, Windows' own authorities included
+	// (hostNet); a command or profile may say otherwise.
+	env := map[string]string{CAEnv: CABundle}
+	names := []string{CAEnv}
 	for k, v := range r.Env {
 		env[k] = v
 		names = append(names, k)
@@ -330,6 +338,7 @@ func (r *Runtime) keepRunning(ctx context.Context) error {
 	// A new keeper means the distro may have stopped: what was mounted may
 	// be gone, so nothing is taken for granted.
 	r.mounts = map[string]Mount{}
+	r.netDone = false
 	// It waits on its input: closing that ends it, with nothing killed.
 	// First it closes the GUI bridge, for a distro built before its boot
 	// command did (closeGUI).
