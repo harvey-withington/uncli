@@ -140,6 +140,38 @@ func TestJudgeLevels(t *testing.T) {
 	}
 }
 
+// "Only reads" needs someone's word for it: a tool that writes, one its
+// server says nothing about and one the CLI never listed are never let
+// through as reading, whatever the setting for tools UNCLI can't place;
+// one its server calls read-only says so is the server's word.
+func TestOnlyReadsNeedsItsWord(t *testing.T) {
+	hints := map[string]core.ToolHint{
+		"mcp__arc__cube_read":  {ReadOnly: true, Server: "arc"},
+		"mcp__arc__cube_write": {Destructive: true, Server: "arc"},
+		"mcp__arc__cube_poke":  {Server: "arc"}, // no annotations at all
+	}
+	for _, unknown := range []string{UnknownAsk, UnknownInside, UnknownModel} {
+		p := policy{mode: ModeUnsafe, unknown: unknown, workdir: "/repo", hints: hints}
+		for _, tool := range []string{"mcp__arc__cube_write", "mcp__arc__cube_poke", "mcp__arc__never_listed"} {
+			v := p.judgeTool(tool, json.RawMessage(`{}`))
+			for _, r := range v.why {
+				if r.By == "looks" || r.Declared {
+					t.Errorf("%s (%s): %s/%q %+v, want it never to count as reading", tool, unknown, v.action, v.by, v.why)
+				}
+			}
+		}
+		v := p.judgeTool("mcp__arc__cube_read", json.RawMessage(`{}`))
+		if v.action != actionRun || v.by != "looks" || len(v.why) != 1 || !v.why[0].Declared {
+			t.Errorf("annotated read (%s): %s/%q %+v, want it to run on its server's word", unknown, v.action, v.by, v.why)
+		}
+	}
+	// UNCLI's own reading needs nobody's word.
+	p := policy{mode: ModeUnsafe, unknown: UnknownAsk, workdir: "/repo"}
+	if v := p.judgeTool("Read", json.RawMessage(`{"file_path":"src/a.go"}`)); v.by != "looks" || v.why[0].Declared {
+		t.Errorf("Read: %q %+v", v.by, v.why)
+	}
+}
+
 func TestJudgeSafeList(t *testing.T) {
 	entry := func(words, flags, verdict, folder string) store.SafeEntry {
 		return store.SafeEntry{Kind: store.KindCommand, Words: words, Flags: flags, Verdict: verdict, Folder: folder}

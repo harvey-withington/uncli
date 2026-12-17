@@ -13,6 +13,14 @@ describe('Background tasks', () => {
     expect(await screen.findByText(/Working in the background: Check the other test files/, {}, { timeout: 4000 })).toBeInTheDocument()
     const row = screen.getByRole('navigation', { name: /sessions/i }).querySelector('li[data-id="s-code"]') as HTMLElement
     expect(within(row).getByText('in the background')).toBeInTheDocument()
+    // The header collapsed hides the status line, but still says so, by the
+    // activity badge.
+    const header = document.querySelector('header.top') as HTMLElement
+    expect(within(header).queryByText('in the background')).not.toBeInTheDocument()
+    await fireEvent.click(screen.getByRole('button', { name: 'Compact header: two lines' }))
+    expect(screen.queryByText(/Working in the background/)).not.toBeInTheDocument()
+    expect(within(header).getByText('in the background')).toBeInTheDocument()
+    await fireEvent.click(screen.getByRole('button', { name: /Show the whole header/ }))
     // It finishes: Claude carries on, on a page of its own with no question.
     expect(await screen.findByText(/only the parser test was flaky/, {}, { timeout: 4000 })).toBeInTheDocument()
     expect(screen.getAllByText('Claude carried on by itself after a background task finished').length).toBeGreaterThan(0)

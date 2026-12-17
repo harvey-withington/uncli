@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte'
 import { describe, expect, it, vi } from 'vitest'
 import App from '../App.svelte'
+import { chatClient } from '@goodegg/uncli-client'
 import { mockBackend } from '@goodegg/uncli-client/mock'
 import type { Page } from '@goodegg/uncli-chat/lib/api'
 import { APP_CONTEXT } from '../lib/context'
@@ -84,6 +85,27 @@ describe('PageView', () => {
     const page = { ...base, status: 'open', answerMd: '', trace: null, modifiers: null } as unknown as Page
     render(PageView, { props: { page }, context: ctx(s) })
     expect(screen.getByRole('status')).toHaveTextContent('Thinking')
+  })
+
+  // The agent writes to the user between tool calls (an approval link) and
+  // then waits on a long tool: the text shows, its link clickable, while
+  // the tool runs and the model thinks again, not "Thinking…".
+  it('shows text written between tool calls while a later tool runs', async () => {
+    const s = await store()
+    const base = s.currentPage as Page
+    const page: Page = {
+      ...base, status: 'open', answerMd: 'Please approve at https://example.com/approve/42 before I continue.',
+      trace: [
+        { id: 't1', name: 'mcp__arc__cube_write', summary: 'cube_write', done: true, ok: true },
+        { id: 't2', name: 'mcp__arc__wait_for_approval', summary: 'wait_for_approval', done: false, ok: false },
+      ],
+    }
+    chatClient(s.backend).setData(page.sessionId, { live: { seq: page.seq, text: '', thinkingTokens: 236 } })
+    render(PageView, { props: { page }, context: ctx(s) })
+    expect(screen.getByRole('link', { name: 'https://example.com/approve/42' })).toBeInTheDocument()
+    expect(screen.getByText(/Please approve at/)).toBeInTheDocument()
+    expect(screen.queryByText(/Thinking/)).not.toBeInTheDocument()
+    expect(screen.getByText('2 tool calls')).toBeInTheDocument()
   })
 
   it('shows interrupted and failed turns', async () => {

@@ -405,6 +405,9 @@ type TraceReason struct {
 	// Note is its one-line reason.
 	Judged string `json:"judged,omitempty"`
 	Note   string `json:"note,omitempty"`
+	// Declared: it counts as only reading because its MCP server says so
+	// (the tool's readOnlyHint), which UNCLI takes at its word.
+	Declared bool `json:"declared,omitempty"`
 }
 
 // TouchedFile is a file Claude changed during a page's turn.

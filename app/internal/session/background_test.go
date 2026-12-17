@@ -99,6 +99,49 @@ func TestForegroundSubagentIsOnePage(t *testing.T) {
 	}
 }
 
+// A background sub-agent asks for a tool while the turn that started it is
+// still open, and the turn ends before the user answers: the request still
+// waits for them (the sub-agent waits on it), on the CLI's own page, and
+// their answer reaches the CLI. It used to be dropped with the turn, and the
+// sub-agent waited for good: the session ran in the background, never back.
+func TestBackgroundRequestOutlivesItsTurn(t *testing.T) {
+	h := newHarness(t, "single-turn")
+	// A turn that stays open until the test ends it.
+	h.rt.turns = [][]byte{seg(toolUseLine("toolu_agent", "Agent", map[string]any{"description": "Check the board", "run_in_background": true}))}
+	v, _ := h.m.Create("code", t.TempDir(), "haiku")
+	if err := h.m.Send(t.Context(), v.ID, "start a background agent"); err != nil {
+		t.Fatal(err)
+	}
+	s, _ := h.m.get(v.ID)
+	waitUntil(t, "the turn's tool", func() bool { ps, _ := h.m.Pages(v.ID); return len(ps) == 1 && len(ps[0].Trace) == 1 })
+	s.mu.Lock()
+	gen := s.gen
+	s.mu.Unlock()
+	s.handle(gen, core.NewEvent(core.EvBackground, core.BackgroundTasks{Tasks: []core.BackgroundTask{{ID: "a1", Kind: "local_agent", Description: "Check the board"}}}, nil))
+	s.handle(gen, core.NewEvent(core.EvApprovalAsked, core.ApprovalAsked{RequestID: "r1", Tool: "Bash", ToolUseID: "toolu_push",
+		Input: json.RawMessage(`{"command":"git push"}`), Action: core.ToolAction{Kind: core.ActShell, Tool: "Bash", Command: "git push"}}, nil))
+	if len(s.View().Approvals) != 1 {
+		t.Fatalf("the sub-agent's request should wait for the user: %+v (answered %+v, mode %s)", s.View().Approvals, lastControl(h), s.View().Mode)
+	}
+	// The main turn ends, the sub-agent still at work.
+	s.handle(gen, core.NewEvent(core.EvTurnResult, core.TurnResult{Text: "I've started a background agent."}, nil))
+
+	vw := s.View()
+	pages, _ := h.m.Pages(v.ID)
+	if len(vw.Approvals) != 1 || vw.State != NeedsApproval || !vw.Busy {
+		t.Fatalf("after the turn: %d cards, state %s, busy %v", len(vw.Approvals), vw.State, vw.Busy)
+	}
+	if len(pages) != 2 || pages[0].Status != "done" || pages[1].Origin != OriginCLI || pages[1].Status != "open" {
+		t.Fatalf("pages = %+v", pages)
+	}
+	if err := h.m.Answer(v.ID, "r1", Allow, ""); err != nil {
+		t.Fatalf("answering the card: %v", err)
+	}
+	if c := lastControl(h); c == nil || c["request_id"] != "r1" || c["behavior"] != "allow" {
+		t.Errorf("the CLI never got the answer: %+v", c)
+	}
+}
+
 // A sub-agent still running in the background asks for a tool after the
 // turn that started it ended: the request opens the CLI's own page and is
 // judged there like any other, instead of being refused for want of a turn.

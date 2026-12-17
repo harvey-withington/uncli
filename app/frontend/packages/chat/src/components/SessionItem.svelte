@@ -5,6 +5,7 @@
   import { t } from '../lib/i18n.svelte'
   import { tintStyle } from '../lib/tint'
   import ActivityBadge from './ActivityBadge.svelte'
+  import BackgroundBadge from './BackgroundBadge.svelte'
   import Icon from './Icon.svelte'
   import { useShell } from '../lib/shell.svelte'
   import { confirmDelete } from '../lib/deletesession'
@@ -23,7 +24,6 @@
 
   let { session, active, onpick }: Props = $props()
   const app = useChat()
-  const names = $derived(app.namesFor(session.adapter))
   const profile = $derived(app.boot?.profiles.find(p => p.id === session.profileId))
   let editing = $state(false)
   let draft = $state('')
@@ -114,9 +114,7 @@
         <span class="title" class:untitled={!session.title}>{session.title || t('session.untitled')}</span>
         <span class="meta">
           <ActivityBadge state={session.state} />
-          {#if !session.busy && (session.background?.length ?? 0) > 0}
-            <span class="bg" title={t('background.hint', names)}><Icon name="loader" spin size={11} />{t('background.short')}</span>
-          {/if}
+          <BackgroundBadge {session} />
           {#if session.state === 'idle'}<span class="model">{session.model}</span>{/if}
         </span>
       </span>
@@ -219,13 +217,6 @@
   .item:hover .actions,
   .item:focus-within .actions {
     opacity: 1;
-  }
-  .bg {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    font-size: var(--text-xs);
-    color: var(--accent);
   }
   .rename {
     flex: 1;

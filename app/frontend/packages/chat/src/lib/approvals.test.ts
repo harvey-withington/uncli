@@ -109,6 +109,16 @@ describe('why a tool use ran', () => {
     expect(reasonLabel({ part: 'rm x', by: 'readonly' })).toBe('changes things: refused in Read-only')
   })
 
+  // "Only reads" is UNCLI's own word only for what it knows; a tool's
+  // server's or the decision model's word is named as theirs.
+  it('says whose word "only reads" is', () => {
+    expect(approvedLabel('looks', [{ by: 'looks' }])).toBe('ran: only reads')
+    expect(approvedLabel('looks', [{ by: 'looks', declared: true }])).toBe('ran: its server says it only reads')
+    expect(approvedLabel('looks', [{ by: 'looks', judged: 'haiku' }])).toBe('ran: haiku judged it only reads')
+    expect(reasonLabel({ by: 'looks', declared: true })).toBe('its server says it only reads, so it runs')
+    expect(reasonLabel({ by: 'looks', judged: 'haiku' })).toBe('haiku judged that it only reads, so it runs')
+  })
+
   it('names every reason on a mixed command', () => {
     const why: TraceReason[] = [
       { part: 'git status --short', by: 'rule', rule: { tool: 'Bash', prefix: 'git:read', action: 'allow' } },

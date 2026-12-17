@@ -9,6 +9,7 @@
   import { confirmDelete } from '../lib/deletesession'
   import { tintStyle } from '../lib/tint'
   import ActivityBadge from './ActivityBadge.svelte'
+  import BackgroundBadge from './BackgroundBadge.svelte'
   import GitBranch from './GitBranch.svelte'
   import Icon from './Icon.svelte'
   import McpServers from './McpServers.svelte'
@@ -55,6 +56,7 @@
   const failed = $derived(!!session.error && session.state === 'error' && !(last && signInFailed(last)))
   // The status line goes when the header (desktop) or the question
   // (compact) is collapsed; an error still shows.
+  // What runs in the background then shows beside the activity badge.
   const quiet = $derived(compact ? chat.questionCompact : chat.headerCompact)
   // The compact header's Options, kept by the chat so a remount (the
   // layout switching with the width, a host mounting the chat again)
@@ -172,6 +174,7 @@
       <div class="title">
         <h1><SessionTitle {session} /></h1>
         <ActivityBadge state={session.state} />
+        {#if quiet}<BackgroundBadge {session} />{/if}
       </div>
       {#if options}
         <!-- Open, Options shows every icon the desktop's title line has, each
@@ -213,6 +216,7 @@
       <span class="mode" style={tintStyle(profile?.hue)}><Icon name={profile?.icon ?? 'message-circle'} size={15} /></span>
       <h1><SessionTitle {session} /></h1>
       <ActivityBadge state={session.state} />
+      {#if quiet}<BackgroundBadge {session} />{/if}
       {#if chat.headerCompact}
         <!-- Collapsed: the folder follows the title on its line. -->
         <span class="path" title={paths}>{profile?.label} · {session.workdir}{tree}{place}{more}</span>

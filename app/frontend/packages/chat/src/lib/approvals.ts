@@ -148,6 +148,8 @@ export function reasonLabel(r: TraceReason, names?: ProviderNames): string {
     case 'risky': text = t('why.risky', { risk: riskLabel(r.risk) }); break
     // The app UNCLI is embedded in decided, for a tool of its own (decision 0027).
     case 'host': text = r.note ? t('why.hostNote', { note: r.note }) : t('why.host'); break
+    // Whose word "only reads" is, when it isn't UNCLI's own.
+    case 'looks': text = t(r.declared ? 'why.looksDeclared' : r.judged && !r.note ? 'why.looksJudged' : 'why.looks', { model: r.judged ?? '' }); break
     default: text = t(`why.${r.by}`, names)
   }
   return r.judged && r.note ? t('why.judged', { text, note: r.note, model: r.judged }) : text
@@ -324,6 +326,9 @@ const SHORT: Partial<Record<TraceReason['by'], string>> = {
 // approvedLabel says who let a tool use run, on its trace row.
 export function approvedLabel(approved: Approver, why: TraceReason[] = [], device = ''): string {
   if (approved === 'you' && device) return t('trace.allowed.youOn', { device })
+  // "Only reads" on a tool's server's word, or the decision model's, says so.
+  if (approved === 'looks' && why.length === 1 && why[0]?.declared) return t('trace.allowed.looksDeclared')
+  if (approved === 'looks' && why.length === 1 && why[0]?.judged) return t('trace.allowed.looksJudged', { model: why[0].judged })
   if (approved !== 'mixed') return t(`trace.allowed.${approved}`)
   const who = [...new Set(why.map(w => SHORT[w.by]).filter((k): k is string => !!k))].map(k => t(k))
   return t('trace.allowed.mixed', { who: who.join(', ') })

@@ -648,12 +648,32 @@ func (s *Session) markRead() {
 }
 
 // closePage finishes the open page. Caller holds s.mu.
+// toolDoneLocked reports whether the open page's trace has the tool call
+// finished. Caller holds s.mu.
+func (s *Session) toolDoneLocked(toolUseID string) bool {
+	if s.page == nil || toolUseID == "" {
+		return false
+	}
+	return slices.ContainsFunc(s.page.Trace, func(it store.TraceItem) bool { return it.ID == toolUseID && it.Done })
+}
+
 func (s *Session) closePage(status, errText string) {
 	if s.interrupting != nil {
 		s.interrupting.Stop()
 		s.interrupting = nil
 	}
-	s.pending = nil // the CLI no longer waits on them
+	// A request still waiting as the turn ends, with the CLI still running,
+	// is a background task's (a foreground turn can't end with one
+	// unanswered): the task waits on it still, so it stays, on a page of the
+	// turn the CLI carries on with, as one asked after the turn is
+	// (askLocked). Dropped, its card went and the task waited for good. One
+	// whose tool call has finished isn't waited on, nor any once the
+	// process is gone.
+	if s.proc == nil {
+		s.pending = nil
+	}
+	s.pending = slices.DeleteFunc(s.pending, func(a Approval) bool { return s.toolDoneLocked(a.ToolUseID) })
+	waiting := len(s.pending) > 0
 	s.releaseHooksLocked("The turn has ended.")
 	if s.page == nil {
 		return
@@ -689,6 +709,13 @@ func (s *Session) closePage(status, errText string) {
 		s.applyModelLocked(s.pendingModel)
 	}
 	s.pendingModel = ""
+	if waiting {
+		s.continueLocked()
+		s.state = RunningTools
+		if s.waitingForUserLocked() {
+			s.state = NeedsApproval
+		}
+	}
 	s.queueAfterLocked(status)
 	_ = s.m.d.Store.PruneEvents(s.rec.ID)
 	s.changed()

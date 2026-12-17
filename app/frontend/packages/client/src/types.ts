@@ -168,6 +168,7 @@ export interface TraceReason {
   risk?: Risk // how an unsafe part could do harm
   judged?: string // the quick-task model that judged a part UNCLI didn't recognise
   note?: string // its one-line reason
+  declared?: boolean // counts as reading on its MCP server's word (readOnlyHint)
 }
 
 // The safe list: the user's corrections to what UNCLI counts as safe.

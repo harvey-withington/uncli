@@ -148,6 +148,7 @@ type check struct {
 	class   store.SafeClass
 	fixed   string // why its class can't be learned
 	code    string // code fed to it (a heredoc), for the model to read
+	server  bool   // its class is its MCP server's word (annotations)
 }
 
 // judge answers a tool use. Each check gets a reason of its own; the answer
@@ -177,7 +178,7 @@ func (p policy) judge(a core.ToolAction) verdict {
 		}
 	} else {
 		r := toolRisk(a, cls, p.place())
-		c := check{risk: r, class: store.SafeClass{Kind: store.KindTool, Words: a.Tool}}
+		c := check{risk: r, class: store.SafeClass{Kind: store.KindTool, Words: a.Tool}, server: cls.Source == SourceServer}
 		if fileAction(a) && (r.Why == WhyOutside || r.Why == WhySecrets) {
 			c.context, c.fixed = true, FixedContext
 		}
@@ -246,6 +247,8 @@ func (p policy) reason(a core.ToolAction, c check) store.TraceReason {
 	case mode == ModeNever:
 		return by("never")
 	case risk.Level == RiskLooks:
+		// Said so only by its server: the label says whose word it is.
+		at.Declared = c.server
 		return by("looks")
 	case mode == ModeAlways:
 		return by("always")

@@ -77,6 +77,7 @@ never ran `git status`.
 | `error-not-logged-in` | No credentials: `result` with `is_error`, assistant `error: authentication_failed` |
 | `error-token-rejected` | A token the API rejects (`CLAUDE_CODE_OAUTH_TOKEN`, from `.args.txt`'s `env:` line), standing in for an expired sign-in |
 | `document-input` | A PDF as a base64 `document` content block |
+| `text-between-tools` | Recorded with `uncli-record` on 2026-12-17 from a fixture written for it (no earlier version). A Bash call, a text block (a sentence with a link) as its own `assistant` line as soon as it's written, then two `sleep 15` calls started together: the text comes before either sleep's result, so UNCLI can show it while they run; then "Done." and `result` |
 | `ask-user-question` | The `AskUserQuestion` tool asked over stdio: two questions in one `can_use_tool`, answered |
 | `exit-plan-mode` | `--permission-mode plan`: the plan presented with `ExitPlanMode` over stdio |
 | `mcp-auth-local`, `mcp-auth-callback`, `mcp-auth-custom`, `mcp-auth-clear` | The MCP sign-in control requests against `claude/mcp-oauth-server.mjs` (`claude/mcp-oauth.json`), with no model turn, in a config folder of their own: through the CLI's own listener, by passing the redirect with `mcp_oauth_callback_url`, with a custom redirect, and clearing a sign-in |
