@@ -541,8 +541,8 @@ func TestCommands(t *testing.T) {
 		names[x.Name] = x
 	}
 	// How many there are depends on the CLI version; these are its own.
-	if len(c.List) < 30 || names["design"].Hint != "consent | revoke" || names["compact"].Description == "" {
-		t.Errorf("commands = %d, design %+v, compact %+v", len(c.List), names["design"], names["compact"])
+	if len(c.List) < 30 || names["compact"].Hint == "" || names["compact"].Description == "" {
+		t.Errorf("commands = %d, compact %+v", len(c.List), names["compact"])
 	}
 	for _, terminal := range []string{"doctor", "color", "focus", "reload-plugins"} {
 		if _, ok := names[terminal]; ok {

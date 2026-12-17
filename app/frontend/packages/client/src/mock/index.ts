@@ -196,7 +196,7 @@ function mockMCP(): MCPServer[] {
 function session(id: string, profileId: string, title: string, state: ActivityState, extra: Partial<SessionView> = {}): SessionView {
   return {
     id, title, adapter: 'claude', runtime: 'local', profileId, workdir: `C:\\Users\\you\\${profileId}`,
-    providerSid: '', cliVersion: '2.1.346', model: profiles.find(p => p.id === profileId)?.model ?? 'sonnet',
+    providerSid: '', cliVersion: '2.1.351', model: profiles.find(p => p.id === profileId)?.model ?? 'sonnet',
     modifiers: [], sortOrder: 0, archived: false, createdAt: Date.now(), updatedAt: Date.now(),
     state, running: state !== 'idle', busy: false, ...shareFields(profileId, extra), ...extra,
   }
@@ -341,7 +341,7 @@ export function mockBackend(opts: { cli?: Partial<CLIStatus>; signInFailed?: boo
       page('s-cowork', 3, 'Draft a two-line update for the team.', 'We\'re shipping desktop first, keeping pricing flat for a year, and hiring a designer before the beta. Owners are in the planning doc.', { modifiers: ['efficiency'] }),
     ],
   }
-  let cli: CLIStatus = { installed: true, version: '2.1.346', pinned: '2.1.346', custom: false, loggedIn: true, email: 'you@example.com', subscription: 'max', ...opts.cli }
+  let cli: CLIStatus = { installed: true, version: '2.1.351', pinned: '2.1.351', custom: false, loggedIn: true, email: 'you@example.com', subscription: 'max', ...opts.cli }
   // The second provider: ?agy=none (not installed), ?agy=signedout;
   // otherwise installed and signed in.
   const agyMode = new URLSearchParams(location.search).get('agy')
@@ -527,7 +527,7 @@ export function mockBackend(opts: { cli?: Partial<CLIStatus>; signInFailed?: boo
     },
     async cancelSignIn() {},
     async setCLIVersion(v) { cli = { ...cli, version: v || cli.pinned }; return cli },
-    async cliChannels() { return { stable: '2.1.346', latest: '2.1.347' } },
+    async cliChannels() { return { stable: '2.1.351', latest: '2.1.352' } },
     async providerStatus(id) { return statusOf(id) },
     async installProvider(id) {
       if (id === 'example-cli') {

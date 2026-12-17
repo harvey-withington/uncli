@@ -17,11 +17,13 @@ func TestTextBetweenToolCalls(t *testing.T) {
 	h := newHarness(t, "text-between-tools")
 	turn := h.rt.turns[0]
 	lines := bytes.SplitAfter(turn, []byte("\n"))
-	// Up to the last tool call, before any of the sleeps' results.
+	// Up to the first sleep, before its result (the model may start the
+	// second with it or after it).
 	cut := 0
 	for i, l := range lines {
 		if bytes.Contains(l, []byte(`"type":"tool_use"`)) && bytes.Contains(l, []byte(`"sleep `)) && bytes.HasPrefix(l, []byte(`{"type":"assistant"`)) {
 			cut = i + 1
+			break
 		}
 	}
 	if cut == 0 {
@@ -37,14 +39,14 @@ func TestTextBetweenToolCalls(t *testing.T) {
 	deadline := time.Now().Add(5 * time.Second)
 	for {
 		pages, _ := h.m.Pages(v.ID)
-		if p := pages[len(pages)-1]; strings.Contains(p.AnswerMD, link) && len(p.Trace) == 3 {
+		if p := pages[len(pages)-1]; strings.Contains(p.AnswerMD, link) && len(p.Trace) == 2 {
 			running := 0
 			for _, it := range p.Trace {
 				if !it.Done {
 					running++
 				}
 			}
-			if p.Status != "open" || running != 2 || s.View().State != RunningTools {
+			if p.Status != "open" || running != 1 || s.View().State != RunningTools {
 				t.Errorf("while the sleeps run: status %s, %d running, state %s", p.Status, running, s.View().State)
 			}
 			break

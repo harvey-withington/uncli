@@ -1,0 +1,1 @@
+-p --input-format stream-json --output-format stream-json --verbose --model haiku --resume 5d038ca5-c4d5-4ad8-bfc3-d61be0ac33ca --append-system-prompt Always end your reply with the word MANGO. --disallowedTools Bash --permission-prompts none

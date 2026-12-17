@@ -4,12 +4,15 @@ What changed in each release of UNCLI, newest first. The release workflow
 publishes a version's section as its release notes, so each heading is
 `## <version>` exactly as tagged, without the v.
 
-## Unreleased
+## 0.23.0-alpha
 
-- **UNCLI's core for Go, by version.** A Go program that embeds UNCLI can now add it at a release's version, `go get github.com/harvey-withington/uncli/app@v0.22.0-alpha`, rather than a commit's pseudo-version. Each release tags the Go module at the same version as the npm packages, so upgrade them together. See [Embedding UNCLI](docs/EMBEDDING.md).
+Background tasks that wait for your approval come back, a collapsed header that says when work goes on in the background, and a newer Claude Code.
+
+- **UNCLI's core for Go, by version.** A Go program that embeds UNCLI can now add it at a release's version, `go get github.com/harvey-withington/uncli/app@v0.23.0-alpha`, rather than a commit's pseudo-version. Each release tags the Go module at the same version as the npm packages, so upgrade them together. See [Embedding UNCLI](docs/EMBEDDING.md).
 - **Fixed: a background task that needed your approval could wait forever.** If an agent working in the background asked to run something just before the turn that started it ended, its approval card disappeared with the turn, and nothing ever answered it. The session then looked finished while the task waited for good, and the agent never came back. Now the card stays, the session shows it's waiting for you, and your answer lets the task carry on.
 - **A collapsed header still says when work goes on in the background.** With the header (or, on the phone, the question) collapsed, the line saying a task is still running was hidden, so on the phone you had to go back to the session list to see it. Now "in the background", with a spinner, shows beside the session's status in the header, as it does in the list.
 - **A tool call that ran as "only reads" says whose word that is.** An MCP tool that UNCLI let run because its server marks it read-only now says "ran: its server says it only reads", and one the decision model judged says which model judged it. "Ran: only reads" is kept for what UNCLI itself knows only reads. A tool whose server says nothing about it is still never taken as only reading.
+- **Newer Claude Code.** UNCLI now runs Claude Code 2.1.351 (was 2.1.346), downloaded and checked as before. The Antigravity CLI stays at 1.5.23: 1.5.32 is out, but like 1.5.30 it lets a tool call go ahead when UNCLI's approval check fails (crashes, takes too long or answers nonsense), where 1.5.23 blocks it. It stays unpinned until that's fixed.
 
 ## 0.22.0-alpha
 

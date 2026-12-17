@@ -21,7 +21,7 @@ import (
 )
 
 // PinnedVersion is the Claude Code release this build of UNCLI is tested with.
-const PinnedVersion = "2.1.346"
+const PinnedVersion = "2.1.351"
 
 type Adapter struct {
 	installer *Installer

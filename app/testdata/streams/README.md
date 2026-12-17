@@ -33,16 +33,16 @@ resumed in the new recording, so the next one finds it; check that each
 resume fixture still remembers (a stale id starts a new conversation in
 Antigravity, and fails at once in Claude Code).
 
-## claude/2.1.346
+## claude/2.1.351
 
-Recorded with Claude Code 2.1.346 (`latest` on 2026-12-14) by
+Recorded with Claude Code 2.1.351 (`latest` on 2026-12-17) by
 `uncli-record`, on Haiku 5.5 (`--model haiku`). The work folder was a git
 repository holding `notes.txt` (the lines one to ten). `single-turn` was
 given an input of its own (the 2.1.285 recording had none). The fixtures
 below show the same as they did for 2.1.285, 2.1.322, 2.1.325, 2.1.332,
-2.1.335 and 2.1.337, except where it says. Which windows
+2.1.335, 2.1.337 and 2.1.346, except where it says. Which windows
 `single-turn`'s `rate_limit_event` lists depends on the account when it's
-recorded. `perm-accept-edits-bash-allowlist` was again recorded twice: on
+recorded. The slash commands no longer include `/design` (2.1.351 lists `/design-sync` instead). `perm-accept-edits-bash-allowlist` was recorded twice for 2.1.346: on
 the first run the model stopped after the denied `git --version` and
 never ran `git status`.
 
@@ -77,12 +77,12 @@ never ran `git status`.
 | `error-not-logged-in` | No credentials: `result` with `is_error`, assistant `error: authentication_failed` |
 | `error-token-rejected` | A token the API rejects (`CLAUDE_CODE_OAUTH_TOKEN`, from `.args.txt`'s `env:` line), standing in for an expired sign-in |
 | `document-input` | A PDF as a base64 `document` content block |
-| `text-between-tools` | Recorded with `uncli-record` on 2026-12-17 from a fixture written for it (no earlier version). A Bash call, a text block (a sentence with a link) as its own `assistant` line as soon as it's written, then two `sleep 15` calls started together: the text comes before either sleep's result, so UNCLI can show it while they run; then "Done." and `result` |
+| `text-between-tools` | Written for 2.1.346 on 2026-12-17 (no earlier version). A Bash call, a text block (a sentence with a link) as its own `assistant` line as soon as it's written, then two `sleep 15` calls (started together for 2.1.346, one after the other for 2.1.351): the text comes before the first sleep.s result, so UNCLI can show it while they run; then "Done." and `result` |
 | `ask-user-question` | The `AskUserQuestion` tool asked over stdio: two questions in one `can_use_tool`, answered |
 | `exit-plan-mode` | `--permission-mode plan`: the plan presented with `ExitPlanMode` over stdio |
 | `mcp-auth-local`, `mcp-auth-callback`, `mcp-auth-custom`, `mcp-auth-clear` | The MCP sign-in control requests against `claude/mcp-oauth-server.mjs` (`claude/mcp-oauth.json`), with no model turn, in a config folder of their own: through the CLI's own listener, by passing the redirect with `mcp_oauth_callback_url`, with a custom redirect, and clearing a sign-in |
 
-The import transcript (`../transcripts/claude/2.1.346`) is a conversation as the CLI saved it: a write, a question, `/compact`, one more turn.
+The import transcript (`../transcripts/claude/2.1.351`) is a conversation as the CLI saved it: a write, a question, `/compact`, one more turn.
 
 ## antigravity/1.5.23
 
