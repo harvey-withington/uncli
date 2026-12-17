@@ -44,7 +44,7 @@ describe('Changed files', () => {
     const backend = mockBackend()
     const save = vi.spyOn(backend, 'setPreferences')
     render(App, { props: { backend } })
-    await fireEvent.click(await screen.findByRole('button', { name: /Claude Code 2./ }))
+    await fireEvent.click(await screen.findByRole('button', { name: /UNCLI (\d|dev)/ }))
     const dialog = await screen.findByRole('dialog', { name: 'Settings' })
     await fireEvent.click(within(dialog).getByRole('tab', { name: 'General' }))
     const select = within(dialog).getByRole('combobox', { name: 'Editor' })

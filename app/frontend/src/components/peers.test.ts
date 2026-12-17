@@ -36,7 +36,7 @@ describe('Remote servers (decision 0031)', () => {
   it('lists paired servers in Settings, and removes one after asking', async () => {
     let remove: MockInstance<Backend['removeRemoteServer']> | undefined
     render(App, { props: { backend: withPeers(b => (remove = vi.spyOn(b, 'removeRemoteServer'))) } })
-    await fireEvent.click(await screen.findByRole('button', { name: /Claude Code 2./ }))
+    await fireEvent.click(await screen.findByRole('button', { name: /UNCLI (\d|dev)/ }))
     const dialog = await screen.findByRole('dialog', { name: 'Settings' })
     await fireEvent.click(within(dialog).getByRole('tab', { name: 'Remote access' }))
     const list = await within(dialog).findByRole('list', { name: 'Paired servers' })

@@ -147,7 +147,7 @@ describe('Prompting only when unsafe', () => {
     const backend = mockBackend()
     const save = vi.spyOn(backend, 'setPreferences')
     render(App, { props: { backend } })
-    await fireEvent.click(await screen.findByRole('button', { name: /Claude Code 2./ }))
+    await fireEvent.click(await screen.findByRole('button', { name: /UNCLI (\d|dev)/ }))
     await fireEvent.click(await screen.findByRole('tab', { name: 'Approvals' }))
     const select = await screen.findByRole('combobox', { name: "When UNCLI can't tell" })
     expect(select).toHaveValue('model')

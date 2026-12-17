@@ -5,7 +5,7 @@ import { mockBackend } from '@goodegg/uncli-client/mock'
 import { openAt, useFolder } from './browse.testutil'
 
 async function openSettings(tab: string) {
-  await fireEvent.click(await screen.findByRole('button', { name: /Claude Code 2\./ }))
+  await fireEvent.click(await screen.findByRole('button', { name: /UNCLI (\d|dev)/ }))
   const dialog = within(await screen.findByRole('dialog', { name: 'Settings' }))
   await fireEvent.click(dialog.getByRole('tab', { name: tab }))
   return dialog
@@ -384,7 +384,7 @@ describe('Containers', () => {
 describe('Settings tabs', () => {
   it('opens on a section\'s tab and moves with the arrow keys', async () => {
     render(App, { props: { backend: mockBackend() } })
-    await fireEvent.click(await screen.findByRole('button', { name: /Claude Code 2\./ }))
+    await fireEvent.click(await screen.findByRole('button', { name: /UNCLI (\d|dev)/ }))
     const dialog = within(await screen.findByRole('dialog', { name: 'Settings' }))
     const tabs = dialog.getAllByRole('tab').map(t => t.textContent)
     expect(tabs).toEqual(['General', 'Application', 'Approvals', 'AI Providers', 'Plugins', 'Remote access', 'Containers'])

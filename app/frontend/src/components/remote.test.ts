@@ -11,7 +11,7 @@ import SessionPane from '@goodegg/uncli-chat/components/SessionPane.svelte'
 
 async function openRemote(backend = mockBackend()) {
   render(App, { props: { backend } })
-  await fireEvent.click(await screen.findByRole('button', { name: /Claude Code 2./ }))
+  await fireEvent.click(await screen.findByRole('button', { name: /UNCLI (\d|dev)/ }))
   const dialog = await screen.findByRole('dialog', { name: 'Settings' })
   await fireEvent.click(within(dialog).getByRole('tab', { name: 'Remote access' }))
   return dialog

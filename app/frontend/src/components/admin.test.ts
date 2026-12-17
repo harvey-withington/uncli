@@ -30,7 +30,7 @@ describe('running as administrator', () => {
 
   it('says nothing when UNCLI runs normally', async () => {
     render(App, { props: { backend: mockBackend() } })
-    await screen.findByRole('button', { name: /Claude Code 2./ })
+    await screen.findByRole('button', { name: /UNCLI (\d|dev)/ })
     expect(screen.queryByText(/running as administrator/)).toBeNull()
   })
 })

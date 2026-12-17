@@ -18,7 +18,7 @@ afterEach(() => {
 })
 
 async function openUpdates() {
-  await fireEvent.click(await screen.findByRole('button', { name: /Claude Code 2./ }))
+  await fireEvent.click(await screen.findByRole('button', { name: /UNCLI (\d|dev)/ }))
   const dialog = await screen.findByRole('dialog', { name: 'Settings' })
   await fireEvent.click(within(dialog).getByRole('tab', { name: 'Application' }))
   return within(dialog).getByRole('heading', { name: 'Updates' }).closest('section') as HTMLElement
@@ -42,7 +42,7 @@ describe('updates', () => {
   it('show nothing in the sidebar when up to date, and say so in Settings once checked', async () => {
     scenario('none')
     render(App, { props: { backend: mockBackend() } })
-    await screen.findByRole('button', { name: /Claude Code 2./ })
+    await screen.findByRole('button', { name: /UNCLI (\d|dev)/ })
     expect(screen.queryByText(/is available/)).toBeNull()
     const section = await openUpdates()
     expect(within(section).getByText(/This is UNCLI 0.3.0-alpha/)).toBeInTheDocument()

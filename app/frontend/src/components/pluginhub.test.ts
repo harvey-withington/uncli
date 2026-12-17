@@ -4,7 +4,7 @@ import App from '../App.svelte'
 import { mockBackend } from '@goodegg/uncli-client/mock'
 
 async function settingsTab(name: string) {
-  await fireEvent.click(await screen.findByRole('button', { name: /Claude Code 2\./ }))
+  await fireEvent.click(await screen.findByRole('button', { name: /UNCLI (\d|dev)/ }))
   const settings = within(await screen.findByRole('dialog', { name: 'Settings' }))
   await fireEvent.click(settings.getByRole('tab', { name }))
   return settings

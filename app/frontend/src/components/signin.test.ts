@@ -37,7 +37,7 @@ describe('A turn whose sign-in failed', () => {
   it('can also be signed in again from Settings, where the sign-in may still look fine', async () => {
     render(App, { props: { backend: mockBackend() } })
     await screen.findByRole('heading', { name: 'Fix the flaky parser test' })
-    await fireEvent.click(await screen.findByRole('button', { name: /Claude Code 2\./ }))
+    await fireEvent.click(await screen.findByRole('button', { name: /UNCLI (\d|dev)/ }))
     const settings = within(await screen.findByRole('dialog', { name: 'Settings' }))
     await fireEvent.click(settings.getByRole('tab', { name: 'AI Providers' }))
     const section = within(settings.getByRole('region', { name: 'Claude Code' }))

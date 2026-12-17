@@ -4,6 +4,10 @@ What changed in each release of UNCLI, newest first. The release workflow
 publishes a version's section as its release notes, so each heading is
 `## <version>` exactly as tagged, without the v.
 
+## Unreleased
+
+- **The Settings button shows UNCLI's version.** The bottom of the sidebar showed the Claude Code version beside the Settings button, which made little sense for an app that runs several CLIs. It now shows UNCLI's own version. Each CLI's version is still under Settings → AI Providers.
+
 ## 0.24.0-alpha
 
 MCP servers that ask you things while their tools run.

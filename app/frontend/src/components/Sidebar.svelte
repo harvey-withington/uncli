@@ -70,7 +70,7 @@
     <button class="btn ghost small settings" onclick={() => app.openSettings(attentionAt)} title={attentionTitle}>
       <span class="gear"><Icon name="settings" size={14} />{#if attentionAt}<span class="dot" aria-hidden="true"></span>{/if}</span>
       {#if attentionAt}<span class="visually-hidden">{t('attention.label')}</span>{/if}
-      {t('settings.cli', { version: app.cli?.version ?? '…' })}
+      {t('settings.appVersion', { version: app.update?.current ?? '…' })}
     </button>
     <button class="btn ghost small icon" onclick={cycleTheme} aria-label={t(`theme.${theme.value}`)} title={t(`theme.${theme.value}`)}>
       <Icon name={themeIcon} size={14} />

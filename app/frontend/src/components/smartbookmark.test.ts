@@ -8,7 +8,7 @@ import { APP_CONTEXT } from '../lib/context'
 import { AppStore } from '../stores/app.svelte'
 
 async function openGeneral() {
-  await fireEvent.click(await screen.findByRole('button', { name: /Claude Code 2./ }))
+  await fireEvent.click(await screen.findByRole('button', { name: /UNCLI (\d|dev)/ }))
   const dialog = await screen.findByRole('dialog', { name: 'Settings' })
   await fireEvent.click(within(dialog).getByRole('tab', { name: 'General' }))
   return within(dialog)
