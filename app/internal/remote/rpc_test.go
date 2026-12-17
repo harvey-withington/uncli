@@ -16,7 +16,7 @@ import (
 // The methods a paired device may call. Adding one here is a deliberate
 // widening of what the network can do: check it belongs (decision 0021).
 var pinnedMethods = []string{
-	"AnswerApproval", "AnswerAsk", "ApplyFolderTemplate", "Archive", "ArtifactFiles", "ArtifactLink",
+	"AnswerApproval", "AnswerAsk", "AnswerElicitation", "ApplyFolderTemplate", "Archive", "ArtifactFiles", "ArtifactLink",
 	"Bootstrap", "BuildContainer", "CLIChannels", "CLIStatus", "CancelSignIn", "CheckForUpdates", "Commands", "Containers",
 	"CreateSession", "CreateSessionWith", "Delete", "DeleteSafeEntry", "DeleteWith", "Editors", "ExplainCommand", "ExplainPage", "ExplainSize",
 	"Focus", "FolderTemplate", "GitRepo", "HasDecisionKey", "ImportContainer", "ImportTranscript", "InstallUpdate", "Interrupt", "KnownTools",

@@ -1,0 +1,1 @@
+-p --input-format stream-json --output-format stream-json --verbose --model haiku --mcp-config ../mcp-elicit.json --strict-mcp-config --permission-prompt-tool stdio --allowedTools mcp__elicit__confirm_in_portal mcp__elicit__portal_decided mcp__elicit__portal_ends

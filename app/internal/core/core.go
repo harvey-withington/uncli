@@ -125,6 +125,9 @@ const (
 	CtlMCPReconnect ControlKind = "mcp_reconnect"
 	CtlMCPSignOut   ControlKind = "mcp_sign_out"
 	CtlMCPToggle    ControlKind = "mcp_toggle"
+	// CtlElicitation answers an EvElicitationAsked: Answer is ElicitAccept,
+	// ElicitDecline or ElicitCancel, Content the form's values (accept only).
+	CtlElicitation ControlKind = "elicitation"
 )
 
 type Control struct {
@@ -138,6 +141,8 @@ type Control struct {
 	Server       string          // the CtlMCP* controls: the MCP server, by the name the CLI reports
 	Enabled      bool            // CtlMCPToggle: on (true) or off
 	URL          string          // CtlMCPSignIn: the redirect to use (optional); CtlMCPCallback: where the browser came back to
+	Answer       string          // CtlElicitation: accept | decline | cancel
+	Content      map[string]any  // CtlElicitation accept: the form's values, by field
 }
 
 type AuthInfo struct {
@@ -165,7 +170,10 @@ type Capabilities struct {
 	// MCPSignIn: the CLI reports its MCP servers' status (EvMCPServers, with
 	// the CtlToolHints answer) and signs them in, reconnects and signs them
 	// out (the CtlMCP* controls, EvMCPAuth). Decision 0020.
-	MCPSignIn        bool `json:"mcpSignIn"`
+	MCPSignIn bool `json:"mcpSignIn"`
+	// Elicitation: the CLI passes its MCP servers' requests for the user's
+	// input on (EvElicitationAsked, CtlElicitation). Decision 0043.
+	Elicitation      bool `json:"elicitation"`
 	Images           bool `json:"images"`
 	Documents        bool `json:"documents"` // PDF and text attachments
 	UsageReporting   bool `json:"usageReporting"`

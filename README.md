@@ -117,6 +117,9 @@ apply changes.
   tools arrive without a restart, in your other sessions too. The plug
   button in the header lists every server, to reconnect or sign out
   (decision 0020).
+- **MCP servers that ask**: a server's tool that needs something from you
+  (a form to fill in, a link to open) asks on a card like an approval,
+  on the phone too, and carries on once you answer (decision 0043).
 - **AI providers**: Claude Code, and the Antigravity CLI (Google). Settings
   → AI Providers installs each one's pinned CLI and says whether it's
   signed in. The Antigravity CLI uses the Google sign-in of the Antigravity

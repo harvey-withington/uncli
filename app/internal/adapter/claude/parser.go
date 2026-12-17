@@ -92,6 +92,10 @@ type line struct {
 	Request   json.RawMessage `json:"request"`
 	Response  json.RawMessage `json:"response"`
 
+	// system elicitation_complete (fixture mcp-elicit-complete)
+	MCPServer     string `json:"mcp_server_name"`
+	ElicitationID string `json:"elicitation_id"`
+
 	IsSynthetic bool `json:"isSynthetic"`
 
 	// user: what a tool reported beyond its text (an edit's patch)
@@ -198,6 +202,8 @@ func (p *parser) Feed(raw []byte) ([]core.Event, error) {
 			return nil, nil
 		case "compact_boundary":
 			return []core.Event{ev(core.EvNotice, core.Notice{Kind: core.NoticeCompacted})}, nil
+		case "elicitation_complete":
+			return []core.Event{ev(core.EvElicitationDone, core.ElicitationDone{Server: l.MCPServer, ElicitationID: l.ElicitationID})}, nil
 		case "permission_denied":
 			p.denied[l.ToolUseID] = true
 			delete(p.touching, l.ToolUseID)
@@ -310,15 +316,41 @@ func (p *parser) Feed(raw []byte) ([]core.Event, error) {
 			Input       json.RawMessage `json:"input"`
 			Description string          `json:"description"`
 			ToolUseID   string          `json:"tool_use_id"`
+			// elicitation (fixtures mcp-elicit-form, mcp-elicit-url)
+			Server        string          `json:"mcp_server_name"`
+			Message       string          `json:"message"`
+			Mode          string          `json:"mode"`
+			Schema        json.RawMessage `json:"requested_schema"`
+			Order         []string        `json:"property_order"`
+			URL           string          `json:"url"`
+			ElicitationID string          `json:"elicitation_id"`
 		}
 		_ = json.Unmarshal(l.Request, &req)
-		if req.Subtype == "can_use_tool" {
+		switch req.Subtype {
+		case "can_use_tool":
 			return []core.Event{ev(core.EvApprovalAsked, core.ApprovalAsked{
 				RequestID: l.RequestID, Tool: req.ToolName, Input: req.Input, Description: req.Description, ToolUseID: req.ToolUseID,
 				Action: ActionOf(req.ToolName, req.Input),
 			})}, nil
+		case "elicitation":
+			mode := req.Mode
+			if mode == "" {
+				mode = core.ElicitForm // MCP's default
+			}
+			return []core.Event{ev(core.EvElicitationAsked, core.ElicitationAsked{
+				RequestID: l.RequestID, Server: req.Server, Message: req.Message, Mode: mode,
+				Schema: req.Schema, Order: req.Order, URL: req.URL, ElicitationID: req.ElicitationID,
+			})}, nil
 		}
 		return unknown(), nil
+
+	case "control_cancel_request":
+		// The CLI withdrew a request of its own: its server cancelled it, or
+		// the call it was for ended (fixtures mcp-elicit-decided, mcp-elicit-ends).
+		if l.RequestID == "" {
+			return unknown(), nil
+		}
+		return []core.Event{ev(core.EvRequestWithdrawn, core.RequestWithdrawn{RequestID: l.RequestID})}, nil
 
 	case "control_response":
 		var resp struct {

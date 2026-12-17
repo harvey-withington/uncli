@@ -1,0 +1,3 @@
+{"type":"control_request","request_id":"req_1","request":{"subtype":"initialize","hooks":null}}
+{"type":"user","message":{"role":"user","content":"Call the elicit book_room tool once, then reply with exactly what it returned."},"parent_tool_use_id":null,"session_id":""}
+{"type":"control_response","response":{"subtype":"success","request_id":"x","response":{"action":"accept","content":{"city":"Porto","nights":3,"breakfast":true,"room":"double"}}}}

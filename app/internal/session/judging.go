@@ -110,6 +110,9 @@ func (m *Manager) judged(key string) (store.Judgement, bool) {
 // waitingForUserLocked reports whether a card is waiting for the user
 // (not just for the model). Caller holds s.mu.
 func (s *Session) waitingForUserLocked() bool {
+	if s.askingElicitsLocked() {
+		return true
+	}
 	for _, a := range s.pending {
 		if !a.Judging {
 			return true

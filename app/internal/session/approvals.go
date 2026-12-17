@@ -462,6 +462,10 @@ func (s *Session) SetUnattended(on bool) View {
 	defer s.mu.Unlock()
 	s.unattended = on
 	s.rejudgeLocked()
+	if on {
+		s.endElicitsLocked() // nobody there to answer: cancelled
+		s.resumeLocked()
+	}
 	s.changed()
 	return s.viewLocked()
 }

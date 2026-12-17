@@ -4,6 +4,10 @@ What changed in each release of UNCLI, newest first. The release workflow
 publishes a version's section as its release notes, so each heading is
 `## <version>` exactly as tagged, without the v.
 
+## Unreleased
+
+- **MCP servers can ask you things.** An MCP server's tool can now ask you for something while it runs, as MCP allows: a form to fill in (text, numbers, yes or no, choices) or a link to open, to sign in or confirm something, say. It shows as a card like an approval, on the phone too, at every prompt level, and the tool carries on with your answer once you Send, Open link, Decline or dismiss it. Once you open a link, the card says it's waiting for you to finish there, and goes when the server says you have. A card goes by itself when the server no longer needs the answer, for example if you decided on its site instead. Before, UNCLI never answered, so the tool and the turn waited forever, with the tool shown as still running. Stopping the turn, or Unattended, cancels what's asked.
+
 ## 0.23.0-alpha
 
 Background tasks that wait for your approval come back, a collapsed header that says when work goes on in the background, and a newer Claude Code.

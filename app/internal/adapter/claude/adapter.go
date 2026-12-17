@@ -90,7 +90,7 @@ func (a *Adapter) StatePaths() []string {
 func (a *Adapter) Capabilities() core.Capabilities {
 	return core.Capabilities{
 		PartialStreaming: true, Resume: true, LiveModelSwitch: true, Interrupt: true,
-		Approvals: true, LivePermissionMode: true, ToolHints: true, MCPSignIn: true,
+		Approvals: true, LivePermissionMode: true, ToolHints: true, MCPSignIn: true, Elicitation: true,
 		Images: true, Documents: true, UsageReporting: true, ThinkingEvents: true, SlashPassthrough: true,
 		Import: true, SharedTools: true, SharedSkills: true,
 	}
@@ -364,6 +364,25 @@ func (a *Adapter) EncodeControl(c core.Control) ([]byte, bool) {
 				input = json.RawMessage("{}")
 			}
 			resp = map[string]any{"behavior": "allow", "updatedInput": input}
+		}
+		b, err := marshalLine(map[string]any{"type": "control_response", "response": map[string]any{
+			"subtype": "success", "request_id": c.RequestID, "response": resp,
+		}})
+		return b, err == nil
+	case core.CtlElicitation:
+		// Fixtures mcp-elicit-form, mcp-elicit-decline and mcp-elicit-url.
+		if c.RequestID == "" {
+			return nil, false
+		}
+		resp := map[string]any{"action": c.Answer}
+		switch c.Answer {
+		case core.ElicitAccept:
+			if c.Content != nil {
+				resp["content"] = c.Content
+			}
+		case core.ElicitDecline, core.ElicitCancel:
+		default:
+			return nil, false
 		}
 		b, err := marshalLine(map[string]any{"type": "control_response", "response": map[string]any{
 			"subtype": "success", "request_id": c.RequestID, "response": resp,

@@ -1,0 +1,1 @@
+{"mcpServers":{"elicit":{"type":"stdio","command":"node","args":["{dir}/mcp-elicit.mjs"]}}}

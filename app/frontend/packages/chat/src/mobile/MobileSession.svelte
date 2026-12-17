@@ -1,5 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte'
+  import ElicitationCard from '../components/ElicitationCard.svelte'
   import ApprovalCard from '../components/ApprovalCard.svelte'
   import HostReviewCard from '../components/HostReviewCard.svelte'
   import Composer from '../components/Composer.svelte'
@@ -54,6 +55,8 @@
   const page = $derived(app.currentPage)
   const cards = $derived((session.approvals ?? []).filter(a => !a.judging))
   const checking = $derived((session.approvals ?? []).some(a => a.judging))
+  // MCP servers' requests for the user's input, after the tool uses.
+  const asks = $derived(session.elicitations ?? [])
   // An embedding host's reviews of its own changes, after the CLI's cards.
   const reviews = $derived(app.reviewsOf(session.id))
   let scroller: HTMLElement | undefined = $state()
@@ -95,10 +98,13 @@
     </div>
   </div>
 
-  {#if cards.length || checking || reviews.length}
+  {#if cards.length || asks.length || checking || reviews.length}
     <div class="approvals" part="approvals">
       {#each cards as a (a.requestId)}
         <ApprovalCard {session} approval={a} />
+      {/each}
+      {#each asks as e (e.requestId)}
+        <ElicitationCard {session} elicitation={e} />
       {/each}
       {#each reviews as r (r.id)}
         <HostReviewCard review={r} />

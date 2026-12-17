@@ -22,6 +22,16 @@ const (
 	EvFileTouched   EventKind = "file_touched"   // path, line, how (edit/write), once the tool has succeeded
 	EvApprovalAsked EventKind = "approval_asked" // request id, tool, input (phase 2)
 	EvToolHints     EventKind = "tool_hints"     // what the MCP servers say about their tools
+	// EvElicitationAsked: an MCP server asks the user for something, through
+	// the CLI (ElicitationAsked; answered with CtlElicitation).
+	EvElicitationAsked EventKind = "elicitation_asked"
+	// EvElicitationDone: a link's server says the user has finished there
+	// (ElicitationDone).
+	EvElicitationDone EventKind = "elicitation_done"
+	// EvRequestWithdrawn: the CLI no longer waits for the answer to one of
+	// its requests, an approval's or an elicitation's (RequestWithdrawn): its
+	// server withdrew it, or the call it was for ended.
+	EvRequestWithdrawn EventKind = "request_withdrawn"
 	// EvBackground: the tasks running in the background now (sub-agents,
 	// shells), all of them each time. When one finishes the CLI may start a
 	// turn of its own to carry on, with no user message.
@@ -145,6 +155,42 @@ type ApprovalAsked struct {
 	ToolUseID   string          `json:"toolUseId,omitempty"` // the tool call it is for, as in EvToolStarted
 	Action      ToolAction      `json:"action"`              // what it does, in provider-neutral terms
 }
+
+// ElicitationAsked is an MCP server asking the user for something while a
+// tool of its runs (MCP elicitation, decision 0043): a form to fill in
+// (ElicitForm, Schema the restricted JSON schema MCP allows, Order its
+// fields in the order to show them) or a link to open (ElicitURL).
+type ElicitationAsked struct {
+	RequestID     string          `json:"requestId"`
+	Server        string          `json:"server"` // the MCP server, by the name the CLI reports
+	Message       string          `json:"message"`
+	Mode          string          `json:"mode"` // ElicitForm or ElicitURL
+	Schema        json.RawMessage `json:"schema,omitempty"`
+	Order         []string        `json:"order,omitempty"`
+	URL           string          `json:"url,omitempty"`
+	ElicitationID string          `json:"elicitationId,omitempty"`
+}
+
+// ElicitationDone is a link's server saying the user has finished there.
+type ElicitationDone struct {
+	Server        string `json:"server"`
+	ElicitationID string `json:"elicitationId"`
+}
+
+// RequestWithdrawn is a request of the CLI's it no longer waits on.
+type RequestWithdrawn struct {
+	RequestID string `json:"requestId"`
+}
+
+// Modes of elicitation, and the answers to one (CtlElicitation): accept
+// (with the form's content), decline, or cancel (dismissed, nothing chosen).
+const (
+	ElicitForm    = "form"
+	ElicitURL     = "url"
+	ElicitAccept  = "accept"
+	ElicitDecline = "decline"
+	ElicitCancel  = "cancel"
+)
 
 // ToolAction is what a tool use does, in terms that don't depend on the
 // provider: the adapter maps its CLI's tools onto these kinds, and UNCLI

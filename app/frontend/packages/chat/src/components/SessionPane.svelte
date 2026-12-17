@@ -5,6 +5,7 @@
   import { tintStyle } from '../lib/tint'
   import { blockMatching } from '../lib/search'
   import { slideIn, swipe } from '../lib/swipe'
+  import ElicitationCard from './ElicitationCard.svelte'
   import ApprovalCard from './ApprovalCard.svelte'
   import HostReviewCard from './HostReviewCard.svelte'
   import ScrollKeeper from './ScrollKeeper.svelte'
@@ -38,7 +39,7 @@
   }
   $effect(() => {
     const el = approvalsEl
-    void cards.length // look again when cards come and go
+    void (cards.length + asks.length) // look again when cards come and go
     if (!el || typeof ResizeObserver === 'undefined') return
     const ro = new ResizeObserver(measureApprovals)
     ro.observe(el)
@@ -49,6 +50,8 @@
   // Requests the quick-task model is still judging wait without a card.
   const cards = $derived((session.approvals ?? []).filter(a => !a.judging))
   const checking = $derived((session.approvals ?? []).some(a => a.judging))
+  // MCP servers' requests for the user's input, after the tool uses.
+  const asks = $derived(session.elicitations ?? [])
   // An embedding host's reviews of its own changes, after the CLI's cards.
   const reviews = $derived(chat.reviewsOf(session.id))
 
@@ -120,10 +123,13 @@
       <!-- Where the scroller sits through updates, and whether it follows
            the end (the toggle under its scrollbar). -->
       <ScrollKeeper {scroller} pageId={page?.id} />
-      {#if cards.length || checking || reviews.length}
+      {#if cards.length || asks.length || checking || reviews.length}
         <div class="approvals" class:more-below={moreBelow} bind:this={approvalsEl} onscroll={measureApprovals} part="approvals">
           {#each cards as a (a.requestId)}
             <ApprovalCard {session} approval={a} />
+          {/each}
+          {#each asks as e (e.requestId)}
+            <ElicitationCard {session} elicitation={e} />
           {/each}
           {#each reviews as r (r.id)}
             <HostReviewCard review={r} />

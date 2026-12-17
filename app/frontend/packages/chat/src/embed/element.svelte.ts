@@ -346,7 +346,7 @@ export class UncliChat extends HTMLElement {
       }
       if (v.busy !== busy) this.#emit(v.busy ? 'uncli-busy' : 'uncli-idle')
       busy = v.busy
-      const n = v.approvals?.length ?? 0
+      const n = (v.approvals?.length ?? 0) + (v.elicitations ?? []).filter(e => !e.waiting).length
       if (n > asking) this.#emit('uncli-needs-approval')
       asking = n
     }

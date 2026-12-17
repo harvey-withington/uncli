@@ -62,6 +62,7 @@ export interface SessionView {
   busy: boolean
   error?: string
   approvals?: Approval[] // tool uses waiting for the user, oldest first
+  elicitations?: Elicitation[] // MCP servers' requests for the user's input, oldest first (decision 0043)
   unattended?: boolean // requests that would wait for the user are declined
   mode?: SessionMode | '' // when Claude stops to prompt; empty = when unsafe
   background?: BackgroundTask[] // what runs in the background now (sub-agents, shells)
@@ -423,6 +424,40 @@ export interface HostPrompt {
   detail?: string
 }
 
+// An MCP server asking the user for something while its tool runs (MCP
+// elicitation, decision 0043): a form to fill in, or a link to open.
+export interface Elicitation {
+  requestId: string
+  server: string // the MCP server, by the name its CLI reports
+  message: string
+  mode: 'form' | 'url'
+  fields: ElicitField[] // a form's, in order
+  url?: string // a link's (http or https)
+  unreadable?: string // why it can't be shown: it can only be declined
+  askedAt: number
+  waiting?: boolean // an accepted link, the user finishing on its site: nothing is asked
+}
+
+// One thing a form asks for. min and max bound a number's value, a text's
+// length, or how many choices are picked.
+export interface ElicitField {
+  name: string
+  title: string
+  description?: string
+  kind: 'text' | 'number' | 'integer' | 'boolean' | 'choice' | 'choices'
+  format?: 'email' | 'uri' | 'date' | 'date-time'
+  required: boolean
+  default?: ElicitValue
+  min?: number
+  max?: number
+  options?: { value: string; title: string }[]
+}
+
+export type ElicitValue = string | number | boolean | string[]
+
+// accept: with the form's values (nothing for a link); decline; cancel: dismissed, nothing chosen.
+export type ElicitAnswer = 'accept' | 'decline' | 'cancel'
+
 // allow: this once; safe: and remember it as safe (with a scope); deny.
 export type ApprovalDecision = 'allow' | 'safe' | 'deny'
 
@@ -569,6 +604,7 @@ export interface Capabilities {
   sharedTools?: boolean // an isolated session can be given the user's MCP servers and connectors
   sharedSkills?: boolean // and their skills
   mcpSignIn?: boolean // its MCP servers can be signed in to, reconnected and signed out from UNCLI
+  elicitation?: boolean // its MCP servers can ask the user for input (decision 0043)
 }
 
 // One model, chosen by the user, for every quick task (summaries now,
@@ -1068,6 +1104,8 @@ export interface Backend {
   answerApproval(sessionId: string, requestId: string, decision: ApprovalDecision, scope?: Scope): Promise<void>
   // A question (allow, with answers by question) or a plan (allow; or deny with a note on what to change).
   answerAsk(sessionId: string, requestId: string, allow: boolean, answers: Record<string, string> | null, note: string): Promise<void>
+  // An MCP server's request: accept (a form's values by field; null for a link), decline or cancel.
+  answerElicitation(sessionId: string, requestId: string, answer: ElicitAnswer, content: Record<string, ElicitValue> | null): Promise<void>
   commands(sessionId: string): Promise<CommandInfo[]> // the slash commands its CLI takes (none for a CLI that takes none)
   mcpSignIn(sessionId: string, server: string): Promise<MCPSignInStart> // starts its CLI if need be; open the link
   mcpCallback(sessionId: string, server: string, url: string): Promise<void> // the address the browser ended up on, pasted

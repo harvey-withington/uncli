@@ -324,6 +324,12 @@ func (a *API) AnswerAsk(sessionID, requestID string, allow bool, answers map[str
 	return a.svc.Sessions.AnswerAsk(sessionID, requestID, allow, answers, note)
 }
 
+// AnswerElicitation answers an MCP server's request for the user's input:
+// accept (a form's values by field; nothing for a link) or decline.
+func (a *API) AnswerElicitation(sessionID, requestID, answer string, content map[string]any) error {
+	return a.svc.Sessions.AnswerElicitation(sessionID, requestID, answer, content)
+}
+
 // SetShares changes what a session shares of the user's own (their MCP
 // servers and connectors, their skills), from its next turn.
 func (a *API) SetShares(sessionID string, shares []string) (session.View, error) {

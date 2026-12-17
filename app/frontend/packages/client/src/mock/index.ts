@@ -2,7 +2,7 @@
 // component tests). It behaves like the real one closely enough to
 // exercise streaming, states, bookmarks and errors, with canned content.
 import type {
-  ActivityState, Approval, AttachmentRef, Backend, Bootstrap, CLIStatus, Editor, Handlers, MCPServer, NewSessionChoices, Page, Preferences, Provider, SearchHit, SearchQuery, SearchResult, SafeEntry, Scope, SessionMode, SessionView, UEvent,
+  ActivityState, Approval, AttachmentRef, ElicitValue, Backend, Bootstrap, CLIStatus, Editor, Handlers, MCPServer, NewSessionChoices, Page, Preferences, Provider, SearchHit, SearchQuery, SearchResult, SafeEntry, Scope, SessionMode, SessionView, UEvent,
 } from '../types'
 import { MOCK_ALLOWLISTS, MOCK_ASKS, mockExplain, mockJudge, mockPreview, type MockAsk, type Outcome } from './access'
 import { SECTION_KINDS } from '../sections'
@@ -17,6 +17,7 @@ import { mockUpdate } from './update'
 import { mockTranscriptPages, mockTranscripts } from './import'
 import { mockWatch } from './watch'
 import { MOCK_CHANGES } from './changes'
+import { MOCK_ELICITS } from './elicit'
 import { mockHub } from './hub'
 
 const profiles: Bootstrap['profiles'] = [
@@ -228,7 +229,7 @@ const MOCK_PROVIDERS: Provider[] = [
     id: 'claude', label: 'Claude Code', name: 'Claude Code', agent: 'Claude', account: 'Claude', signIn: 'link',
     capabilities: {
       partialStreaming: true, resume: true, liveModelSwitch: true, interrupt: true, approvals: true,
-      images: true, usageReporting: true, thinkingEvents: true, slashPassthrough: true, import: true, sharedTools: true, sharedSkills: true, mcpSignIn: true,
+      images: true, usageReporting: true, thinkingEvents: true, slashPassthrough: true, import: true, sharedTools: true, sharedSkills: true, mcpSignIn: true, elicitation: true,
     },
   },
   {
@@ -385,6 +386,8 @@ export function mockBackend(opts: { cli?: Partial<CLIStatus>; signInFailed?: boo
   const judged = new Set<string>() // tools the quick-task model has looked at
   const priors = new Map<string, { at: SafeEntry; old?: SafeEntry }[]>() // what "This is safe" replaced, by request
   const approvalWaits = new Map<string, (o: Outcome) => void>()
+  // Elicitations waiting on their card: accepted (a form's values, null for a link) or declined (undefined).
+  const elicitWaits = new Map<string, (a: Record<string, ElicitValue> | null | undefined) => void>()
   let requestSeq = 0
 
   const listFor = (s: SessionView) => safe.filter(e => !e.folder || e.folder === s.workdir)
@@ -500,7 +503,7 @@ export function mockBackend(opts: { cli?: Partial<CLIStatus>; signInFailed?: boo
         elevated: new URLSearchParams(globalThis.location?.search ?? '').has('admin'),
         capabilities: {
           partialStreaming: true, resume: true, liveModelSwitch: true, interrupt: true, approvals: true,
-          images: true, usageReporting: true, thinkingEvents: true, slashPassthrough: true, import: true, sharedTools: true, sharedSkills: true, mcpSignIn: true,
+          images: true, usageReporting: true, thinkingEvents: true, slashPassthrough: true, import: true, sharedTools: true, sharedSkills: true, mcpSignIn: true, elicitation: true,
         },
       }
     },
@@ -672,6 +675,19 @@ export function mockBackend(opts: { cli?: Partial<CLIStatus>; signInFailed?: boo
           }
           answer = ask.answers[outcome ?? 'deny']
         }
+        const elicit = ask ? undefined : MOCK_ELICITS.find(e => e.match.test(text))
+        if (elicit) {
+          const requestId = `req_${++requestSeq}`
+          setState(s, 'running_tools')
+          await new Promise(r => setTimeout(r, 400))
+          let got: Record<string, ElicitValue> | null | undefined
+          if (!s.unattended) {
+            s.elicitations = [...(s.elicitations ?? []), { ...structuredClone(elicit.request), requestId, askedAt: Date.now() }]
+            setState(s, 'needs_approval')
+            got = await new Promise(resolve => elicitWaits.set(requestId, resolve))
+          }
+          answer = elicit.answer(got)
+        }
         const words = answer.split(/(?<=\s)/)
         const ts: number[] = []
         let at = 700
@@ -711,6 +727,8 @@ export function mockBackend(opts: { cli?: Partial<CLIStatus>; signInFailed?: boo
         p.answerMd = p.answerMd || 'Sure. In short: **stream-json** keeps one CLI'
         h?.pageChanged(structuredClone(p))
       }
+      s.elicitations?.forEach(e => elicitWaits.delete(e.requestId)) // cancelled
+      s.elicitations = []
       s.busy = false
       setState(s, 'idle')
       afterTurn(s, false)
@@ -877,6 +895,27 @@ export function mockBackend(opts: { cli?: Partial<CLIStatus>; signInFailed?: boo
       else changed(s)
       approvalWaits.get(rid)?.(allow ? 'allow' : 'deny')
     },
+    async answerElicitation(sid, rid, answer, content) {
+      const s = find(sid)
+      const e = (s.elicitations ?? []).find(x => x.requestId === rid && !x.waiting)
+      if (!e) throw new Error('that request is no longer waiting for an answer')
+      if (answer === 'accept' && e.mode === 'form') {
+        const missing = e.fields.find(f => f.required && (content?.[f.name] === undefined || content[f.name] === ''))
+        if (missing) throw new Error(`${missing.title} is required`)
+      }
+      const done = () => {
+        s.elicitations = (s.elicitations ?? []).filter(x => x.requestId !== rid)
+        elicitWaits.get(rid)?.(answer === 'accept' ? (e.mode === 'form' ? { ...content } : null) : undefined)
+        elicitWaits.delete(rid)
+      }
+      if (answer === 'accept' && e.mode === 'url') {
+        // The user finishes on the site; its server says so a moment later.
+        e.waiting = true
+        setTimeout(() => { done(); changed(s) }, 1500)
+      } else done()
+      if (!(s.elicitations ?? []).some(x => !x.waiting) && !(s.approvals ?? []).length) setState(s, 'running_tools')
+      else changed(s)
+    },
     async setUnattended(sid, on) {
       const s = find(sid)
       s.unattended = on
@@ -886,6 +925,9 @@ export function mockBackend(opts: { cli?: Partial<CLIStatus>; signInFailed?: boo
         s.approvals = []
         if (waiting.length) setState(s, 'running_tools')
         waiting.forEach(a => approvalWaits.get(a.requestId)?.('away'))
+        const asked = s.elicitations ?? []
+        s.elicitations = []
+        asked.forEach(e => elicitWaits.get(e.requestId)?.(undefined))
       }
       changed(s)
       return wire(s)

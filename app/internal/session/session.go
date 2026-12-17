@@ -88,8 +88,9 @@ type Session struct {
 	interrupting *time.Timer
 	lastMods     []string // modifiers sent with the previous turn
 	lastSeq      int
-	pending      []Approval // tool uses waiting for the user's answer
-	files        *turnFiles // what the open page's turn needs to find the files it changed (files.go)
+	pending      []Approval    // tool uses waiting for the user's answer
+	elicits      []Elicitation // MCP servers' requests waiting for the user (elicitation.go)
+	files        *turnFiles    // what the open page's turn needs to find the files it changed (files.go)
 	// background is what runs in the background now (sub-agents, shells).
 	// When one finishes the CLI may carry on by itself, in a turn of its own.
 	background []core.BackgroundTask
@@ -148,7 +149,7 @@ func (s *Session) View() View {
 
 func (s *Session) viewLocked() View {
 	v := View{Session: s.rec, State: s.state, Running: s.proc != nil, Busy: s.page != nil, Error: s.err,
-		Approvals: append([]Approval{}, s.pending...), Unattended: s.unattended, Background: append([]core.BackgroundTask{}, s.background...),
+		Approvals: append([]Approval{}, s.pending...), Elicitations: append([]Elicitation{}, s.elicits...), Unattended: s.unattended, Background: append([]core.BackgroundTask{}, s.background...),
 		Shares: s.sharesLocked(), Shareable: s.m.shareable(s.rec, s.ad().Capabilities()), MCP: s.mcpViewLocked(), Queued: s.queuedViewLocked()}
 	if h, ok := s.m.git.Head(s.rec.Workdir); ok {
 		v.Git = &h
@@ -263,7 +264,7 @@ func (s *Session) stopLocked() {
 	_ = s.proc.Kill()
 	s.cancel()
 	s.proc, s.cancel = nil, nil
-	s.pending = nil
+	s.pending, s.elicits = nil, nil
 	s.background = nil // they ran in the process
 }
 
@@ -497,6 +498,7 @@ func (s *Session) Interrupt() error {
 	}
 	// A tool use waiting for approval holds the turn: answer it first.
 	s.denyPendingLocked("The user stopped this turn.")
+	s.endElicitsLocked()
 	b, ok := s.encodeControl(core.Control{Kind: core.CtlInterrupt})
 	if ok {
 		if _, err := s.proc.Stdin().Write(b); err == nil {
@@ -531,6 +533,7 @@ func (s *Session) Restart(ctx context.Context) (View, error) {
 	}
 	if s.page != nil {
 		s.denyPendingLocked("The user restarted the session.")
+		s.endElicitsLocked()
 		s.closePage("interrupted", "")
 	}
 	s.stopLocked()
@@ -670,10 +673,12 @@ func (s *Session) closePage(status, errText string) {
 	// whose tool call has finished isn't waited on, nor any once the
 	// process is gone.
 	if s.proc == nil {
-		s.pending = nil
+		s.pending, s.elicits = nil, nil
 	}
 	s.pending = slices.DeleteFunc(s.pending, func(a Approval) bool { return s.toolDoneLocked(a.ToolUseID) })
-	waiting := len(s.pending) > 0
+	// An accepted link whose call has ended waits on nothing more.
+	s.dropElicitsLocked(func(e Elicitation) bool { return e.Waiting && (e.toolUseID == "" || s.toolDoneLocked(e.toolUseID)) })
+	waiting := len(s.pending) > 0 || s.askingElicitsLocked()
 	s.releaseHooksLocked("The turn has ended.")
 	if s.page == nil {
 		return
@@ -900,8 +905,11 @@ func (s *Session) handle(gen int, ev core.Event) {
 			s.savePage()
 		}
 	case core.EvToolFinished:
+		t, _ := core.Decode[core.ToolFinished](ev)
+		if s.dropElicitsLocked(func(e Elicitation) bool { return e.Waiting && e.toolUseID == t.ID }) {
+			s.changed() // an accepted link's call is over
+		}
 		if turnOpen {
-			t, _ := core.Decode[core.ToolFinished](ev)
 			found := false
 			for i := range s.page.Trace {
 				if it := &s.page.Trace[i]; it.ID == t.ID && !it.Done {
@@ -935,6 +943,33 @@ func (s *Session) handle(gen int, ev core.Event) {
 			return
 		}
 		s.changed()
+	case core.EvElicitationAsked:
+		// The user answers it on its card (elicitation.go).
+		e, _ := core.Decode[core.ElicitationAsked](ev)
+		if !s.askElicitLocked(e) {
+			s.m.d.Sink.SessionEvent(s.rec.ID, ev)
+			return
+		}
+		s.changed()
+	case core.EvElicitationDone:
+		d, _ := core.Decode[core.ElicitationDone](ev)
+		if s.dropElicitsLocked(func(e Elicitation) bool {
+			return e.Waiting && e.Server == d.Server && e.elicitationID == d.ElicitationID
+		}) {
+			s.changed()
+		}
+	case core.EvRequestWithdrawn:
+		// Its card goes, unanswered: the CLI no longer waits on it.
+		w, _ := core.Decode[core.RequestWithdrawn](ev)
+		dropped := s.dropElicitsLocked(func(e Elicitation) bool { return e.RequestID == w.RequestID })
+		if n := len(s.pending); !dropped {
+			s.pending = slices.DeleteFunc(s.pending, func(a Approval) bool { return a.RequestID == w.RequestID })
+			dropped = len(s.pending) != n
+		}
+		if dropped {
+			s.resumeLocked()
+			s.changed()
+		}
 	case core.EvTurnResult:
 		r, _ := core.Decode[core.TurnResult](ev)
 		s.finishTurn(r)

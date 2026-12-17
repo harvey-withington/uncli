@@ -127,6 +127,7 @@ export function remoteBackend(tr: Transport): Backend {
     search: q => call('Search', q),
     answerApproval: (s, r, d, scope) => call('AnswerApproval', s, r, d, scope ?? ''),
     answerAsk: (s, r, allow, answers, note) => call('AnswerAsk', s, r, allow, answers, note),
+    answerElicitation: (s, r, answer, content) => call('AnswerElicitation', s, r, answer, content),
     commands: s => call('Commands', s),
     mcpSignIn: (s, server) => call('MCPSignIn', s, server),
     mcpCallback: (s, server, url) => call('MCPCallback', s, server, url),

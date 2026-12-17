@@ -462,6 +462,16 @@ func (m *Manager) MarkSafe(id, requestID string, on bool, scope string) error {
 }
 
 // SetUnattended turns a session's unattended mode on or off.
+// AnswerElicitation answers an MCP server's waiting request
+// (Session.AnswerElicitation).
+func (m *Manager) AnswerElicitation(id, requestID, answer string, content map[string]any) error {
+	s, err := m.get(id)
+	if err != nil {
+		return err
+	}
+	return s.AnswerElicitation(requestID, answer, content)
+}
+
 func (m *Manager) SetUnattended(id string, on bool) (View, error) {
 	s, err := m.get(id)
 	if err != nil {

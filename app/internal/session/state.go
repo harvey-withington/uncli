@@ -30,6 +30,9 @@ type View struct {
 	Error   string `json:"error,omitempty"`
 	// Approvals are tool uses waiting for the user's answer, oldest first.
 	Approvals []Approval `json:"approvals"`
+	// Elicitations are MCP servers' requests for the user's input, oldest
+	// first (elicitation.go).
+	Elicitations []Elicitation `json:"elicitations"`
 	// Unattended: requests that would wait for the user are declined.
 	Unattended bool `json:"unattended"`
 	// Background is what runs in the background now (sub-agents, shells).

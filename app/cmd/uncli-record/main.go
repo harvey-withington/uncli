@@ -12,7 +12,8 @@
 // Turns go one at a time, each after the last one's result; interrupt and
 // mcp_status go mid-turn, once the answer has started; other control
 // requests go between turns. The CLI's own requests (can_use_tool…) get the
-// recorded answers in order, for the request it actually made. It runs in
+// recorded answers in order, for the request it actually made (one recorded as
+// {"type":"control_response","unanswered":true} is left unanswered). It runs in
 // a config folder of its own, signed in with the models-only token
 // containers use, so nothing of the user's (MCP servers, connectors,
 // skills, conversations) is in a recording or left behind; the turns are
@@ -550,7 +551,9 @@ func (f *fixture) record(ctx context.Context, cli, work string, sessions map[str
 					a, answers = answers[0], answers[1:]
 				}
 				s.mu.Unlock()
-				write(answer(a, m))
+				if !unanswered(a) {
+					write(answer(a, m))
+				}
 			}
 		}
 		s.mu.Lock()
@@ -713,6 +716,16 @@ func withCallback(l string, out []string) string {
 	req["callbackUrl"] = cb.String()
 	b, _ := json.Marshal(a)
 	return string(b)
+}
+
+// unanswered is a recorded answer that says the request went unanswered
+// ({"type":"control_response","unanswered":true}): the CLI's request is
+// left waiting, as when the user never answers (fixture mcp-elicit-cancelled).
+func unanswered(recorded string) bool {
+	var a struct {
+		Unanswered bool `json:"unanswered"`
+	}
+	return json.Unmarshal([]byte(recorded), &a) == nil && a.Unanswered
 }
 
 // answer is a recorded answer to the CLI's request m: the request's own
