@@ -20,7 +20,7 @@ what exists today and says what doesn't yet.
 | | |
 |---|---|
 | **Status** | Alpha, published to npm with each UNCLI release. Windows only, like UNCLI. |
-| **The core, for Go** | `github.com/harvey-withington/uncli/app/uncli` (the `app/uncli` folder). |
+| **The core, for Go** | `github.com/harvey-withington/uncli/app/uncli` (the `app/uncli` folder), in the Go module `github.com/harvey-withington/uncli/app`, versioned with UNCLI's releases (see "In a Go program" below). |
 | **The core, for anything else** | `uncli-core.exe`: `go build ./cmd/uncli-core` in `app/`. Releases will carry it too, as `uncli-core-<version>-windows-x64.exe` with its checksum in `SHA256SUMS.txt`. |
 | **Packages** | `@goodegg/uncli-chat` (`app/frontend/packages/chat`): the elements, built, as `@goodegg/uncli-chat/element`, with TypeScript types (`element.d.ts`), and the Svelte components as source. `@goodegg/uncli-client` (`app/frontend/packages/client`): the client underneath, and its mock as `@goodegg/uncli-client/mock`. |
 | **Go dependencies** | Importing `app/uncli` needs Go 1.26, and brings UNCLI's own dependencies in as indirect ones, Tailscale's client among them, with newer `golang.org/x/*` than you may have. |
@@ -29,7 +29,14 @@ what exists today and says what doesn't yet.
 
 ## Running your own UNCLI
 
-**In a Go program:**
+**In a Go program:** add the module at a release's version:
+
+```
+go get github.com/harvey-withington/uncli/app@v0.22.0-alpha
+```
+
+- The Go module and the npm packages (`@goodegg/uncli-chat`, `@goodegg/uncli-client`) are versioned together: each UNCLI release publishes both at its version. Use the same version of each, and upgrade them together, since the elements expect the core of their own release.
+- UNCLI's `go.mod` requires Go 1.26, so your module needs `go 1.26` or later.
 
 ```go
 import "github.com/harvey-withington/uncli/app/uncli"

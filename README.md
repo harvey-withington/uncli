@@ -276,7 +276,10 @@ For development, `UNCLI_DATA_DIR` moves the app data elsewhere and
 4. Tag and push: `git tag v0.1.0-alpha`, then `git push origin v0.1.0-alpha`.
 
 The Release workflow builds the installer with `npm run release` and
-publishes it with its checksum, `LICENSE` and the third-party notices. A
+publishes it with its checksum, `LICENSE` and the third-party notices. It
+then publishes the npm packages and tags the Go module as `app/v<version>`
+on the same commit, since Go finds `app/go.mod`'s versions only by that
+prefix; don't tag `app/v…` yourself. A
 tag with a pre-release suffix (`v0.1.0-alpha`, `v1.0.0-rc1`) is published as a
 pre-release; the installer itself carries the numeric part (0.1.0).
 

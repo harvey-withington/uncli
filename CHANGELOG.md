@@ -4,6 +4,10 @@ What changed in each release of UNCLI, newest first. The release workflow
 publishes a version's section as its release notes, so each heading is
 `## <version>` exactly as tagged, without the v.
 
+## Unreleased
+
+- **UNCLI's core for Go, by version.** A Go program that embeds UNCLI can now add it at a release's version, `go get github.com/harvey-withington/uncli/app@v0.22.0-alpha`, rather than a commit's pseudo-version. Each release tags the Go module at the same version as the npm packages, so upgrade them together. See [Embedding UNCLI](docs/EMBEDDING.md).
+
 ## 0.22.0-alpha
 
 Containers that reach Windows' own HTTPS services, and containers kept to the internet.

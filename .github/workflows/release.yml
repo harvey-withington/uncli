@@ -1,7 +1,8 @@
 # Pushing a v* tag builds with `npm run release` and publishes everything it
 # leaves in dist/ (the installer, uncli-core, their checksums and the
 # licences) as a GitHub release, with CHANGELOG.md's section for the version
-# as the release notes, then publishes the embedding packages to npm.
+# as the release notes, then publishes the embedding packages to npm and
+# tags the Go module (app/vX) at the same version.
 # The tag's version, without the v, is passed as RELEASE_VERSION.
 name: Release
 
@@ -58,6 +59,35 @@ jobs:
           body_path: release-notes.md
           # v1.0.0a, v1.0.0b1, v1.0.0-rc1 ... publish as pre-releases
           prerelease: ${{ contains(github.ref_name, 'a') || contains(github.ref_name, 'b') || contains(github.ref_name, 'rc') || contains(github.ref_name, '-') }}
+
+  # The Go module (app/go.mod) at the release's version too, so a host's
+  # `go get github.com/harvey-withington/uncli/app@<tag>` finds it: Go reads
+  # a module in a subfolder only from tags prefixed with that folder, so
+  # vX also gets app/vX on the same commit. The Go module and the npm
+  # packages always share a version (docs/EMBEDDING.md).
+  go-module:
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Tag app/${{ github.ref_name }}
+        run: |
+          tag="app/${GITHUB_REF_NAME}"
+          if git ls-remote --exit-code --tags origin "refs/tags/${tag}" > /dev/null; then
+            echo "${tag} is already there"
+          else
+            git tag "${tag}" "${GITHUB_SHA}"
+            git push origin "refs/tags/${tag}"
+          fi
+          # Ask the Go proxy for it now, so it's listed before anyone asks.
+          for i in 1 2 3 4 5; do
+            curl -sf "https://proxy.golang.org/github.com/harvey-withington/uncli/app/@v/${GITHUB_REF_NAME}.info" && exit 0
+            sleep 30
+          done
+          echo "::warning::proxy.golang.org hasn't fetched ${tag} yet"
 
   # The packages a host embeds UNCLI with (docs/EMBEDDING.md), published to
   # npm once the app's release has built, at the version the release checked
