@@ -5,6 +5,7 @@ package core
 
 import (
 	"encoding/json"
+	"strings"
 	"time"
 )
 
@@ -145,6 +146,17 @@ type Hunk struct {
 	OldStart int      `json:"oldStart"`
 	NewStart int      `json:"newStart"`
 	Lines    []string `json:"lines"`
+}
+
+// MCPNamed names a request for an MCP tool as UNCLI does everywhere,
+// mcp__<server>__<tool>, with the tool's own arguments, for a CLI that
+// calls every MCP tool through one tool of its own (the Antigravity CLI's
+// call_mcp_tool): the card says which tool it is, and what it's given.
+func MCPNamed(a ApprovalAsked) ApprovalAsked {
+	if a.Action.Kind == ActMCP && strings.HasPrefix(a.Action.Tool, "mcp__") {
+		a.Tool, a.Input = a.Action.Tool, a.Action.Input
+	}
+	return a
 }
 
 type ApprovalAsked struct {

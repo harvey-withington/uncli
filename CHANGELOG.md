@@ -6,6 +6,13 @@ publishes a version's section as its release notes, so each heading is
 
 ## Unreleased
 
+## 0.25.0-alpha
+
+Apps that embed UNCLI can give their tools to the Antigravity CLI too, and a newer Claude Code.
+
+- **Claude Code 2.1.352.** UNCLI now runs Claude Code 2.1.352. The Antigravity CLI stays at 1.5.23: 1.6.0, its latest, lets a tool call through when UNCLI's hook fails, as 1.5.32 did.
+- **Apps that embed UNCLI can give their tools to the Antigravity CLI too.** An app's own MCP servers (BRUV's board tools, say) reached only Claude Code. They now reach the Antigravity CLI too, each session getting only its own servers and token, and the app's approvals for its tools apply as they do for Claude Code. A profile's MCP servers reach it as well, and ACP agents get a session's servers when they say they take them. Each provider's capabilities say whether it gets them (`hostTools`). Cards for the Antigravity CLI's MCP tools now name the tool and show its arguments, as Claude Code's do.
+- **`@goodegg/uncli-client` runs under Node.** Its built files named their imports without `.js`, so they loaded through a bundler but failed under Node's own ES modules, such as a host's server or its tests under vitest. They now name them in full.
 - **The Settings button shows UNCLI's version.** The bottom of the sidebar showed the Claude Code version beside the Settings button, which made little sense for an app that runs several CLIs. It now shows UNCLI's own version. Each CLI's version is still under Settings → AI Providers.
 
 ## 0.24.0-alpha

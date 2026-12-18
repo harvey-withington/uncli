@@ -203,6 +203,7 @@ func (s *Session) spawn(ctx context.Context, spec core.LaunchSpec) error {
 	if err != nil {
 		return err
 	}
+	spec.Session = s.rec.ID
 	if s.rec.ProviderSID != "" {
 		spec.ResumeID = s.rec.ProviderSID
 	} else {

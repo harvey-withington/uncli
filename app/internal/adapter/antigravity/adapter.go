@@ -41,15 +41,19 @@ func (a *Adapter) Installer() core.Installer { return a.installer }
 // StatePaths: writing to the CLI's own state (its brain, artifacts and
 // transcripts) is its bookkeeping, not a change to the user's files.
 func (a *Adapter) StatePaths() []string {
-	return []string{filepath.Join(a.StateDir, "antigravity-cli")}
+	// A session's own state folder (mcp.go) links to the shared one, and
+	// the CLI reads its MCP tools' schemas through it.
+	return []string{filepath.Join(a.StateDir, cliData), filepath.Join(a.StateDir, "sessions")}
 }
 
 // Capabilities: approvals come through UNCLI's hook, not a control
 // protocol; nothing can be changed on a running process, so interrupting
-// stops it and a new model means a respawn. Only text can be sent.
+// stops it and a new model means a respawn. Only text can be sent. A
+// session is given MCP servers through a state folder of its own (mcp.go).
 func (a *Adapter) Capabilities() core.Capabilities {
 	return core.Capabilities{
 		PartialStreaming: true, Resume: true, Approvals: true, HookApprovals: true, UsageReporting: true,
+		HostTools: true,
 	}
 }
 
@@ -74,12 +78,16 @@ func (a *Adapter) BuildCommand(bin string, s core.LaunchSpec) (core.Command, err
 	if a.StateDir == "" {
 		return core.Command{}, errors.New("the Antigravity adapter has no state folder")
 	}
+	state, err := a.stateFor(s)
+	if err != nil {
+		return core.Command{}, err
+	}
 	if s.Approvals {
-		if err := a.WriteHooks(); err != nil {
+		if err := a.writeHooks(state); err != nil {
 			return core.Command{}, err
 		}
 	}
-	args := []string{a.stateArg(), "--input-format", "stream-json", "--output-format", "stream-json"}
+	args := []string{"--gemini_dir=" + state, "--input-format", "stream-json", "--output-format", "stream-json"}
 	if s.Approvals {
 		args = append(args, "--dangerously-skip-permissions")
 	}
@@ -193,11 +201,14 @@ func hookCommand(event string) string {
 // call asks UNCLI (pre-tool), and every model call gets the session's
 // instructions (pre-invocation). The pre-tool hook waits as long as the
 // user takes; anything but UNCLI's "allow" blocks the call.
-func (a *Adapter) WriteHooks() error {
+func (a *Adapter) WriteHooks() error { return a.writeHooks(a.StateDir) }
+
+// writeHooks writes them into the state folder state.
+func (a *Adapter) writeHooks(state string) error {
 	if a.Hook == "" {
 		return errors.New("no hook command for the Antigravity CLI")
 	}
-	dir := filepath.Join(a.StateDir, "config")
+	dir := filepath.Join(state, "config")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}

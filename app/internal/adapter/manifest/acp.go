@@ -5,10 +5,12 @@ import (
 	"errors"
 	"fmt"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/harvey-withington/uncli/app/internal/adapter/mcpconfig"
 	"github.com/harvey-withington/uncli/app/internal/core"
 )
 
@@ -173,7 +175,11 @@ func (d *acp) response(m rpc, raw []byte) ([]core.Event, [][]byte) {
 				d.model = cur
 			}
 		}
-		params := map[string]any{"cwd": d.spec.Workdir, "mcpServers": []any{}}
+		servers, err := d.mcpServers(get(res, "agentCapabilities.mcpCapabilities"))
+		if err != nil {
+			evs = append(evs, core.NewEvent(core.EvError, core.ErrorInfo{Message: err.Error()}, nil))
+		}
+		params := map[string]any{"cwd": d.spec.Workdir, "mcpServers": servers}
 		if d.spec.ResumeID != "" {
 			d.loading = true
 			params["sessionId"] = d.spec.ResumeID
@@ -640,6 +646,64 @@ func (a *Adapter) acpAction(t *acpTool) core.ToolAction {
 		if s, n := first(in, tl.MCP.Server), first(in, tl.MCP.Tool); s != "" && n != "" {
 			act.Tool = "mcp__" + s + "__" + n
 		}
+		if raw := firstRaw(in, tl.MCP.Args); raw != nil {
+			act.Input = raw
+		}
 	}
 	return act
+}
+
+// mcpServers are the session's MCP servers (LaunchSpec.MCPConfig) in
+// ACP's form, for session/new and session/load: those over stdio, which
+// every agent takes, and those over HTTP or SSE when the agent says it
+// takes them (initialize's mcpCapabilities). The agent's own servers are
+// its own config's.
+func (d *acp) mcpServers(caps any) ([]any, error) {
+	servers, err := mcpconfig.Load(d.spec.MCPConfig, d.spec.Workdir)
+	out := []any{}
+	var skipped []string
+	for _, name := range sortedKeys(servers) {
+		s := servers[name]
+		switch t := s.Transport(); t {
+		case "stdio":
+			out = append(out, map[string]any{"name": name, "command": s.Command, "args": nonNil(s.Args), "env": acpPairs(s.Env)})
+		case "http", "sse":
+			if b, _ := get(caps, t).(bool); !b {
+				skipped = append(skipped, name)
+				continue
+			}
+			out = append(out, map[string]any{"type": t, "name": name, "url": s.URL, "headers": acpPairs(s.Headers)})
+		default:
+			skipped = append(skipped, name)
+		}
+	}
+	if err == nil && len(skipped) > 0 {
+		err = fmt.Errorf("%s can't be given the MCP servers %s: it doesn't take their transport", d.a.M.Name, strings.Join(skipped, ", "))
+	}
+	return out, err
+}
+
+// acpPairs is a map as ACP's [{name, value}], in name order.
+func acpPairs(m map[string]string) []any {
+	out := []any{}
+	for _, k := range sortedKeys(m) {
+		out = append(out, map[string]any{"name": k, "value": m[k]})
+	}
+	return out
+}
+
+func nonNil(s []string) []string {
+	if s == nil {
+		return []string{}
+	}
+	return s
+}
+
+func sortedKeys[V any](m map[string]V) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	slices.Sort(keys)
+	return keys
 }

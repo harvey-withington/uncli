@@ -5,15 +5,15 @@
 // remote client missed events. Plain TypeScript: subscribe() and
 // snapshot() let any stack observe it; actions return promises that
 // reject on failure, and the caller decides what to show.
-import { namesOf, providerOf, type ProviderNames } from '../providers'
-import { parseRef } from '../identity'
-import { orderAt } from '../reorder'
-import type { Backend, CLIStatus, CreateOptions, DeleteOptions, ModelInfo, Page, SessionEventMsg, SessionFolder, SessionView, Share, TextDelta, ThinkingData, UsageLimit } from '../types'
-import { SessionStore } from './session'
+import { namesOf, providerOf, type ProviderNames } from '../providers.js'
+import { parseRef } from '../identity.js'
+import { orderAt } from '../reorder.js'
+import type { Backend, CLIStatus, CreateOptions, DeleteOptions, ModelInfo, Page, SessionEventMsg, SessionFolder, SessionView, Share, TextDelta, ThinkingData, UsageLimit } from '../types.js'
+import { SessionStore } from './session.js'
 import {
   EMPTY_SESSION, INITIAL_STATE, connectedNow, sortSessions,
   type ClientState, type Notice, type SessionData,
-} from './state'
+} from './state.js'
 
 // How long to wait before fetching state afresh again, by failed attempt.
 const RESYNC_RETRY_MS = [1000, 3000, 8000]

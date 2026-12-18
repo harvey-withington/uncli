@@ -250,6 +250,7 @@ core, err := uncli.Start(uncli.Options{
 - **What the session is for.** For a session made with `newSession(…, { meta })`, `core.SessionMeta(session)` tells you, from its very first start.
 - **Servers the user turns off.** The CLI may load MCP servers that aren't yours, such as the claude.ai connectors of the account it's signed in with. One that needs signing in shows the attention dot. The user can choose **Turn off** for it in the MCP servers list. Your UNCLI saves that in its data folder, for every chat, and turns the server off again each time a CLI starts. It shows as "off", with **Turn on** to bring it back.
 - **Approvals.** By default, calls to your tools are approved like any MCP server's. A tool marked read-only in its MCP annotations (`readOnlyHint`) runs without asking under the default prompt level; others ask in the chat, where your user can allow them once or always.
+- **Which CLIs.** Claude Code and the Antigravity CLI get your servers, each session only its own (decision 0045). ACP agents get them when they say they take servers over HTTP. A provider's `capabilities.hostTools` says whether it gets them, so your app can say when one can't use your tools.
 - **Not yet in `uncli-core`.** For now, `MCPServers` is only available to Go hosts.
 
 **Your own approvals for your own tools.** `HostToolPolicy` lets your app decide instead, such as a Chat / Suggest / Edit mode of its own. It's asked at each call, with the call's arguments, so a mode switch takes effect at once and you can say what this particular call does:

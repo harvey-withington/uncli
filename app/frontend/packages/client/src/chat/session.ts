@@ -3,9 +3,9 @@
 // to it, with no session argument: it is that session. subscribe() is
 // told only when this session changes, so a UI showing one chat isn't
 // woken by another's streaming text.
-import type { AttachmentRef, Page, SendOptions, SessionView } from '../types'
-import type { ChatClient } from './client'
-import type { SessionData } from './state'
+import type { AttachmentRef, Page, SendOptions, SessionView } from '../types.js'
+import type { ChatClient } from './client.js'
+import type { SessionData } from './state.js'
 
 export interface SessionSnapshot extends SessionData {
   id: string

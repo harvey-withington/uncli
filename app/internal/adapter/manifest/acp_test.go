@@ -320,3 +320,40 @@ func TestGrokCommands(t *testing.T) {
 		t.Error("an ACP agent takes slash commands")
 	}
 }
+
+// A session's MCP servers go to the agent in session/new (and session/load),
+// in ACP's form: those over HTTP because Grok says it takes them
+// (initialize's mcpCapabilities, recorded 1.0.50).
+func TestACPMCPServers(t *testing.T) {
+	host := `{"mcpServers":{"board":{"type":"http","url":"https://host.example/mcp","headers":{"Authorization":"Bearer t"}},"notes":{"command":"node","args":["notes.mjs"],"env":{"K":"V"}}}}`
+	for _, name := range []string{"tools-allow", "resume"} {
+		spec := core.LaunchSpec{Workdir: `C:\uncli-spike`, MCPConfig: []string{host}}
+		if name == "resume" {
+			spec.ResumeID = "01a12053-acda-7900-8713-41501e0ebff8"
+		}
+		r := play(t, name, spec, func(core.ApprovalAsked) bool { return true }, 0)
+		b, _ := json.Marshal(r.sent[1]["params"].(map[string]any)["mcpServers"])
+		want := `[{"headers":[{"name":"Authorization","value":"Bearer t"}],"name":"board","type":"http","url":"https://host.example/mcp"},{"args":["notes.mjs"],"command":"node","env":[{"name":"K","value":"V"}],"name":"notes"}]`
+		if string(b) != want {
+			t.Errorf("%s: mcpServers = %s", name, b)
+		}
+	}
+	// None given: an empty list, as before.
+	r := play(t, "tools-allow", core.LaunchSpec{Workdir: `C:\uncli-spike`}, func(core.ApprovalAsked) bool { return true }, 0)
+	if b, _ := json.Marshal(r.sent[1]["params"].(map[string]any)["mcpServers"]); string(b) != "[]" {
+		t.Errorf("mcpServers = %s", b)
+	}
+}
+
+// An agent that doesn't take HTTP servers gets the stdio ones, and the
+// user is told which it couldn't be given.
+func TestACPMCPServersUnsupported(t *testing.T) {
+	d := &acp{a: grokAdapter(t), spec: core.LaunchSpec{MCPConfig: []string{`{"mcpServers":{"board":{"type":"http","url":"https://h/mcp"},"notes":{"command":"node"}}}`}}}
+	got, err := d.mcpServers(map[string]any{"http": false})
+	if len(got) != 1 || got[0].(map[string]any)["name"] != "notes" {
+		t.Errorf("servers = %v", got)
+	}
+	if err == nil || !strings.Contains(err.Error(), "board") {
+		t.Errorf("err = %v", err)
+	}
+}

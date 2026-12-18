@@ -24,4 +24,16 @@ describe('@goodegg/uncli-client', () => {
     }
     expect(bad).toEqual([])
   })
+
+  // Its built files run under Node's own ES modules (a host's server, its
+  // tests), which find a relative import only by its full name.
+  it('names each of its own files in full', () => {
+    const bad: string[] = []
+    for (const file of sources(ROOT)) {
+      for (const [, spec] of readFileSync(file, 'utf8').matchAll(/(?:from|import)\s*\(?\s*'([^']+)'/g)) {
+        if (spec?.startsWith('.') && !spec.endsWith('.js')) bad.push(`${relative(ROOT, file)}: ${spec}`)
+      }
+    }
+    expect(bad).toEqual([])
+  })
 })

@@ -62,6 +62,7 @@ type Command struct {
 // LaunchSpec: everything resolved from profile + model + system-scope modifiers.
 type LaunchSpec struct {
 	SessionID       string            // provider session id chosen by UNCLI for a new conversation
+	Session         string            // UNCLI's own session id, new or resumed: for what a CLI keeps per session on disk
 	ResumeID        string            // provider session id to resume; empty = new
 	Model           string            //
 	Effort          string            // low | medium | high | xhigh | max; empty = CLI default
@@ -186,6 +187,9 @@ type Capabilities struct {
 	// (LaunchSpec.ShareMCP, ShareConnectors, ShareSkills).
 	SharedTools  bool `json:"sharedTools"`
 	SharedSkills bool `json:"sharedSkills"`
+	// HostTools: a session's CLI gets the MCP servers UNCLI gives it
+	// (LaunchSpec.MCPConfig: a profile's, an embedding host's own).
+	HostTools bool `json:"hostTools"`
 }
 
 // QuestionAnswerer is an adapter whose CLI takes the user's answers to the

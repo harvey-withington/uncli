@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { orderAt } from './reorder'
+import { orderAt } from './reorder.js'
 
 const list = [
   { id: 'a', sortOrder: 4 },

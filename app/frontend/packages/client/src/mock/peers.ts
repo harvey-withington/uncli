@@ -2,9 +2,9 @@
 // paired with two servers: workshop, online with sessions of its own, and
 // studio, offline. Adding one by its pairing link waits a moment for
 // "Allow" and pairs.
-import { withServer } from '../identity'
-import { parsePairLink } from '../pairlink'
-import type { Backend, PeerState } from '../types'
+import { withServer } from '../identity.js'
+import { parsePairLink } from '../pairlink.js'
+import type { Backend, PeerState } from '../types.js'
 
 export function mockPeers(changed: (l: PeerState[]) => void, server: (key: string) => Backend) {
   const params = new URLSearchParams(globalThis.location?.search ?? '')

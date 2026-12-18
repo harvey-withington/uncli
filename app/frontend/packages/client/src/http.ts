@@ -4,11 +4,11 @@
 // events come from /events, read with fetch so the device's token stays
 // in the Authorization header (decision 0022), and resume after a dropped
 // connection from the last one seen.
-import { dispatchEvent, remoteBackend, RPCError } from './remote'
-import { text } from './text'
-import type { Backend, Connection, Handlers, Upload } from './types'
+import { dispatchEvent, remoteBackend, RPCError } from './remote.js'
+import { text } from './text.js'
+import type { Backend, Connection, Handlers, Upload } from './types.js'
 
-export { absolute, RemoteOnlyError, RPCError } from './remote'
+export { absolute, RemoteOnlyError, RPCError } from './remote.js'
 
 export interface HttpOptions {
   base: string // the server's origin; '' for the page's own; a path (/uncli) for a host's own UNCLI on the page's server

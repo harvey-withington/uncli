@@ -255,6 +255,7 @@ type Tools struct {
 	MCP      struct {
 		Server Paths `yaml:"server"`
 		Tool   Paths `yaml:"tool"`
+		Args   Paths `yaml:"args"` // the tool's own arguments, when the call wraps them
 	} `yaml:"mcp"`
 	Summary Paths             `yaml:"summary"` // arguments to say in one line what a call does
 	Touched map[string]string `yaml:"touched"` // tool → write | edit, for the files a page lists

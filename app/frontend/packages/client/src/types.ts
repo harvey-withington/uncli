@@ -605,6 +605,7 @@ export interface Capabilities {
   sharedSkills?: boolean // and their skills
   mcpSignIn?: boolean // its MCP servers can be signed in to, reconnected and signed out from UNCLI
   elicitation?: boolean // its MCP servers can ask the user for input (decision 0043)
+  hostTools?: boolean // its sessions get the MCP servers UNCLI gives them: a profile's, an embedding host's own (MCPServers)
 }
 
 // One model, chosen by the user, for every quick task (summaries now,

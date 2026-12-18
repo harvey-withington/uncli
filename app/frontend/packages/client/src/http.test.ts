@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import { RemoteOnlyError, RPCError, absolute, httpBackend, mountedBackend, parseSSE, setHostHeaders } from './http'
-import type { Connection, Handlers } from './types'
+import { RemoteOnlyError, RPCError, absolute, httpBackend, mountedBackend, parseSSE, setHostHeaders } from './http.js'
+import type { Connection, Handlers } from './types.js'
 
 type Call = { url: string; init: RequestInit }
 

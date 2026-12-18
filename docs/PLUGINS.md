@@ -217,7 +217,7 @@ tools:
   prefixes: {"mcp_": mcp}
   command: [CommandLine]            # arguments holding a shell command
   path: [AbsolutePath, TargetFile]  # arguments holding a file
-  mcp: {server: [ServerName], tool: [ToolName]}
+  mcp: {server: [ServerName], tool: [ToolName], args: [Arguments]}  # args: the tool's own arguments, if the call wraps them
   summary: [toolSummary, CommandLine]
   touched: {write_to_file: write}   # files the page lists as changed
 ```

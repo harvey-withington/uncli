@@ -1,4 +1,4 @@
-import type { HubListing, HubPlugin, Provider } from '../types'
+import type { HubListing, HubPlugin, Provider } from '../types.js'
 
 // The plugin hub in the mock (decision 0039): a few community plugins, one
 // of them (Grok Build) installed when the mock has ?plugins.

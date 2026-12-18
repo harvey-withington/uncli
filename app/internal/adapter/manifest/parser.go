@@ -256,6 +256,9 @@ func (a *Adapter) ActionOf(tool string, args json.RawMessage) core.ToolAction {
 		if s, n := first(in, t.MCP.Server), first(in, t.MCP.Tool); s != "" && n != "" {
 			act.Tool = "mcp__" + s + "__" + n
 		}
+		if raw := firstRaw(in, t.MCP.Args); raw != nil {
+			act.Input = raw
+		}
 	}
 	return act
 }
@@ -298,9 +301,9 @@ func (a *Adapter) ReadHook(event string, payload []byte) (core.HookCall, error) 
 		input, _ = json.Marshal(v)
 	}
 	id := expand(e.ID, vars(nil, call))
-	return core.HookCall{Kind: core.HookTool, Approval: core.ApprovalAsked{
+	return core.HookCall{Kind: core.HookTool, Approval: core.MCPNamed(core.ApprovalAsked{
 		RequestID: id, Tool: name, Input: input, Description: a.summary(name, input), ToolUseID: id, Action: a.ActionOf(name, input),
-	}}, nil
+	})}, nil
 }
 
 // AnswerHook writes UNCLI's answer as the CLI reads it.

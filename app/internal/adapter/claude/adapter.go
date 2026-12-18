@@ -21,7 +21,7 @@ import (
 )
 
 // PinnedVersion is the Claude Code release this build of UNCLI is tested with.
-const PinnedVersion = "2.1.351"
+const PinnedVersion = "2.1.352"
 
 type Adapter struct {
 	installer *Installer
@@ -92,7 +92,7 @@ func (a *Adapter) Capabilities() core.Capabilities {
 		PartialStreaming: true, Resume: true, LiveModelSwitch: true, Interrupt: true,
 		Approvals: true, LivePermissionMode: true, ToolHints: true, MCPSignIn: true, Elicitation: true,
 		Images: true, Documents: true, UsageReporting: true, ThinkingEvents: true, SlashPassthrough: true,
-		Import: true, SharedTools: true, SharedSkills: true,
+		Import: true, SharedTools: true, SharedSkills: true, HostTools: true,
 	}
 }
 

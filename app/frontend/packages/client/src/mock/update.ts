@@ -4,7 +4,7 @@
 // work PC); ?update=blocked has it out where Update now can't work (a
 // PowerShell policy); ?update=dev is a development build. Installing runs through
 // downloading and installing, then stays there, as UNCLI would quit.
-import type { UpdateStatus } from '../types'
+import type { UpdateStatus } from '../types.js'
 
 const longError = "the install script didn't start: exit status 1: Register-ScheduledTask : Access is denied. At C:\\Users\\SomeoneWithALongName\\AppData\\Local\\UNCLI\\update\\install-build.ps1:167 char:1 + Register-ScheduledTask -TaskName $TaskName -Action $action -Principal ... + ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ + CategoryInfo : PermissionDenied: (PS_ScheduledTask:Root/Microsoft/...S_ScheduledTask) [Register-ScheduledTask], CimException + FullyQualifiedErrorId : HRESULT 0x80070005,Register-ScheduledTask"
 

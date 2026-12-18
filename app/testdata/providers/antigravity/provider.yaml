@@ -135,7 +135,7 @@ tools:
     update_steps: internal
   command: [CommandLine]
   path: [AbsolutePath, TargetFile, File, FilePath, Path, DirectoryPath, SearchPath, SearchDirectory]
-  mcp: {server: [ServerName, Server], tool: [ToolName, Tool, Name]}
+  mcp: {server: [ServerName, Server], tool: [ToolName, Tool, Name], args: [Arguments]}
   summary: [toolAction, toolSummary, CommandLine, AbsolutePath, TargetFile, Path, Url, query]
   touched: {write_to_file: write, write_file: write, replace_file_content: edit, multi_replace_file_content: edit, edit_file: edit, sed_file: edit}
 

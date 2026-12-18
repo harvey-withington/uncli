@@ -1,6 +1,6 @@
 // What the mock's pages changed, for the walkthrough (decision 0029): a
 // page's touched files with hunks have them here, by path.
-import type { FileChange } from '../types'
+import type { FileChange } from '../types.js'
 
 const DIR = 'C:\\Users\\you\\code\\internal\\adapter\\claude\\'
 
