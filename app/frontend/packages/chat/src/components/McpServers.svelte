@@ -64,13 +64,20 @@
         <ul>
           {#each servers as sv (sv.name)}
             <li>
-              <span class="dotted {sv.off ? 'disabled' : sv.signing || sv.site ? 'signing' : sv.status}" aria-hidden="true"></span>
+              <span class="dotted {sv.off || sv.replaced ? 'disabled' : sv.signing || sv.site ? 'signing' : sv.status}" aria-hidden="true"></span>
               <span class="who">
                 <span class="name" title={sv.name}>{sv.name}</span>
-                <span class="status">{t(statusKey(sv), { n: sv.tools })}</span>
+                <span class="status">{sv.replaced && sv.reason ? sv.reason : t(statusKey(sv), { n: sv.tools })}{#if sv.host}<span class="from">{' · '}{t('mcp.fromApp')}</span>{/if}</span>
               </span>
               <span class="acts">
-                {#if sv.off || sv.status === 'disabled'}
+                {#if sv.replaced}
+                  <!-- Nothing to do: the app's own server is in use. -->
+                {:else if sv.host}
+                  <!-- The app's own: only a reconnect, where the app allows it. -->
+                  {#if sv.reconnect && (sv.status === 'failed' || sv.status === 'connected')}
+                    <button class="btn ghost small" onclick={() => chat.mcpReconnect(session.id, sv.name)}>{t('mcp.reconnect')}</button>
+                  {/if}
+                {:else if sv.off || sv.status === 'disabled'}
                   <button class="btn ghost small" onclick={() => chat.mcpToggle(session.id, sv.name, true)} title={t('mcp.turnOnHint', { name: sv.name })}>{t('mcp.turnOn')}</button>
                 {:else if sv.signing}
                   <button class="btn ghost small" onclick={() => chat.mcpCancel(session.id, sv.name)}>{t('common.cancel')}</button>

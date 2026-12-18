@@ -107,8 +107,31 @@ func TestEncodeTurn(t *testing.T) {
 	if err != nil || string(b) != `{"event":"user","message":{"content":"Be brief.\n\nhi"}}`+"\n" {
 		t.Errorf("turn = %s (%v)", b, err)
 	}
-	if _, err := (&Adapter{}).EncodeTurn(core.UserTurn{Text: "x", Attachments: []core.Attachment{{Name: "a.png"}}}); err == nil {
-		t.Error("an attachment was encoded")
+	// Files are saved in the state folder and listed after the question,
+	// for the model to read with its own tool (recorded 1.5.23).
+	dir := t.TempDir()
+	a := &Adapter{StateDir: dir}
+	img := core.Attachment{Name: `C:\pics\red pic.png`, MediaType: "image/png", Data: []byte("png")}
+	b, err = a.EncodeTurn(core.UserTurn{Text: "What colour?", Attachments: []core.Attachment{img, img}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var line struct {
+		Message struct {
+			Content string `json:"content"`
+		} `json:"message"`
+	}
+	_ = json.Unmarshal(b, &line)
+	saved, _ := filepath.Glob(filepath.Join(dir, "attachments", "*-red pic.png"))
+	if len(saved) != 1 {
+		t.Fatalf("saved %v", saved)
+	}
+	if got, _ := os.ReadFile(saved[0]); string(got) != "png" {
+		t.Errorf("saved %q", got)
+	}
+	want := "What colour?\n\n[Attached files, on this computer: read each one before you answer.]\n- " + saved[0] + "\n- " + saved[0]
+	if line.Message.Content != want {
+		t.Errorf("content = %q", line.Message.Content)
 	}
 }
 

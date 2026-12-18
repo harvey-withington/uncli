@@ -14,6 +14,7 @@ import (
 	"runtime"
 	"strings"
 
+	"github.com/harvey-withington/uncli/app/internal/attach"
 	"github.com/harvey-withington/uncli/app/internal/core"
 )
 
@@ -48,12 +49,13 @@ func (a *Adapter) StatePaths() []string {
 
 // Capabilities: approvals come through UNCLI's hook, not a control
 // protocol; nothing can be changed on a running process, so interrupting
-// stops it and a new model means a respawn. Only text can be sent. A
+// stops it and a new model means a respawn. Files are sent as paths to
+// read (EncodeTurn). A
 // session is given MCP servers through a state folder of its own (mcp.go).
 func (a *Adapter) Capabilities() core.Capabilities {
 	return core.Capabilities{
 		PartialStreaming: true, Resume: true, Approvals: true, HookApprovals: true, UsageReporting: true,
-		HostTools: true,
+		HostTools: true, Images: true, Documents: true,
 	}
 }
 
@@ -148,16 +150,17 @@ func (a *Adapter) LoginCommand(bin string) core.Command {
 func (a *Adapter) LoginURL([]byte) (string, bool) { return "", false }
 
 // EncodeTurn writes one user message. Directives go first, so the model
-// reads them before the question; the UI shows only the question.
+// reads them before the question; the UI shows only the question. The
+// stream takes text only ("only \"text\"", 1.5.23), so text files go in
+// the message, and other files are saved in the state folder and listed
+// after the question, for the model to read with its own file tool, images
+// and PDFs alike (attach.Message).
 func (a *Adapter) EncodeTurn(t core.UserTurn) ([]byte, error) {
-	if len(t.Attachments) > 0 {
-		return nil, errors.New("the Antigravity CLI can't be sent files")
+	msg, err := attach.Message(t, filepath.Join(a.StateDir, "attachments"))
+	if err != nil {
+		return nil, err
 	}
-	text := t.Text
-	if t.Directives != "" {
-		text = strings.TrimSpace(t.Directives + "\n\n" + t.Text)
-	}
-	return marshalLine(map[string]any{"event": "user", "message": map[string]any{"content": text}})
+	return marshalLine(map[string]any{"event": "user", "message": map[string]any{"content": msg}})
 }
 
 // EncodeControl: the CLI takes no control messages; slash commands sent

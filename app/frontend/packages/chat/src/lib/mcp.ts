@@ -9,7 +9,9 @@ import type { MCPServer } from './api'
 export type MCPNeed = 'signing' | 'sign-in' | 'connector' | 'failed' | null
 
 export function needOf(sv: MCPServer): MCPNeed {
-  if (sv.off) return null
+  if (sv.off || sv.replaced) return null
+  // A host's server is the app's to fix; the user can only reconnect it, if the app lets them.
+  if (sv.host) return sv.status === 'failed' && sv.reconnect ? 'failed' : null
   if (sv.status === 'connected' || sv.status === 'disabled') return null
   if (sv.signing) return 'signing'
   if (sv.site) return 'connector'
@@ -20,6 +22,7 @@ export function needOf(sv: MCPServer): MCPNeed {
 
 // The status as a short phrase key (mcp.status.*).
 export function statusKey(sv: MCPServer): string {
+  if (sv.replaced) return 'mcp.status.replaced'
   if (sv.off) return 'mcp.status.disabled'
   if (sv.signing) return 'mcp.status.signing'
   if (sv.site) return 'mcp.status.site'

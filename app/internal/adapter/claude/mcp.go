@@ -4,6 +4,9 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+
+	"github.com/harvey-withington/uncli/app/internal/adapter/mcpconfig"
+	"github.com/harvey-withington/uncli/app/internal/core"
 )
 
 // UserMCP is the MCP servers the user set up for the CLI everywhere (user
@@ -48,4 +51,34 @@ func configDir() (string, error) {
 		return "", err
 	}
 	return filepath.Join(home, ".claude"), nil
+}
+
+// SharedMCP is the user's own servers a session is given, as their
+// config has them (core.MCPSharer): user scope for an isolated session
+// that shares them; for one that reads the user's settings, also the
+// workdir's project in ~/.claude.json and its .mcp.json. An account's
+// connectors aren't in any config, so a host can't replace them.
+func (a *Adapter) SharedMCP(s core.LaunchSpec) []core.UserMCPServer {
+	var raw map[string]json.RawMessage
+	switch {
+	case s.Isolated && !s.ShareMCP:
+		return nil
+	case s.Isolated:
+		raw = UserMCP(a.claudeJSON())
+	default:
+		raw = userAndProjectMCP(a.claudeJSON(), s.Workdir)
+		if b, err := os.ReadFile(filepath.Join(s.Workdir, ".mcp.json")); err == nil && s.Workdir != "" {
+			var cfg struct {
+				MCPServers map[string]json.RawMessage `json:"mcpServers"`
+			}
+			if json.Unmarshal(b, &cfg) == nil {
+				for k, v := range cfg.MCPServers {
+					if _, ok := raw[k]; !ok {
+						raw[k] = v
+					}
+				}
+			}
+		}
+	}
+	return mcpconfig.Users(raw)
 }

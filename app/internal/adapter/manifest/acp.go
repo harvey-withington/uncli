@@ -1,16 +1,21 @@
 package manifest
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/url"
+	"path/filepath"
 	"runtime"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/harvey-withington/uncli/app/internal/adapter/mcpconfig"
+	"github.com/harvey-withington/uncli/app/internal/attach"
 	"github.com/harvey-withington/uncli/app/internal/core"
 )
 
@@ -23,6 +28,8 @@ import (
 //	session/request_permission from the agent → an approval card, answered
 //	  with the agent's allow_once or reject_once option
 //	session/cancel to stop a turn
+//	session/set_model or session/set_config_option to change the model,
+//	  when session/new offered a choice of them
 //
 // UNCLI offers the agent no files or terminal: it uses its own tools, and
 // UNCLI's approvals decide what runs. Any other request from the agent is
@@ -47,7 +54,34 @@ type acp struct {
 	block    int
 	promptAt time.Time
 	model    string
+	prompts  acpPrompts // what the agent's prompts take besides text
+	models   acpModelSwitch
 }
+
+// acpModelSwitch is how the agent's model is changed, from what
+// session/new (or session/load) offered: session/set_model for a model
+// state, session/set_config_option for a config option of the model
+// category; neither when it offered no choice.
+type acpModelSwitch struct {
+	method string // "session/set_model" | "session/set_config_option" | ""
+	config string // the config option's id
+}
+
+// setModel is the request that changes the agent's model, if it can be.
+func (d *acp) setModel(model string) ([]byte, bool) {
+	switch {
+	case d.session == "" || model == "":
+		return nil, false
+	case d.models.method == "session/set_model":
+		return d.request(d.models.method, map[string]any{"sessionId": d.session, "modelId": model}), true
+	case d.models.method == "session/set_config_option":
+		return d.request(d.models.method, map[string]any{"sessionId": d.session, "configId": d.models.config, "value": model}), true
+	}
+	return nil, false
+}
+
+// acpPrompts is initialize's promptCapabilities.
+type acpPrompts struct{ image, embedded bool }
 
 type acpPerm struct {
 	id       json.RawMessage // the agent's request id, answered as it was
@@ -157,6 +191,8 @@ func (d *acp) response(m rpc, raw []byte) ([]core.Event, [][]byte) {
 		case "session/prompt":
 			evs := d.flushText()
 			return append(evs, core.NewEvent(core.EvTurnResult, core.TurnResult{IsError: true, Text: msg, DurationMS: d.elapsed()}, raw)), nil
+		case "session/set_model", "session/set_config_option":
+			return []core.Event{core.NewEvent(core.EvError, core.ErrorInfo{Message: d.a.M.Name + " didn't switch models: " + msg}, raw)}, nil
 		}
 		return nil, nil
 	}
@@ -175,6 +211,9 @@ func (d *acp) response(m rpc, raw []byte) ([]core.Event, [][]byte) {
 				d.model = cur
 			}
 		}
+		pc := get(res, "agentCapabilities.promptCapabilities")
+		d.prompts.image, _ = get(pc, "image").(bool)
+		d.prompts.embedded, _ = get(pc, "embeddedContext").(bool)
 		servers, err := d.mcpServers(get(res, "agentCapabilities.mcpCapabilities"))
 		if err != nil {
 			evs = append(evs, core.NewEvent(core.EvError, core.ErrorInfo{Message: err.Error()}, nil))
@@ -194,14 +233,27 @@ func (d *acp) response(m rpc, raw []byte) ([]core.Event, [][]byte) {
 		}
 		d.ready, d.loading = true, false
 		var evs []core.Event
-		if ms, cur := acpModels(get(res, "models")); len(ms) > 0 {
+		ms, cur := acpModels(get(res, "models"))
+		if len(ms) > 0 {
+			d.models.method = "session/set_model"
+		} else if id, cms, ccur := acpModelOption(get(res, "configOptions")); id != "" {
+			ms, cur, d.models = cms, ccur, acpModelSwitch{method: "session/set_config_option", config: id}
+		}
+		if len(ms) > 0 {
 			evs = append(evs, core.NewEvent(core.EvAccount, core.Account{Models: ms}, nil))
-			if d.model == "" {
-				d.model = cur
+		}
+		var out [][]byte
+		// The model chosen in UNCLI, when the agent didn't start on it (an
+		// agent that takes no --model, as Codex's): set before any prompt.
+		if d.spec.Model != "" && cur != "" && d.spec.Model != cur {
+			if b, ok := d.setModel(d.spec.Model); ok {
+				out = append(out, b)
 			}
 		}
+		if d.model == "" {
+			d.model = cur
+		}
 		evs = append(evs, core.NewEvent(core.EvSessionReady, core.SessionReady{ProviderSID: d.session, Model: d.model}, raw))
-		var out [][]byte
 		for _, t := range d.queued {
 			if b, err := d.prompt(t); err == nil {
 				out = append(out, b)
@@ -276,6 +328,33 @@ func acpModels(v any) ([]core.ModelInfo, string) {
 		ms = append(ms, m)
 	}
 	return ms, str(v, "currentModelId")
+}
+
+// acpModelOption reads configOptions' model option (category "model"):
+// its id, its choices and its current value.
+func acpModelOption(v any) (string, []core.ModelInfo, string) {
+	list, _ := v.([]any)
+	for _, o := range list {
+		if str(o, "category") != "model" || str(o, "id") == "" {
+			continue
+		}
+		var ms []core.ModelInfo
+		opts, _ := get(o, "options").([]any)
+		for _, x := range opts {
+			// Options may come in groups ({group, name, options}).
+			inner, grouped := get(x, "options").([]any)
+			if !grouped {
+				inner = []any{x}
+			}
+			for _, y := range inner {
+				if id := str(y, "value"); id != "" {
+					ms = append(ms, core.ModelInfo{Value: id, Resolved: id, DisplayName: str(y, "name"), Description: str(y, "description")})
+				}
+			}
+		}
+		return str(o, "id"), ms, str(o, "currentValue")
+	}
+	return "", nil, ""
 }
 
 func (d *acp) agentRequest(m rpc, raw []byte) ([]core.Event, [][]byte) {
@@ -508,9 +587,6 @@ func (d *acp) Turn(t core.UserTurn) ([]byte, error) {
 	if d.failed != nil {
 		return nil, d.failed
 	}
-	if len(t.Attachments) > 0 {
-		return nil, fmt.Errorf("%s can't be sent files", d.a.M.Name)
-	}
 	if !d.ready {
 		d.queued = append(d.queued, t)
 		return nil, nil
@@ -523,10 +599,46 @@ func (d *acp) prompt(t core.UserTurn) ([]byte, error) {
 	if t.Directives != "" {
 		msg = strings.TrimSpace(t.Directives + "\n\n" + t.Text)
 	}
+	blocks := []any{map[string]string{"type": "text", "text": msg}}
+	files, err := d.files(t.Attachments)
+	if err != nil {
+		return nil, err
+	}
 	d.promptAt = time.Now()
 	d.block = 0
-	return d.request("session/prompt", map[string]any{"sessionId": d.session,
-		"prompt": []any{map[string]string{"type": "text", "text": msg}}}), nil
+	return d.request("session/prompt", map[string]any{"sessionId": d.session, "prompt": append(blocks, files...)}), nil
+}
+
+// files are a turn's attachments as ACP content blocks: an image as an
+// image when the agent takes them, any other file as an embedded resource
+// when it takes those (initialize's promptCapabilities), and otherwise a
+// link to the file, saved for it, which every agent takes and reads with
+// its own tools.
+func (d *acp) files(atts []core.Attachment) ([]any, error) {
+	var out []any
+	for _, f := range atts {
+		image := strings.HasPrefix(f.MediaType, "image/")
+		switch {
+		case image && d.prompts.image:
+			out = append(out, map[string]any{"type": "image", "mimeType": f.MediaType, "data": base64.StdEncoding.EncodeToString(f.Data)})
+		case !image && d.prompts.embedded:
+			res := map[string]any{"uri": "file:///" + url.PathEscape(f.Name), "mimeType": f.MediaType}
+			if strings.HasPrefix(f.MediaType, "text/") && utf8.Valid(f.Data) {
+				res["text"] = string(f.Data)
+			} else {
+				res["blob"] = base64.StdEncoding.EncodeToString(f.Data)
+			}
+			out = append(out, map[string]any{"type": "resource", "resource": res})
+		default:
+			paths, err := attach.Save(d.a.attachDir(), []core.Attachment{f})
+			if err != nil {
+				return nil, err
+			}
+			u := url.URL{Scheme: "file", Path: "/" + strings.TrimPrefix(filepath.ToSlash(paths[0]), "/")}
+			out = append(out, map[string]any{"type": "resource_link", "uri": u.String(), "name": f.Name, "mimeType": f.MediaType, "size": len(f.Data)})
+		}
+	}
+	return out, nil
 }
 
 func (d *acp) Control(c core.Control) ([]byte, bool) {
@@ -545,6 +657,12 @@ func (d *acp) Control(c core.Control) ([]byte, bool) {
 			outcome = map[string]any{"outcome": "selected", "optionId": id}
 		}
 		return line(map[string]any{"jsonrpc": "2.0", "id": p.id, "result": map[string]any{"outcome": outcome}}), true
+	case core.CtlSetModel:
+		b, ok := d.setModel(c.Model)
+		if ok {
+			d.model = c.Model
+		}
+		return b, ok
 	case core.CtlInterrupt:
 		if d.session == "" {
 			return nil, false

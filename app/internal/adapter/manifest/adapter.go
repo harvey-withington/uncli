@@ -11,6 +11,7 @@ import (
 	"runtime"
 	"strings"
 
+	"github.com/harvey-withington/uncli/app/internal/attach"
 	"github.com/harvey-withington/uncli/app/internal/core"
 	"github.com/harvey-withington/uncli/app/internal/hook"
 )
@@ -65,8 +66,25 @@ func (a *Adapter) Capabilities() core.Capabilities {
 	if a.ACP() {
 		// The agent asks UNCLI about tool calls, can be interrupted and resumes.
 		c.Approvals, c.HookApprovals, c.Interrupt, c.Resume, c.PartialStreaming = true, false, true, true, true
+		// It switches models live when it offered a choice of them; when it
+		// didn't, the switch isn't sent and the session restarts it.
+		c.LiveModelSwitch = true
+		// It's given the session's MCP servers as it starts one (acp.go).
+		// Every agent in the plugin hub says it takes HTTP servers, as a
+		// host's are, but Cline (3.0.76, stdio only), whose manifest says
+		// hostTools: false.
+		if _, said := a.M.Capabilities["hostTools"]; !said {
+			c.HostTools = true
+		}
 	}
-	c.Images, c.Documents, c.SlashPassthrough, c.Import = false, false, false, false
+	// A CLI whose turn line takes text only is sent its files as paths to
+	// read, when its manifest says it reads images or documents (attach);
+	// an ACP agent is sent them as ACP's content blocks, or as links to
+	// saved files when it doesn't take those (acp.go).
+	if a.ACP() {
+		c.Images, c.Documents = true, true
+	}
+	c.SlashPassthrough, c.Import = false, false
 	// ACP agents take slash commands in the prompt, and say which.
 	c.SlashPassthrough = a.ACP()
 	return c
@@ -287,12 +305,9 @@ func (a *Adapter) LoginURL([]byte) (string, bool) { return "", false }
 
 // EncodeTurn writes the turn line with the message in it, directives first.
 func (a *Adapter) EncodeTurn(t core.UserTurn) ([]byte, error) {
-	if len(t.Attachments) > 0 {
-		return nil, fmt.Errorf("%s can't be sent files", a.M.Name)
-	}
-	msg := t.Text
-	if t.Directives != "" {
-		msg = strings.TrimSpace(t.Directives + "\n\n" + t.Text)
+	msg, err := attach.Message(t, a.attachDir())
+	if err != nil {
+		return nil, err
 	}
 	b, err := json.Marshal(fill(a.M.Turn.Line, func(name string) (string, bool) {
 		if name == "text" {
@@ -304,6 +319,15 @@ func (a *Adapter) EncodeTurn(t core.UserTurn) ([]byte, error) {
 		return nil, err
 	}
 	return append(b, '\n'), nil
+}
+
+// attachDir is where a turn's files are saved for the CLI to read: its
+// state folder, or a temporary one for a CLI without.
+func (a *Adapter) attachDir() string {
+	if a.StateDir != "" {
+		return filepath.Join(a.StateDir, "attachments")
+	}
+	return filepath.Join(os.TempDir(), "uncli-attachments", a.M.ID)
 }
 
 // EncodeControl: plugins' CLIs take no control messages.

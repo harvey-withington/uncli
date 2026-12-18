@@ -187,7 +187,8 @@ func TestSameCommand(t *testing.T) {
 		t.Errorf("hooks.json:\n%s\n---\n%s (%v)", wb, gb, err)
 	}
 	// Only the Go adapter gives a session MCP servers (a state folder of the
-	// session's own, antigravity/mcp.go): a manifest can't say where they go.
+	// session's own, antigravity/mcp.go): a manifest that isn't ACP can't
+	// say where they go.
 	caps := goA.Capabilities()
 	caps.HostTools = false
 	same(t, "capabilities", caps, man.Capabilities())
@@ -209,8 +210,12 @@ func TestSameCommand(t *testing.T) {
 			t.Errorf("turn: %s / %s", wl, gl)
 		}
 	}
-	if _, err := man.EncodeTurn(core.UserTurn{Text: "x", Attachments: []core.Attachment{{Name: "a.png"}}}); err == nil {
-		t.Error("an attachment was encoded")
+	// Files, saved and listed, the same but for each one's own folder.
+	files := core.UserTurn{Text: "x", Directives: "Be brief.", Attachments: []core.Attachment{{Name: "a.png", MediaType: "image/png", Data: []byte("p")}, {Name: "b.pdf", MediaType: "application/pdf", Data: []byte("d")}}}
+	wl, werr := goA.EncodeTurn(files)
+	gl, gerr := man.EncodeTurn(files)
+	if werr != nil || gerr != nil || strings.ReplaceAll(string(gl), jsonPath(man.StateDir), jsonPath(goA.StateDir)) != string(wl) {
+		t.Errorf("files: %s / %s (%v, %v)", wl, gl, werr, gerr)
 	}
 	same(t, "state paths", replaceAll(slices.DeleteFunc(goA.StatePaths(), func(p string) bool { return filepath.Base(p) == "sessions" }), goA.StateDir, "S"),
 		replaceAll(man.StatePaths(), man.StateDir, "S"))
@@ -244,4 +249,10 @@ func TestComparisonNoticesDifferences(t *testing.T) {
 	if reflect.DeepEqual(antigravity.ActionOf("run_command", nil), man.ActionOf("run_command", nil)) {
 		t.Error("a wrong tool kind went unnoticed")
 	}
+}
+
+// jsonPath is a path as JSON writes it inside a string.
+func jsonPath(p string) string {
+	b, _ := json.Marshal(p)
+	return strings.Trim(string(b), `"`)
 }

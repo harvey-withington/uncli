@@ -159,6 +159,18 @@ func MCPNamed(a ApprovalAsked) ApprovalAsked {
 	return a
 }
 
+// MCPServerToolName is a server's name as its tools' names have it, in
+// mcp__<server>__<tool>: what isn't a letter, digit, _ or - becomes _
+// (Claude Code 2.1.352: "my dup.srv"'s tools are mcp__my_dup_srv__…).
+func MCPServerToolName(server string) string {
+	return strings.Map(func(r rune) rune {
+		if r == '_' || r == '-' || r >= '0' && r <= '9' || r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' {
+			return r
+		}
+		return '_'
+	}, server)
+}
+
 type ApprovalAsked struct {
 	RequestID   string          `json:"requestId"`
 	Tool        string          `json:"tool"`
@@ -341,6 +353,9 @@ type MCPServer struct {
 	// Connector: a connector of the provider's own account (claude.ai's),
 	// signed in and out on its site, so the CLI can't sign out of it.
 	Connector bool `json:"connector,omitempty"`
+	// Host: one of the embedding host's own servers (decision 0047), the
+	// host's to manage: the user can't turn it off or sign out of it.
+	Host bool `json:"host,omitempty"`
 }
 
 // MCPAuth answers CtlMCPSignIn: where to sign in, or why it can't. With

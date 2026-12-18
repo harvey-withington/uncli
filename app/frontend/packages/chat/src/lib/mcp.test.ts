@@ -18,4 +18,17 @@ describe('mcp', () => {
     expect(statusKey(off)).toBe('mcp.status.disabled')
     expect(statusKey({ ...off, signing: true })).toBe('mcp.status.disabled')
   })
+
+  it('says a server the app replaces is left out, and needs nothing', () => {
+    const replaced = { ...drive, replaced: true, off: true }
+    expect(needOf(replaced)).toBeNull()
+    expect(statusKey(replaced)).toBe('mcp.status.replaced')
+  })
+
+  it("leaves the app's own servers to the app, but a reconnect it allows", () => {
+    const host = { ...drive, host: true }
+    expect(needOf(host)).toBeNull()
+    expect(needOf({ ...host, status: 'failed' })).toBeNull()
+    expect(needOf({ ...host, status: 'failed', reconnect: true })).toBe('failed')
+  })
 })

@@ -56,8 +56,10 @@ servers, or different tokens, can't share it.
   form. Servers over stdio go to every agent. Servers over HTTP or SSE
   go only to an agent whose `initialize` says it takes them
   (`mcpCapabilities`). Any server left out is named in a message, not
-  dropped silently. A manifest provider doesn't claim `HostTools`: whether
-  it can take a host's HTTP servers isn't known until its agent starts.
+  dropped silently. An ACP plugin has `HostTools`. Every agent in the
+  plugin hub said in its `initialize` that it takes HTTP servers
+  (2026-12-18), except Cline 3.0.76, which declares no transports, so its
+  manifest says `hostTools: false`. A manifest's own word wins.
 
 ## Consequences
 
@@ -68,6 +70,7 @@ servers, or different tokens, can't share it.
   session is deleted. They are small: a config and links.
 - The CLI caches each server's tool schemas in the shared folder by
   server name. Sessions whose servers share a name share that cache.
-- A manifest can't yet give its CLI a session's servers outside ACP. The
-  manifest check (decision 0013) leaves `HostTools` and the session
-  folders out of the comparison.
+- A manifest can't yet give its CLI a session's servers outside ACP. Every
+  plugin in the hub is ACP, so none needs it yet. The manifest check
+  (decision 0013) leaves `HostTools` and the session folders out of the
+  comparison.

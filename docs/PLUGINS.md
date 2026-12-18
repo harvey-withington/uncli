@@ -175,15 +175,23 @@ status:
 ### capabilities
 
 What the CLI can do, as UNCLI's capability names: `partialStreaming`,
-`resume`, `usageReporting`, `thinkingEvents`. Plugins can't do live model
-switches, interrupts, attachments or slash commands; UNCLI stops the process
-to interrupt and starts it again for a new model.
+`resume`, `usageReporting`, `thinkingEvents`, `images`, `documents`. A
+CLI whose turn line is text is sent its files as paths to read: a text
+file goes in the message, and any other file is saved in `{state}` and
+listed after the question, for the model to read with its own tools,
+when the manifest says `images: true` (images) or `documents: true`
+(PDFs). A line plugin can't do live model switches, interrupts or slash
+commands; UNCLI stops the process to interrupt and starts it again for a
+new model. An ACP plugin does all of these (below).
 
 MCP sign-in (`mcpSignIn`, decision 0020) isn't open to manifests yet. A
 CLI that can report its MCP servers and sign them in would add it through
 its adapter or ACP driver: the `CtlMCPSignIn`, `CtlMCPCallback`,
 `CtlMCPReconnect` and `CtlMCPSignOut` controls in, and `EvMCPServers` and
 `EvMCPAuth` events out. Until then a plugin's sessions show no MCP servers.
+
+A plugin that isn't ACP can't yet be given a session's MCP servers: the
+manifest has no way to say how its CLI takes them.
 
 ### events
 
@@ -269,9 +277,26 @@ turns, events and approvals, so the manifest has no `events`, `turn`,
 - the agent asks before each tool call, and UNCLI answers with its "once"
   options (the safe list remembers what you teach it);
 - Stop is a real cancel;
-- resume is `session/load`.
+- resume is `session/load`;
+- the model chosen in UNCLI is set with `session/set_model` (or the
+  model option of `session/set_config_option`) when `session/new` offers
+  a choice, as the session starts and whenever it's switched, so an agent
+  that takes no `--model` gets it too. One that offers no choice is
+  started again for a new model;
+- attachments go as ACP content: an image as an image block, and any
+  other file as an embedded resource, when `initialize`'s
+  `promptCapabilities` says the agent takes them; otherwise the file is
+  saved and sent as a `resource_link` to it.
 
 UNCLI offers the agent no files or terminal, so it uses its own tools.
+It does give it the session's MCP servers (a profile's, and an embedding
+app's own, decision 0045) in `session/new` and `session/load`: those over
+stdio always, and those over HTTP or SSE when the agent's `initialize`
+says it takes them. A server it can't take is named in a message when the
+session starts. An ACP plugin has the `hostTools` capability, which says
+an app's own servers (always HTTP) reach it. An agent that takes no HTTP
+servers says `capabilities: {hostTools: false}`.
+
 What an ACP manifest adds:
 
 ```yaml

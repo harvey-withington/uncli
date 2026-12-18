@@ -23,9 +23,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/harvey-withington/uncli/app/internal/adapter/mcpconfig"
+	"github.com/harvey-withington/uncli/app/internal/core"
+	"maps"
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 
@@ -74,7 +78,11 @@ type Options struct {
 	// newSession returned it), so a host can give each session the servers
 	// for what it's about, with a current token. Their tool calls are
 	// approved as any MCP server's are: by their annotations, the prompt
-	// level and the safe list. nil: none.
+	// level and the safe list. They're the host's: the session's MCP list
+	// marks them (host) and offers no Turn off, Sign in or Sign out on
+	// them, nor Reconnect unless MCPServer.Reconnect. A server of the
+	// user's own that one of them replaces (MCPServer.Replaces) is left
+	// out of the session. nil: none.
 	MCPServers func(session string) map[string]MCPServer
 	// HostToolPolicy, with MCPServers: the host decides approvals for its
 	// own servers' tools (see HostToolPolicy). nil: UNCLI decides, as for
@@ -145,7 +153,7 @@ type hostTools struct {
 	servers map[string]map[string]bool
 }
 
-func (h *hostTools) mcp(session string) []string {
+func (h *hostTools) mcp(session string) app.HostServers {
 	servers := h.o.MCPServers(session)
 	names := map[string]bool{}
 	for name := range servers {
@@ -154,7 +162,7 @@ func (h *hostTools) mcp(session string) []string {
 	h.mu.Lock()
 	h.servers[session] = names
 	h.mu.Unlock()
-	return mcpConfig(servers)
+	return hostServers(servers)
 }
 
 func (h *hostTools) decide(call session.HostToolCall) session.HostDecision {
@@ -189,6 +197,61 @@ func (h *hostTools) decide(call session.HostToolCall) session.HostDecision {
 type MCPServer struct {
 	URL     string            // its MCP endpoint, http(s)://…
 	Headers map[string]string // sent with each request: the host's own token, say
+	// Replaces says whether one of the user's own MCP servers (one the
+	// session would share, read from the CLI's config: Claude Code's, the
+	// Antigravity CLI's) is this server too, added to their CLI by the
+	// user: decide by its URL, not its name, which is the user's choice.
+	// A replaced server is left out of the session, so the model sees the
+	// host's tools once, with the session's token and the host's policy,
+	// and the session's MCP list shows it as left out, saying
+	// ReplacedReason. One at this server's own URL is replaced without
+	// asking. nil: only that one.
+	Replaces func(UserMCPServer) bool
+	// ReplacedReason is what the MCP list says about a server this one
+	// replaced, in the user's language ("Left out: BRUV gives this chat its
+	// own board tools"). "": UNCLI's own words.
+	ReplacedReason string
+	// Reconnect lets the user reconnect this server from the MCP list,
+	// the one action a host's server can offer.
+	Reconnect bool
+}
+
+// UserMCPServer is one of the user's own MCP servers, as their CLI's
+// config has it.
+type UserMCPServer struct {
+	Name      string   // the user's name for it
+	Transport string   // stdio, http or sse
+	URL       string   // http and sse
+	Command   string   // stdio
+	Args      []string // stdio
+}
+
+// hostServers is the host's servers for a session as the session takes
+// them: the CLI's --mcp-config, their names, and which of the user's own
+// servers they replace, and why.
+func hostServers(servers map[string]MCPServer) app.HostServers {
+	h := app.HostServers{Config: mcpConfig(servers)}
+	for _, name := range slices.Sorted(maps.Keys(servers)) {
+		h.Names = append(h.Names, name)
+		if servers[name].Reconnect {
+			h.Reconnect = append(h.Reconnect, name)
+		}
+	}
+	if len(servers) == 0 {
+		return h
+	}
+	h.Replace = func(u core.UserMCPServer) (string, bool) {
+		user := UserMCPServer{Name: u.Name, Transport: u.Transport, URL: u.URL, Command: u.Command, Args: slices.Clone(u.Args)}
+		for _, name := range h.Names {
+			s := servers[name]
+			same := mcpconfig.Same(mcpconfig.Server{URL: u.URL, Type: u.Transport, Command: u.Command, Args: u.Args}, mcpconfig.Server{URL: s.URL})
+			if same || s.Replaces != nil && s.Replaces(user) {
+				return s.ReplacedReason, true
+			}
+		}
+		return "", false
+	}
+	return h
 }
 
 // hostMCP turns the host's servers for a session into the CLI's
@@ -329,7 +392,7 @@ func Start(o Options) (*Core, error) {
 	hub := remote.NewHub()
 	paths := app.Paths{Config: dir, Cache: filepath.Join(dir, "cache"), Scratch: filepath.Join(dir, "scratch")}
 	host := &hostTools{o: o, servers: map[string]map[string]bool{}}
-	var hostMCP func(string) []string
+	var hostMCP func(string) app.HostServers
 	if o.MCPServers != nil {
 		hostMCP = host.mcp
 	}

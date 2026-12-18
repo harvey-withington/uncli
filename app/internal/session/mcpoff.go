@@ -60,10 +60,9 @@ func (s *Session) keepOffLocked() {
 	if s.proc == nil || !s.ad().Capabilities().MCPSignIn {
 		return
 	}
-	id := s.ad().ID()
 	for _, sv := range s.mcp {
 		// A server still connecting can't be turned off yet: wait until it settles.
-		if sv.Status == core.MCPDisabled || sv.Status == core.MCPPending || !s.m.MCPOff(id, sv.Name) || s.mcpOffSent[sv.Name] == s.proc {
+		if sv.Status == core.MCPDisabled || sv.Status == core.MCPPending || !s.shownOffLocked(sv.Name) || s.mcpOffSent[sv.Name] == s.proc {
 			continue
 		}
 		b, ok := s.encodeControl(core.Control{Kind: core.CtlMCPToggle, Server: sv.Name, Enabled: false})
@@ -81,8 +80,13 @@ func (s *Session) keepOffLocked() {
 }
 
 // shownOffLocked: the server is off for the user, whatever the CLI says
-// while it catches up. Caller holds s.mu.
+// while it catches up. A host's own server is never off: it's the host's,
+// so an old choice for a server of that name doesn't apply. Caller holds
+// s.mu.
 func (s *Session) shownOffLocked(server string) bool {
+	if _, host := s.hostMCP[server]; host {
+		return false
+	}
 	return s.m.MCPOff(s.ad().ID(), server)
 }
 
@@ -100,7 +104,8 @@ func (m *Manager) toggleElsewhere(from *Session, server string, enabled bool) {
 	m.mu.Unlock()
 	for _, o := range others {
 		o.mu.Lock()
-		has := slices.ContainsFunc(o.mcp, func(sv core.MCPServer) bool { return sv.Name == server })
+		_, host := o.hostMCP[server]
+		has := !host && slices.ContainsFunc(o.mcp, func(sv core.MCPServer) bool { return sv.Name == server })
 		running := o.proc != nil && o.ad().ID() == adapter && o.ad().Capabilities().MCPSignIn
 		o.mu.Unlock()
 		if has && running {

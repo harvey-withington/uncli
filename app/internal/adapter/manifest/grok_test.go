@@ -40,7 +40,7 @@ func TestGrokManifest(t *testing.T) {
 		t.Errorf("config.toml = %q, %v", b, err)
 	}
 	c := a.Capabilities()
-	if !c.Approvals || c.HookApprovals || !c.Interrupt || !c.Resume || c.LiveModelSwitch {
+	if !c.Approvals || c.HookApprovals || !c.Interrupt || !c.Resume || !c.LiveModelSwitch || !c.HostTools {
 		t.Errorf("capabilities = %+v", c)
 	}
 	if a.NewDriver(core.LaunchSpec{}) == nil {
@@ -75,5 +75,16 @@ func TestACPManifestChecks(t *testing.T) {
 		if _, err := Parse([]byte(c.src)); err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: %v", name, err)
 		}
+	}
+}
+
+// An ACP agent that doesn't take a host's servers (HTTP) says so in its
+// manifest, which wins.
+func TestACPHostToolsOff(t *testing.T) {
+	a := grokAdapter(t)
+	m := *a.M
+	m.Capabilities = map[string]bool{"hostTools": false}
+	if New(&m, nil, t.TempDir(), "").Capabilities().HostTools {
+		t.Error("hostTools: false was ignored")
 	}
 }

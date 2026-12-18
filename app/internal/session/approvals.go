@@ -125,6 +125,9 @@ const hostRefused = "Refused by the app this chat runs in."
 // one of its own MCP servers when it gives one (Deps.HostTool), else
 // UNCLI's own rules.
 func (s *Session) verdictLocked(p policy, a core.ToolAction) verdict {
+	if v, ok := s.replacedVerdict(a); ok {
+		return v
+	}
 	if v, ok := s.hostVerdict(p, a); ok {
 		return v
 	}

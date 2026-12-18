@@ -60,6 +60,10 @@ func hookCommand() string {
 	return `"` + exe + `" hook`
 }
 
+// HostServers is a host's own MCP servers for a session, and the user's
+// they stand in for (session.HostServers).
+type HostServers = session.HostServers
+
 // Options change how the service runs. The zero value is the desktop app.
 type Options struct {
 	// Embedded runs a host's own UNCLI (decision 0027): no tray or desktop
@@ -78,7 +82,7 @@ type Options struct {
 	CLIConfigDir string
 	// HostMCP is a host's own MCP servers for a session, as --mcp-config
 	// values, asked for each time its CLI starts (session.Deps.HostMCP).
-	HostMCP func(sessionID string) []string
+	HostMCP func(sessionID string) HostServers
 	// HostTool is the host's decision on its own MCP servers' tools
 	// (session.Deps.HostTool).
 	HostTool func(session.HostToolCall) session.HostDecision

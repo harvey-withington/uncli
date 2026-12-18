@@ -185,12 +185,15 @@ function page(sessionId: string, seq: number, question: string, answerMd: string
   }
 }
 
-// The mock's MCP servers (s-code): one to sign in to, one connected, a connector.
+// The mock's MCP servers (s-code): one to sign in to, one connected, a
+// connector, an embedding app's own, and the user's copy of it, left out.
 function mockMCP(): MCPServer[] {
   return [
     { name: 'BRUV', status: 'needs-auth', tools: 0 },
     { name: 'notes', status: 'connected', tools: 3 },
     { name: 'Google Drive', status: 'needs-auth', tools: 0, connector: true },
+    { name: 'bruv', status: 'connected', tools: 42, host: true },
+    { name: 'bruv-home', status: 'disabled', tools: 0, replaced: true, reason: 'Left out: BRUV gives this chat its own board tools' },
   ]
 }
 
@@ -236,7 +239,7 @@ const MOCK_PROVIDERS: Provider[] = [
     id: 'antigravity', label: 'Antigravity CLI', name: 'Antigravity CLI', agent: 'Antigravity', account: 'Google', signIn: 'elsewhere',
     capabilities: {
       partialStreaming: true, resume: true, liveModelSwitch: false, interrupt: false, approvals: true, hookApprovals: true,
-      images: false, usageReporting: true, thinkingEvents: false, slashPassthrough: false, hostTools: true,
+      images: true, documents: true, usageReporting: true, thinkingEvents: false, slashPassthrough: false, hostTools: true,
     },
   },
 ]
@@ -257,8 +260,8 @@ const MOCK_PLUGINS: Provider[] = [
   {
     id: 'grok', label: 'Grok Build', name: 'Grok Build', agent: 'Grok', account: 'Grok', signIn: 'device',
     capabilities: {
-      partialStreaming: true, resume: true, liveModelSwitch: false, interrupt: true, approvals: true, hookApprovals: false,
-      images: false, usageReporting: true, thinkingEvents: true, slashPassthrough: false,
+      partialStreaming: true, resume: true, liveModelSwitch: true, interrupt: true, approvals: true, hookApprovals: false,
+      images: true, documents: true, usageReporting: true, thinkingEvents: true, slashPassthrough: true, hostTools: true,
     },
     plugin: { folder: 'C:/Users/you/AppData/Roaming/uncli/providers/grok', hash: 'g1', enabled: true, bypasses: false, hooked: false, command: ['grok', 'agent', '--no-leader', 'stdio'], sources: ['x.ai'] },
   },

@@ -366,3 +366,59 @@ func TestBuildCommandWaitsForMCP(t *testing.T) {
 		t.Errorf("env = %v", cmd.Env)
 	}
 }
+
+// The user's servers a session is given are reported (user scope when
+// isolated and shared; with the project's and .mcp.json when not), and
+// those a host's server replaces are left out: dropped from the shared
+// config UNCLI builds, and refused as a whole ("mcp__<server>", which the
+// CLI drops from the model's tools, 2.1.352) in case the CLI loads them.
+func TestBuildCommandReplacedMCP(t *testing.T) {
+	work := t.TempDir()
+	a := New(nil)
+	a.userConfig = func() []byte {
+		return []byte(`{"mcpServers":{"bruv-home":{"type":"http","url":"https://board.example/mcp"},"github":{"type":"http","url":"https://api.github.com/mcp"}},
+			"projects":{"` + filepath.ToSlash(work) + `":{"mcpServers":{"proj copy":{"command":"node","args":["x.mjs"]}}}}}`)
+	}
+	if err := os.WriteFile(filepath.Join(work, ".mcp.json"), []byte(`{"mcpServers":{"repo":{"url":"https://repo.example/mcp"}}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	names := func(us []core.UserMCPServer) (out []string) {
+		for _, u := range us {
+			out = append(out, u.Name)
+		}
+		return out
+	}
+	if got := names(a.SharedMCP(core.LaunchSpec{Workdir: work, Isolated: true, ShareMCP: true})); !slices.Equal(got, []string{"bruv-home", "github"}) {
+		t.Errorf("shared, isolated = %v", got)
+	}
+	if got := names(a.SharedMCP(core.LaunchSpec{Workdir: work})); !slices.Equal(got, []string{"bruv-home", "github", "proj copy", "repo"}) {
+		t.Errorf("shared, settings = %v", got)
+	}
+	if got := a.SharedMCP(core.LaunchSpec{Workdir: work, Isolated: true}); got != nil {
+		t.Errorf("isolated, not shared = %v", got)
+	}
+
+	cmd, err := a.BuildCommand("x", core.LaunchSpec{Workdir: work, Isolated: true, ShareMCP: true, HideMCP: []string{"bruv-home"}, DisallowedTools: []string{"WebFetch"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	i := slices.Index(cmd.Args, "--disallowedTools")
+	if i < 0 || cmd.Args[i+1] != "WebFetch" || cmd.Args[i+2] != "mcp__bruv-home" {
+		t.Errorf("args = %v", cmd.Args)
+	}
+	for j, s := range cmd.Args {
+		if s == "--mcp-config" && (strings.Contains(cmd.Args[j+1], "bruv-home") || !strings.Contains(cmd.Args[j+1], "github")) {
+			t.Errorf("shared config = %s", cmd.Args[j+1])
+		}
+	}
+	// Nothing replaced: nothing refused.
+	cmd, _ = a.BuildCommand("x", core.LaunchSpec{Workdir: work})
+	if slices.Contains(cmd.Args, "--disallowedTools") {
+		t.Errorf("args = %v", cmd.Args)
+	}
+	// A server's name as its tools have it.
+	cmd, _ = a.BuildCommand("x", core.LaunchSpec{Workdir: work, HideMCP: []string{"proj copy"}})
+	if !slices.Contains(cmd.Args, "mcp__proj_copy") {
+		t.Errorf("args = %v", cmd.Args)
+	}
+}

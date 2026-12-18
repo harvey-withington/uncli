@@ -59,7 +59,7 @@ func TestManifestChecks(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := New(m, nil, t.TempDir(), "x")
-	if c := a.Capabilities(); c.Approvals || c.HookApprovals {
+	if c := a.Capabilities(); c.Approvals || c.HookApprovals || c.HostTools {
 		t.Errorf("capabilities = %+v", c)
 	}
 	cmd, _ := a.BuildCommand("cli", core.LaunchSpec{Approvals: true})

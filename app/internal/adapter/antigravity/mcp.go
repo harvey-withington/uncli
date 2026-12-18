@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -29,7 +30,8 @@ const (
 
 // stateFor is the state folder a session's CLI runs with: the shared one,
 // or the session's own when its MCP servers differ from the shared ones
-// (servers it is given, or an isolated session leaving the user's out).
+// (servers it is given, an isolated session leaving the user's out, or
+// the user's that a host's replace, LaunchSpec.HideMCP).
 func (a *Adapter) stateFor(s core.LaunchSpec) (string, error) {
 	extra, err := mcpconfig.Load(s.MCPConfig, s.Workdir)
 	if err != nil {
@@ -37,7 +39,19 @@ func (a *Adapter) stateFor(s core.LaunchSpec) (string, error) {
 	}
 	user := a.userServers()
 	keepUser := !s.Isolated || s.ShareMCP
-	if len(extra) == 0 && (keepUser || len(user) == 0) {
+	// Those a host's server replaces aren't given (decision 0047).
+	hidden := false
+	if keepUser {
+		for _, name := range s.HideMCP {
+			if _, ok := user[name]; ok {
+				if !hidden {
+					user, hidden = maps.Clone(user), true
+				}
+				delete(user, name)
+			}
+		}
+	}
+	if len(extra) == 0 && !hidden && (keepUser || len(user) == 0) {
 		return a.StateDir, nil
 	}
 	if s.Session == "" {
@@ -65,6 +79,16 @@ func (a *Adapter) stateFor(s core.LaunchSpec) (string, error) {
 		return "", err
 	}
 	return dir, nil
+}
+
+// SharedMCP is the user's own servers a session is given (core.MCPSharer):
+// those in the shared config, unless the session is isolated and doesn't
+// share them.
+func (a *Adapter) SharedMCP(s core.LaunchSpec) []core.UserMCPServer {
+	if s.Isolated && !s.ShareMCP {
+		return nil
+	}
+	return mcpconfig.Users(a.userServers())
 }
 
 // userServers are the servers in the shared state folder's config (the

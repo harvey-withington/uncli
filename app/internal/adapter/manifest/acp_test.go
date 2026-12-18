@@ -357,3 +357,100 @@ func TestACPMCPServersUnsupported(t *testing.T) {
 		t.Errorf("err = %v", err)
 	}
 }
+
+// A turn's files go as ACP's content blocks, as the agent takes them: an
+// image as an image, a document embedded (its text, or the bytes), and
+// either as a link to a saved file when the agent doesn't take that kind
+// (Grok 1.0.50 takes embedded documents but no images).
+func TestACPAttachments(t *testing.T) {
+	img := core.Attachment{Name: "red.png", MediaType: "image/png", Data: []byte("png")}
+	pdf := core.Attachment{Name: "doc.pdf", MediaType: "application/pdf", Data: []byte("%PDF")}
+	txt := core.Attachment{Name: "notes.txt", MediaType: "text/plain", Data: []byte("hello")}
+	a := grokAdapter(t)
+	a.StateDir = t.TempDir()
+	d := &acp{a: a, prompts: acpPrompts{image: true, embedded: true}}
+	got, err := d.files([]core.Attachment{img, pdf, txt})
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := json.Marshal(got)
+	want := `[{"data":"cG5n","mimeType":"image/png","type":"image"},{"resource":{"blob":"JVBERg==","mimeType":"application/pdf","uri":"file:///doc.pdf"},"type":"resource"},{"resource":{"mimeType":"text/plain","text":"hello","uri":"file:///notes.txt"},"type":"resource"}]`
+	if string(b) != want {
+		t.Errorf("blocks = %s", b)
+	}
+	// An agent that takes no images (Grok): a link to the saved file.
+	d = &acp{a: a, prompts: acpPrompts{embedded: true}}
+	got, err = d.files([]core.Attachment{img})
+	if err != nil {
+		t.Fatal(err)
+	}
+	link := got[0].(map[string]any)
+	saved, _ := filepath.Glob(filepath.Join(a.StateDir, "attachments", "*-red.png"))
+	if link["type"] != "resource_link" || len(saved) != 1 || link["uri"] != "file:///"+filepath.ToSlash(saved[0]) || link["name"] != "red.png" {
+		t.Errorf("link = %v (saved %v)", link, saved)
+	}
+}
+
+// What the agent's prompts take is read from initialize.
+func TestACPPromptCapabilities(t *testing.T) {
+	a := grokAdapter(t)
+	d := a.NewDriver(core.LaunchSpec{Workdir: `C:\uncli-spike`}).(*acp)
+	d.Start()
+	d.Feed([]byte(readLines(t, filepath.Join(grokStreams, "tools-allow.jsonl"))[0]))
+	if d.prompts.image || !d.prompts.embedded {
+		t.Errorf("prompts = %+v", d.prompts)
+	}
+}
+
+// The model chosen in UNCLI reaches an agent that takes no --model: set
+// as the session starts, by session/set_model or by the model config
+// option, whichever session/new offered, and again when it's switched.
+func TestACPModelSwitch(t *testing.T) {
+	cases := map[string]struct{ result, method, field string }{
+		"models": {`{"sessionId":"s1","models":{"currentModelId":"gpt-5","availableModels":[{"modelId":"gpt-5","name":"GPT-5"},{"modelId":"o9","name":"O9"}]}}`,
+			"session/set_model", "modelId"},
+		"configOptions": {`{"sessionId":"s1","configOptions":[{"id":"mode","category":"mode","type":"select","currentValue":"ask","options":[]},{"id":"model","category":"model","type":"select","currentValue":"gpt-5","options":[{"value":"gpt-5","name":"GPT-5"},{"group":"more","name":"More","options":[{"value":"o9","name":"O9"}]}]}]}`,
+			"session/set_config_option", "value"},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			a := grokAdapter(t)
+			d := a.NewDriver(core.LaunchSpec{Workdir: `C:\w`, Model: "o9"}).(*acp)
+			d.Start()
+			_, out := d.Feed([]byte(`{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":1,"agentCapabilities":{}}}`))
+			if len(out) != 1 {
+				t.Fatalf("after initialize: %s", out)
+			}
+			evs, out := d.Feed([]byte(`{"jsonrpc":"2.0","id":2,"result":` + c.result + `}`))
+			if acc := eventsOf[core.Account](t, evs, core.EvAccount); len(acc) != 1 || len(acc[0].Models) != 2 || acc[0].Models[1].Value != "o9" {
+				t.Errorf("models = %+v", acc)
+			}
+			var req map[string]any
+			if len(out) != 1 || json.Unmarshal(out[0], &req) != nil || req["method"] != c.method {
+				t.Fatalf("sent at start = %s", out)
+			}
+			if p := req["params"].(map[string]any); p[c.field] != "o9" || p["sessionId"] != "s1" {
+				t.Errorf("params = %v", p)
+			}
+			b, ok := d.Control(core.Control{Kind: core.CtlSetModel, Model: "gpt-5"})
+			if !ok || !strings.Contains(string(b), `"`+c.method+`"`) || !strings.Contains(string(b), `"gpt-5"`) {
+				t.Errorf("switch = %s, %v", b, ok)
+			}
+			// The agent refusing says so, without ending the session.
+			evs, _ = d.Feed([]byte(`{"jsonrpc":"2.0","id":4,"error":{"code":-32602,"message":"unknown model"}}`))
+			if e := eventsOf[core.ErrorInfo](t, evs, core.EvError); len(e) != 1 || e[0].Fatal || !strings.Contains(e[0].Message, "unknown model") {
+				t.Errorf("refusal = %+v", e)
+			}
+		})
+	}
+	// An agent that offered no choice isn't sent one: the session restarts it.
+	d := grokAdapter(t).NewDriver(core.LaunchSpec{Workdir: `C:\w`, Model: "o9"}).(*acp)
+	d.Start()
+	d.Feed([]byte(`{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":1}}`))
+	if _, out := d.Feed([]byte(`{"jsonrpc":"2.0","id":2,"result":{"sessionId":"s1"}}`)); len(out) != 0 {
+		t.Errorf("sent = %s", out)
+	}
+	if _, ok := d.Control(core.Control{Kind: core.CtlSetModel, Model: "x"}); ok {
+		t.Error("switch sent to an agent that offered no models")
+	}
+}

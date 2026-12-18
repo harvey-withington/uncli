@@ -187,3 +187,41 @@ func TestMCPToolsThroughTheHook(t *testing.T) {
 		t.Errorf("finished = %v", outs)
 	}
 }
+
+// The user's servers a session is given are reported, and those a host's
+// server replaces are left out of its config; the rest stay.
+func TestReplacedMCPServers(t *testing.T) {
+	dir := t.TempDir()
+	a := New(nil, dir, "uncli hook")
+	if err := os.MkdirAll(filepath.Join(dir, "config"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	user := `{"mcpServers":{"bruv-home":{"serverUrl":"https://ripped.example/repos/r1/mcp"},"mine":{"command":"node","args":["mine.mjs"]}}}`
+	if err := os.WriteFile(filepath.Join(dir, "config", mcpConfigFile), []byte(user), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	shared := a.SharedMCP(core.LaunchSpec{})
+	if len(shared) != 2 || shared[0].Name != "bruv-home" || shared[0].URL != "https://ripped.example/repos/r1/mcp" || shared[1].Command != "node" {
+		t.Errorf("shared = %+v", shared)
+	}
+	if a.SharedMCP(core.LaunchSpec{Isolated: true}) != nil {
+		t.Error("an isolated session shares the user's servers")
+	}
+	host := `{"mcpServers":{"bruv":{"type":"http","url":"http://127.0.0.1:9870/repos/r1/mcp"}}}`
+	cmd, err := a.BuildCommand("agy.exe", core.LaunchSpec{Session: "s1", Approvals: true, MCPConfig: []string{host}, HideMCP: []string{"bruv-home"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := readServers(t, gotState(t, cmd))
+	if _, ok := got["bruv-home"]; ok || got["mine"] == nil || got["bruv"] == nil {
+		t.Errorf("servers = %v", got)
+	}
+	// Leaving one out alone gives the session a folder of its own.
+	cmd, err = a.BuildCommand("agy.exe", core.LaunchSpec{Session: "s2", Approvals: true, HideMCP: []string{"mine"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := readServers(t, gotState(t, cmd)); got["mine"] != nil || got["bruv-home"] == nil {
+		t.Errorf("servers = %v", got)
+	}
+}

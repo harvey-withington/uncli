@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -74,8 +75,10 @@ type Session struct {
 	closed       *store.Page // the page closed last
 	evN          int         // events logged on the open page
 	runningTools int
-	notice       string // last notice on the open page, used if the answer is empty
-	pendingModel string // set_model waiting for the turn to end
+	notice       string                // last notice on the open page, used if the answer is empty
+	pendingModel string                // set_model waiting for the turn to end
+	hostMCP      map[string]hostServer // the embedding host's own MCP servers, by name (hostmcp.go)
+	replacedMCP  map[string]string     // the user's MCP servers the host's replace, by name: why (hostmcp.go)
 	// planned: the CLI asked to approve a plan on the open page; userMarked:
 	// the user bookmarked or unbookmarked it while it was open. Both are
 	// for Smart Bookmark as the page closes (smartBookmarkLocked).
@@ -304,8 +307,16 @@ func (s *Session) launchSpecLocked() (core.LaunchSpec, error) {
 	if s.m.d.PromptCache != nil {
 		spec.PromptCache = s.m.d.PromptCache()
 	}
+	s.replacedMCP, s.hostMCP = nil, nil
 	if s.m.d.HostMCP != nil {
-		spec.MCPConfig = append(slices.Clone(spec.MCPConfig), s.m.d.HostMCP(s.rec.ID)...)
+		h := s.m.d.HostMCP(s.rec.ID)
+		spec.MCPConfig = append(slices.Clone(spec.MCPConfig), h.Config...)
+		s.hostMCP = map[string]hostServer{}
+		for _, name := range h.Names {
+			s.hostMCP[name] = hostServer{reconnect: slices.Contains(h.Reconnect, name)}
+		}
+		s.replacedMCP = replaced(s.ad(), spec, h)
+		spec.HideMCP = slices.Sorted(maps.Keys(s.replacedMCP))
 	}
 	return spec, nil
 }
