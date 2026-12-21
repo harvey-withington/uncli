@@ -15,7 +15,8 @@
 // on the far side). Its address stays out of the repo:
 //   UNCLI_BUILD_HOST   host name
 //   UNCLI_BUILD_USER   ssh user
-//   UNCLI_BUILD_DIR    folder in that user's home (default uncli-builds)
+//   UNCLI_BUILD_DIR    folder in that user's home (default installers\uncli,
+//                      beside the other apps' installers)
 //
 // Prints one JSON line describing the build for the build log.
 
@@ -39,7 +40,8 @@ const keepAt = args.indexOf('--keep')
 const keep = keepAt >= 0 ? Number(args[keepAt + 1]) : 6
 const host = process.env.UNCLI_BUILD_HOST
 const user = process.env.UNCLI_BUILD_USER
-const dir = process.env.UNCLI_BUILD_DIR || 'uncli-builds'
+const dir = (process.env.UNCLI_BUILD_DIR || 'installers\\uncli').replaceAll('/', '\\') // cmd's form
+const scpDir = dir.replaceAll('\\', '/') // scp's
 if (!host || !user) {
   console.error('Set UNCLI_BUILD_HOST and UNCLI_BUILD_USER.')
   process.exit(2)
@@ -100,7 +102,7 @@ if (!skipBuild) {
 
 const data = readFileSync(installer)
 const sha256 = createHash('sha256').update(data).digest('hex')
-execFileSync('scp', ['-q', '-o', 'BatchMode=yes', installer, `${target}:${dir}/${name}`], { stdio: 'inherit' })
+execFileSync('scp', ['-q', '-o', 'BatchMode=yes', installer, `${target}:${scpDir}/${name}`], { stdio: 'inherit' })
 
 const all = [...builds, name]
 const removed = all.slice(0, Math.max(0, all.length - keep))
@@ -113,7 +115,7 @@ console.log(JSON.stringify({
   date,
   bytes: statSync(installer).size,
   sha256,
-  path: `${dir}/${name}`,
+  path: `${scpDir}/${name}`,
   kept: all.slice(removed.length),
   removed,
 }))
