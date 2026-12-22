@@ -604,6 +604,7 @@ func (m *Manager) Focus(id string) {
 	m.mu.Unlock()
 	if s != nil {
 		s.markRead()
+		s.shownOwn()
 	}
 }
 
@@ -621,6 +622,7 @@ func (m *Manager) Showing(device, id string) {
 	m.mu.Unlock()
 	if s != nil {
 		s.markRead()
+		s.shownOwn()
 	}
 }
 

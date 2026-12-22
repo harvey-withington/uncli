@@ -135,3 +135,29 @@ func TestUNCLIKeepsServersOff(t *testing.T) {
 	}
 	t.Fatalf("the server should be listed off, view = %+v", s.View().MCP)
 }
+
+// Shown, a session lists its servers before its CLI has started.
+func TestUNCLIListsBeforeTheCLIStarts(t *testing.T) {
+	h := newAgyHarness(t, "code")
+	srv := mcpauthtest.New(t)
+	state := filepath.Join(h.dir, "agy")
+	if err := os.MkdirAll(filepath.Join(state, "config"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(state, "config", "mcp_config.json"), []byte(`{"mcpServers":{"board":{"serverUrl":"`+srv.MCP()+`"}}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	h.m.Focus(h.id)
+	s, _ := h.m.get(h.id)
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		if v := s.View(); len(v.MCP) == 1 && v.MCP[0].Status == core.MCPNeedsAuth {
+			if v.Running {
+				t.Error("listing shouldn't start the CLI")
+			}
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatalf("no list before the CLI started: %+v", s.View().MCP)
+}

@@ -71,6 +71,7 @@ type Session struct {
 	mcpFlows   map[string]*mcpauth.Flow // UNCLI's own sign-ins waiting for the browser (ownauth.go)
 	mcpURLs    map[string]string        // the servers UNCLI asks itself, by name: their addresses (ownauth.go)
 	procSpec   core.LaunchSpec          // what the running CLI was started with
+	ownListed  time.Time                // when UNCLI last asked the servers itself (ownauth.go)
 
 	queued    *Queued // a message waiting for the answer to end (queue.go)
 	queueHeld bool    // the last turn didn't finish: it waits for the user

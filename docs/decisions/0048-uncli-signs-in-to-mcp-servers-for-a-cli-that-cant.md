@@ -15,7 +15,7 @@ The Antigravity CLI (1.5.23) does the sign-in only in its own window. Asked to s
 - For such a CLI, UNCLI does what the CLI would:
   - It lists the servers the session's CLI is given (`core.MCPLister`): the user's own, the host's and a profile's, less those left out. Each comes with whether its config turns it off, and how many tools the CLI last found on it (the Antigravity CLI keeps a file for each).
   - It asks each server reached over the web how it is: an MCP `initialize`, with UNCLI's token for it if it has one. A 401 asking for a bearer token is "needs signing in". A command server is taken as connected.
-  - The result is shown as a CLI's report is, in the same MCP list, with the same Sign in, Sign out, Reconnect and Turn off.
+  - The result is shown as a CLI's report is, in the same MCP list, with the same Sign in, Sign out, Reconnect and Turn off. It is there as soon as the session is shown (asked again at most every 30 seconds) and as its CLI starts: the CLI isn't needed to list them.
 - Sign in is UNCLI's own OAuth client (`internal/mcpauth`). It follows the spec:
   - It reads the protected-resource metadata the 401 names (RFC 9728), then the authorization server's (RFC 8414, then OpenID's).
   - It registers as "UNCLI" (RFC 7591), with a loopback redirect of its own (`oauthcatch`).

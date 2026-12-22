@@ -35,6 +35,7 @@ const (
 	mcpProbeWait   = 10 * time.Second // how long a server has to answer
 	mcpRenewAhead  = 10 * time.Minute // renew a token this long before it runs out
 	mcpRenewEvery  = 2 * time.Minute  // how often tokens are looked at
+	mcpListAgain   = 30 * time.Second // a session shown again within this isn't asked again
 )
 
 // ownAuth is what the manager keeps for UNCLI's own MCP sign-ins.
@@ -219,6 +220,7 @@ func (s *Session) listOwn(spec core.LaunchSpec) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.mcpURLs = addrs
+	s.ownListed = time.Now()
 	s.mcpServersLocked(out)
 }
 
@@ -243,14 +245,34 @@ func (m *Manager) probe(addr string) string {
 	return core.MCPFailed
 }
 
-// relistOwn lists the session's servers again, with what its CLI was
-// started with.
+// relistOwn lists the session's servers again: with what its CLI was
+// started with, or, before it has started, what it would be.
 func (s *Session) relistOwn() {
 	s.mu.Lock()
-	spec, running := s.procSpec, s.proc != nil
+	spec := s.procSpec
+	if s.proc == nil {
+		var err error
+		if spec, err = s.launchSpecLocked(); err != nil {
+			s.mu.Unlock()
+			return
+		}
+	}
+	s.ownListed = time.Now()
 	s.mu.Unlock()
-	if running {
-		s.listOwn(spec)
+	s.listOwn(spec)
+}
+
+// shownOwn lists a session's servers as it's shown, so they're there
+// before its CLI starts; not again within mcpListAgain.
+func (s *Session) shownOwn() {
+	if !s.ownAuth() {
+		return
+	}
+	s.mu.Lock()
+	recent := time.Since(s.ownListed) < mcpListAgain
+	s.mu.Unlock()
+	if !recent {
+		go s.relistOwn()
 	}
 }
 
