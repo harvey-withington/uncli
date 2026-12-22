@@ -97,16 +97,24 @@ export function artifactCSP(scripts: boolean): string {
   ].join('; ')
 }
 
-// sandboxDoc prepares an HTML artifact for its iframe: the policy goes
+// sandboxDoc prepares an HTML artifact (or an MCP server's view, with its
+// own policy) for its iframe: the policy goes
 // first in the head, and anything that would send the frame elsewhere
-// (a refresh, a base URL, its own policy) is taken out. The parse is
+// (a refresh, a base URL, its own policy) is taken out; a style given goes
+// before the document's own. The parse is
 // inert: nothing runs or loads while it's prepared.
-export function sandboxDoc(html: string, scripts = true): string {
+export function sandboxDoc(html: string, scripts = true, policy = artifactCSP(scripts), style = ''): string {
   const doc = new DOMParser().parseFromString(html, 'text/html')
   doc.querySelectorAll('meta[http-equiv], base').forEach(el => el.remove())
   const meta = doc.createElement('meta')
   meta.httpEquiv = 'Content-Security-Policy'
-  meta.content = artifactCSP(scripts)
+  meta.content = policy
+  if (style) {
+    // Before the document's own styles, so its rules win.
+    const el = doc.createElement('style')
+    el.textContent = style
+    doc.head.prepend(el)
+  }
   doc.head.prepend(meta)
   const charset = doc.createElement('meta')
   charset.setAttribute('charset', 'utf-8')

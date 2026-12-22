@@ -90,7 +90,7 @@ func (a *Adapter) StatePaths() []string {
 func (a *Adapter) Capabilities() core.Capabilities {
 	return core.Capabilities{
 		PartialStreaming: true, Resume: true, LiveModelSwitch: true, Interrupt: true,
-		Approvals: true, LivePermissionMode: true, ToolHints: true, MCPSignIn: true, Elicitation: true,
+		Approvals: true, LivePermissionMode: true, ToolHints: true, MCPSignIn: true, Elicitation: true, MCPApps: true,
 		Images: true, Documents: true, UsageReporting: true, ThinkingEvents: true, SlashPassthrough: true,
 		Import: true, SharedTools: true, SharedSkills: true,
 	}
@@ -226,6 +226,13 @@ func (a *Adapter) BuildCommand(bin string, s core.LaunchSpec) (core.Command, err
 	// API key or once drawing on usage credits. Subagents keep their own.
 	if s.PromptCache == "5m" || s.PromptCache == "1h" {
 		env["CLAUDE_CODE_PROMPT_CACHE_TTL"] = s.PromptCache
+	}
+	// MCP Apps: with this the CLI tells its MCP servers that the host shows
+	// their views (the io.modelcontextprotocol/ui extension, mime type
+	// text/html;profile=mcp-app), and passes on what the views need
+	// (fixtures mcp-apps-*, CLI 2.1.351). Without it servers aren't told.
+	if s.MCPApps {
+		env["CLAUDE_CODE_MCP_APPS_HOST"] = "1"
 	}
 	return core.Command{Path: bin, Args: args, Env: env, EnvDrop: drop}, nil
 }
@@ -388,6 +395,28 @@ func (a *Adapter) EncodeControl(c core.Control) ([]byte, bool) {
 			"subtype": "success", "request_id": c.RequestID, "response": resp,
 		}})
 		return b, err == nil
+	case core.CtlReadView:
+		// Only ui:// resources (fixture mcp-apps-host).
+		if c.RequestID == "" || c.Server == "" || !strings.HasPrefix(c.URI, "ui://") {
+			return nil, false
+		}
+		b, err := marshalLine(map[string]any{"type": "control_request", "request_id": viewRequestPrefix + c.RequestID,
+			"request": map[string]any{"subtype": "mcp_read_resource", "serverName": c.Server, "uri": c.URI}})
+		return b, err == nil
+	case core.CtlCallViewTool:
+		// The CLI decides the call as it would the model's (permission rules,
+		// hooks, an ask as can_use_tool) when check_permissions is set, and
+		// keeps the result out of the model's context (fixture mcp-apps-host).
+		if c.RequestID == "" || c.Server == "" || !strings.HasPrefix(c.Tool, "mcp__") {
+			return nil, false
+		}
+		args := c.Arguments
+		if len(args) == 0 {
+			args = json.RawMessage("{}")
+		}
+		b, err := marshalLine(map[string]any{"type": "control_request", "request_id": viewRequestPrefix + c.RequestID,
+			"request": map[string]any{"subtype": "mcp_call", "serverName": c.Server, "tool": c.Tool, "arguments": args, "check_permissions": true}})
+		return b, err == nil
 	default:
 		return nil, false
 	}
@@ -451,6 +480,10 @@ func mcpRequest(id string) (step, server string, ok bool) {
 	}
 	return parts[1], parts[3], true
 }
+
+// viewRequestPrefix tags the requests made for MCP servers' views, so their
+// answers come back as EvControlAnswer with the caller's id.
+const viewRequestPrefix = "view."
 
 func newRequestID() string {
 	var b [8]byte

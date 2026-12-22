@@ -409,11 +409,11 @@ describe('Settings', () => {
     const model = within(dialog).getByRole('combobox', { name: 'Model' })
     expect(model).toHaveValue('haiku')
     await fireEvent.change(model, { target: { value: 'sonnet' } })
-    await waitFor(() => expect(spy).toHaveBeenLastCalledWith({ quickTaskModel: { provider: 'claude', model: 'sonnet' }, autoSummary: 'off' }))
+    await waitFor(() => expect(spy).toHaveBeenLastCalledWith({ quickTaskModel: { provider: 'claude', model: 'sonnet' }, autoSummary: 'off', mcpApps: true }))
     const summaries = within(dialog).getByRole('combobox', { name: 'Summaries' })
     expect(within(summaries).getAllByRole('option').map(o => o.textContent)).toEqual(["Don't summarise", 'Summarise long answers', 'Always summarise'])
     await fireEvent.change(summaries, { target: { value: 'always' } })
-    await waitFor(() => expect(spy).toHaveBeenLastCalledWith({ quickTaskModel: { provider: 'claude', model: 'sonnet' }, autoSummary: 'always' }))
+    await waitFor(() => expect(spy).toHaveBeenLastCalledWith({ quickTaskModel: { provider: 'claude', model: 'sonnet' }, autoSummary: 'always', mcpApps: true }))
     expect(await within(dialog).findByText(/Every answer of more than one paragraph/)).toBeInTheDocument()
   })
 

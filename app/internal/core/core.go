@@ -79,6 +79,7 @@ type LaunchSpec struct {
 	ShareConnectors bool              // with Isolated: the account's connectors all the same
 	ShareSkills     bool              // with Isolated: the user's own skills all the same
 	PromptCache     string            // how long the conversation stays cached: "" = provider default, "5m" or "1h"
+	MCPApps         bool              // with Capabilities.MCPApps: offer MCP servers that UNCLI shows their views (decision 0044)
 	Env             map[string]string //
 }
 
@@ -128,6 +129,12 @@ const (
 	// CtlElicitation answers an EvElicitationAsked: Answer is ElicitAccept,
 	// ElicitDecline or ElicitCancel, Content the form's values (accept only).
 	CtlElicitation ControlKind = "elicitation"
+	// CtlReadView reads an MCP server's view (Server, URI: a ui:// resource),
+	// and CtlCallViewTool calls a server's tool for its view (Server, Tool:
+	// the CLI's name for it, Arguments). Each is answered by an
+	// EvControlAnswer with the request's RequestID (decision 0044).
+	CtlReadView     ControlKind = "read_view"
+	CtlCallViewTool ControlKind = "call_view_tool"
 )
 
 type Control struct {
@@ -143,6 +150,9 @@ type Control struct {
 	URL          string          // CtlMCPSignIn: the redirect to use (optional); CtlMCPCallback: where the browser came back to
 	Answer       string          // CtlElicitation: accept | decline | cancel
 	Content      map[string]any  // CtlElicitation accept: the form's values, by field
+	URI          string          // CtlReadView: the ui:// resource
+	Tool         string          // CtlCallViewTool: the tool, by the CLI's name for it
+	Arguments    json.RawMessage // CtlCallViewTool: its arguments (an object)
 }
 
 type AuthInfo struct {
@@ -173,7 +183,13 @@ type Capabilities struct {
 	MCPSignIn bool `json:"mcpSignIn"`
 	// Elicitation: the CLI passes its MCP servers' requests for the user's
 	// input on (EvElicitationAsked, CtlElicitation). Decision 0043.
-	Elicitation      bool `json:"elicitation"`
+	Elicitation bool `json:"elicitation"`
+	// MCPApps: the CLI can offer its MCP servers that UNCLI shows their
+	// views (LaunchSpec.MCPApps), reports which tools have one
+	// (ToolHint.View) and their full results (ToolFinished.Result), and
+	// reads views and calls tools for them (CtlReadView, CtlCallViewTool).
+	// Decision 0044.
+	MCPApps          bool `json:"mcpApps"`
 	Images           bool `json:"images"`
 	Documents        bool `json:"documents"` // PDF and text attachments
 	UsageReporting   bool `json:"usageReporting"`

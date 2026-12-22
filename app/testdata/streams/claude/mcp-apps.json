@@ -1,0 +1,1 @@
+{"mcpServers":{"apps":{"type":"stdio","command":"node","args":["{dir}/mcp-apps.mjs"]}}}

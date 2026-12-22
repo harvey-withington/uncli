@@ -32,6 +32,9 @@ const (
 	// its requests, an approval's or an elicitation's (RequestWithdrawn): its
 	// server withdrew it, or the call it was for ended.
 	EvRequestWithdrawn EventKind = "request_withdrawn"
+	// EvControlAnswer: the CLI's answer to a request UNCLI made for an MCP
+	// server's view (CtlReadView, CtlCallViewTool).
+	EvControlAnswer EventKind = "control_answer"
 	// EvBackground: the tasks running in the background now (sub-agents,
 	// shells), all of them each time. When one finishes the CLI may start a
 	// turn of its own to carry on, with no user message.
@@ -122,6 +125,10 @@ type ToolFinished struct {
 	OK     bool   `json:"ok"`
 	Denied bool   `json:"denied,omitempty"`
 	Output string `json:"output,omitempty"` // truncated
+	// Result is an MCP tool's whole result, as MCP's CallToolResult
+	// (content, structuredContent, isError), for its view; only from an
+	// adapter with Capabilities.MCPApps, and left out when too large.
+	Result json.RawMessage `json:"result,omitempty"`
 }
 
 type FileTouched struct {
@@ -230,12 +237,27 @@ type ToolHint struct {
 	// judgement of the tool holds for that version only.
 	Server        string `json:"server,omitempty"`
 	ServerVersion string `json:"serverVersion,omitempty"`
+	// Name is the tool's own name on its server. View is the ui:// resource
+	// that shows its results (MCP Apps), if it has one; AppOnly: only its
+	// views may call it, not the model; ViewHidden: its views may not call it.
+	Name       string `json:"name,omitempty"`
+	View       string `json:"view,omitempty"`
+	AppOnly    bool   `json:"appOnly,omitempty"`
+	ViewHidden bool   `json:"viewHidden,omitempty"`
 }
 
 // ToolHints maps the CLI's tool names (as in EvApprovalAsked) to their
 // hints, for every tool of every connected MCP server.
 type ToolHints struct {
 	Tools map[string]ToolHint `json:"tools"`
+}
+
+// ControlAnswer is the CLI's answer to a request UNCLI made: Error when it
+// refused, otherwise its Result as the CLI gave it.
+type ControlAnswer struct {
+	RequestID string          `json:"requestId"`
+	Error     string          `json:"error,omitempty"`
+	Result    json.RawMessage `json:"result,omitempty"`
 }
 
 // BackgroundTasks lists what runs in the background now.

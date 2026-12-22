@@ -1,0 +1,1 @@
+-p --input-format stream-json --output-format stream-json --verbose --model haiku --mcp-config ../mcp-apps.json --strict-mcp-config --permission-prompt-tool stdio --allowedTools mcp__apps__weather mcp__apps__offered

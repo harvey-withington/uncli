@@ -320,10 +320,10 @@ func TestToolHints(t *testing.T) {
 	}
 	got := decode[core.ToolHints](t, hints[0]).Tools
 	want := map[string]core.ToolHint{
-		"mcp__notes__read_note":   {ReadOnly: true, Server: "notes", ServerVersion: "1.0.0"},
-		"mcp__notes__delete_note": {Destructive: true, Server: "notes", ServerVersion: "1.0.0"},
-		"mcp__notes__lookup_web":  {ReadOnly: true, OpenWorld: true, Server: "notes", ServerVersion: "1.0.0"},
-		"mcp__notes__touch_note":  {Server: "notes", ServerVersion: "1.0.0"},
+		"mcp__notes__read_note":   {ReadOnly: true, Server: "notes", ServerVersion: "1.0.0", Name: "read_note"},
+		"mcp__notes__delete_note": {Destructive: true, Server: "notes", ServerVersion: "1.0.0", Name: "delete_note"},
+		"mcp__notes__lookup_web":  {ReadOnly: true, OpenWorld: true, Server: "notes", ServerVersion: "1.0.0", Name: "lookup_web"},
+		"mcp__notes__touch_note":  {Server: "notes", ServerVersion: "1.0.0", Name: "touch_note"},
 	}
 	if len(got) != len(want) {
 		t.Fatalf("hints = %+v", got)

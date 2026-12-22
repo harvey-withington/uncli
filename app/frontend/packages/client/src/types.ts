@@ -143,6 +143,52 @@ export interface TraceItem {
   approved?: Approver // who let it run, when the CLI asked first
   device?: string // the paired device the user answered on (decision 0022); none for the server's window
   why?: TraceReason[] // when UNCLI answered without the user: the reason for each part of the command
+  view?: ToolView // an MCP tool's view of its result (MCP Apps, decision 0044)
+}
+
+// The view of one MCP tool call (MCP Apps): its server, the ui:// resource
+// that shows it, the call's arguments, and its whole result once done
+// (MCP's CallToolResult).
+export interface ToolView {
+  server: string
+  uri: string
+  input?: Record<string, unknown>
+  result?: CallToolResult
+}
+
+// MCP's CallToolResult, as a view gets it.
+export interface CallToolResult {
+  content: McpContent[]
+  structuredContent?: Record<string, unknown>
+  isError?: boolean
+  _meta?: Record<string, unknown>
+}
+
+// One MCP content block (text, image, a resource or a link to one).
+export interface McpContent {
+  type: string
+  text?: string
+  data?: string
+  mimeType?: string
+  [key: string]: unknown
+}
+
+// MCP's ReadResourceResult: a view's HTML is its first content's text (or
+// base64 blob), with the resource's _meta.ui (csp, prefersBorder).
+export interface ReadResourceResult {
+  contents: {
+    uri: string
+    mimeType?: string
+    text?: string
+    blob?: string
+    _meta?: { ui?: ViewResourceMeta; [key: string]: unknown }
+  }[]
+}
+
+export interface ViewResourceMeta {
+  csp?: { connectDomains?: string[]; resourceDomains?: string[]; frameDomains?: string[]; baseUriDomains?: string[] }
+  prefersBorder?: boolean
+  [key: string]: unknown
 }
 
 // Who let a tool use run: you (on its card), your safe list, the session
@@ -605,6 +651,7 @@ export interface Capabilities {
   sharedSkills?: boolean // and their skills
   mcpSignIn?: boolean // its MCP servers can be signed in to, reconnected and signed out from UNCLI
   elicitation?: boolean // its MCP servers can ask the user for input (decision 0043)
+  mcpApps?: boolean // its MCP servers' tools can show their results in views (MCP Apps, decision 0044)
 }
 
 // One model, chosen by the user, for every quick task (summaries now,
@@ -635,6 +682,7 @@ export interface Preferences {
   editor?: string // opens files in sessions that link to an IDE: a preset id, auto or custom
   editorCommand?: string // custom: a template with {file}, {line}, {folder}
   promptCache?: PromptCache // how long a session's conversation stays cached (default auto)
+  mcpApps?: boolean // show MCP servers' views of their results (MCP Apps; default on)
   startWithWindows?: boolean // start at sign-in, minimised to the tray (Windows only)
   resumeCutOff?: boolean // carry on, at start, the turns UNCLI's last quit or crash cut off
   updateCheck?: 'auto' | 'off' // look for newer releases by itself (default auto)
@@ -1106,6 +1154,18 @@ export interface Backend {
   answerAsk(sessionId: string, requestId: string, allow: boolean, answers: Record<string, string> | null, note: string): Promise<void>
   // An MCP server's request: accept (a form's values by field; null for a link), decline or cancel.
   answerElicitation(sessionId: string, requestId: string, answer: ElicitAnswer, content: Record<string, ElicitValue> | null): Promise<void>
+  // MCP Apps (decision 0044): read a view's ui:// resource, call a tool of
+  // the view's own server for it (by its name there; decided as the
+  // model's call would be), and keep what it wants the model to know with
+  // the next turn (key: the tool call's id; empty text forgets it).
+  readView(sessionId: string, server: string, uri: string): Promise<ReadResourceResult>
+  callViewTool(sessionId: string, server: string, tool: string, args: Record<string, unknown>): Promise<CallToolResult>
+  setViewContext(sessionId: string, key: string, server: string, text: string): Promise<void>
+  // viewFrame is the page a view runs in when the app's own page can't run
+  // its scripts in a frame it builds (a paired device's, under its policy):
+  // MCP Apps' sandbox proxy, under the policy the server's domains allow.
+  // Empty: the frame is built in the page (srcdoc).
+  viewFrame(sessionId: string, csp: ViewResourceMeta['csp']): Promise<string>
   commands(sessionId: string): Promise<CommandInfo[]> // the slash commands its CLI takes (none for a CLI that takes none)
   mcpSignIn(sessionId: string, server: string): Promise<MCPSignInStart> // starts its CLI if need be; open the link
   mcpCallback(sessionId: string, server: string, url: string): Promise<void> // the address the browser ended up on, pasted

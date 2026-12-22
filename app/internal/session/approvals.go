@@ -191,7 +191,10 @@ func (s *Session) askLocked(a core.ApprovalAsked) bool {
 	if s.page == nil && s.proc != nil && len(s.background) > 0 {
 		s.continueLocked()
 	}
-	if s.page == nil || s.proc == nil {
+	// A view's call of its server's tool asks between turns: it's decided
+	// as the model's would be, with no page (views.go).
+	view := s.page == nil && s.viewCalls[a.Tool] > 0
+	if (s.page == nil && !view) || s.proc == nil {
 		_ = s.replyLocked(a.RequestID, false, nil, "There is no turn to approve this for.")
 		return false
 	}
@@ -449,6 +452,9 @@ func (s *Session) scopeFolder(scope string) (string, error) {
 func (s *Session) resumeLocked() {
 	if !s.waitingForUserLocked() && s.state == NeedsApproval {
 		s.state = Thinking
+		if s.page == nil { // a view's call, between turns
+			s.state = Idle
+		}
 		if s.runningTools > 0 {
 			s.state = RunningTools
 		}

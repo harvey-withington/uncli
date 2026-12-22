@@ -53,7 +53,7 @@ var rpcMethods = []string{
 	"SetBookmark", "SetPinned", "Pinned", "Commands",
 	"Transcripts", "ImportTranscript",
 	// Approvals and the safe list: the same rules as at the server.
-	"AnswerApproval", "AnswerAsk", "AnswerElicitation", "MarkSafe", "SafeList", "SetSafeEntry",
+	"AnswerApproval", "AnswerAsk", "AnswerElicitation", "ReadView", "CallViewTool", "SetViewContext", "MarkSafe", "SafeList", "SetSafeEntry",
 	"DeleteSafeEntry", "SetSafeLabel", "MoveSafeEntry", "Teach",
 	"PreviewClasses", "KnownTools", "ExplainCommand", "SessionAllowlist",
 	// MCP servers of a session.

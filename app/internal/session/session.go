@@ -41,6 +41,7 @@ type Session struct {
 	cancel     context.CancelFunc
 	procEffort string
 	procCache  string  // the PromptCache the process was launched with
+	procApps   bool    // the process was launched offering MCP servers' views (views.go)
 	procShares string  // what the running CLI was given of the user's own (sharesKey)
 	lastCost   float64 // the CLI's running cost total on this process
 	// The profile's permission mode, and the one the running CLI is in
@@ -112,8 +113,13 @@ type Session struct {
 	// request, the running process's registration with the hook server, and
 	// the instructions its hook gives the model before each call.
 	// The running process's driver, when its adapter has one (driver.go).
-	driver       core.Driver
-	hookWaits    map[string]chan hookReply
+	driver    core.Driver
+	hookWaits map[string]chan hookReply
+	// Requests for MCP servers' views waiting for the CLI's answer, and
+	// what views asked to tell the model with the next turn (views.go).
+	viewAnswers  map[string]chan core.ControlAnswer
+	viewContext  map[string]viewContext
+	viewCalls    map[string]int // views' calls waiting for the CLI, by its tool name
 	unhook       func()
 	instructions string
 }
@@ -121,7 +127,7 @@ type Session struct {
 // unlogged are events kept out of the event log: status, not the page's
 // content. The CLI's MCP status reply carries each server's config, request
 // headers (tokens) included, and comes every second while a sign-in waits.
-var unlogged = map[core.EventKind]bool{core.EvToolHints: true, core.EvMCPServers: true, core.EvMCPAuth: true}
+var unlogged = map[core.EventKind]bool{core.EvToolHints: true, core.EvMCPServers: true, core.EvMCPAuth: true, core.EvControlAnswer: true}
 
 // ad is the adapter of the session's provider.
 func (s *Session) ad() core.Adapter { return s.m.adapterOf(s.rec) }
@@ -235,6 +241,7 @@ func (s *Session) spawn(ctx context.Context, spec core.LaunchSpec) error {
 	}
 	s.gen++
 	s.proc, s.cancel, s.procEffort, s.procCache, s.lastCost = proc, cancel, spec.Effort, spec.PromptCache, 0
+	s.procApps = spec.MCPApps
 	s.procShares = sharesKey(spec)
 	s.cliMode = spec.PermissionMode
 	s.rec.CLIVersion = version
@@ -266,6 +273,7 @@ func (s *Session) stopLocked() {
 	s.proc, s.cancel = nil, nil
 	s.pending, s.elicits = nil, nil
 	s.background = nil // they ran in the process
+	s.failViewsLocked()
 }
 
 func (s *Session) stop() {
@@ -303,6 +311,7 @@ func (s *Session) launchSpecLocked() (core.LaunchSpec, error) {
 	if s.m.d.PromptCache != nil {
 		spec.PromptCache = s.m.d.PromptCache()
 	}
+	spec.MCPApps = s.ad().Capabilities().MCPApps && (s.m.d.MCPApps == nil || s.m.d.MCPApps())
 	if s.m.d.HostMCP != nil {
 		spec.MCPConfig = append(slices.Clone(spec.MCPConfig), s.m.d.HostMCP(s.rec.ID)...)
 	}
@@ -371,7 +380,7 @@ func (s *Session) Send(ctx context.Context, text string, files []core.Attachment
 	// Effort, the permission mode, what the session shares and the cache
 	// lifetime are launch settings, so a change the CLI can't take live
 	// respawns with resume.
-	if s.proc != nil && (spec.Effort != s.procEffort || spec.PermissionMode != s.cliMode || sharesKey(spec) != s.procShares || spec.PromptCache != s.procCache) {
+	if s.proc != nil && (spec.Effort != s.procEffort || spec.PermissionMode != s.cliMode || sharesKey(spec) != s.procShares || spec.PromptCache != s.procCache || spec.MCPApps != s.procApps) {
 		s.stopLocked()
 	}
 	if s.proc == nil {
@@ -384,6 +393,7 @@ func (s *Session) Send(ctx context.Context, text string, files []core.Attachment
 	}
 
 	extra := append(s.modeDirectives(), s.placeDirectives()...)
+	extra = append(extra, s.viewDirectivesLocked()...)
 	if d := hostDirective(hostContext); d != "" {
 		extra = append(extra, d)
 	}
@@ -763,6 +773,7 @@ func (s *Session) exited(gen, code int, stderr string) {
 		return
 	}
 	s.proc, s.background = nil, nil
+	s.failViewsLocked()
 	s.unhookLocked()
 	if s.cancel != nil {
 		s.cancel()
@@ -854,6 +865,13 @@ func (s *Session) handle(gen int, ev core.Event) {
 		s.hints = h.Tools
 		s.m.prejudge(h.Tools, s.rec.Workdir)
 		s.rejudgeLocked()
+		s.viewsFromHintsLocked()
+	case core.EvControlAnswer:
+		a, _ := core.Decode[core.ControlAnswer](ev)
+		if ch, ok := s.viewAnswers[a.RequestID]; ok {
+			delete(s.viewAnswers, a.RequestID)
+			ch <- a
+		}
 	case core.EvCommands:
 		c, _ := core.Decode[core.Commands](ev)
 		s.setCommandsLocked(c)
@@ -896,7 +914,7 @@ func (s *Session) handle(gen int, ev core.Event) {
 	case core.EvToolStarted:
 		if turnOpen {
 			t, _ := core.Decode[core.ToolStarted](ev)
-			s.page.Trace = append(s.page.Trace, store.TraceItem{ID: t.ID, Name: t.Name, Summary: t.Summary})
+			s.page.Trace = append(s.page.Trace, store.TraceItem{ID: t.ID, Name: t.Name, Summary: t.Summary, View: s.toolViewLocked(t.Name, t.Input)})
 			s.applyMarksLocked()
 			s.runningTools++
 			if s.files != nil {
@@ -914,6 +932,9 @@ func (s *Session) handle(gen int, ev core.Event) {
 			for i := range s.page.Trace {
 				if it := &s.page.Trace[i]; it.ID == t.ID && !it.Done {
 					it.Done, it.OK, it.Output = true, t.OK, t.Output
+					if it.View != nil {
+						it.View.Result = t.Result
+					}
 					it.Denied = it.Denied || t.Denied // a denial on its card already marked it
 					found = true
 					s.runningTools--

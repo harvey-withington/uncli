@@ -18,6 +18,7 @@ import { mockTranscriptPages, mockTranscripts } from './import'
 import { mockWatch } from './watch'
 import { MOCK_CHANGES } from './changes'
 import { MOCK_ELICITS } from './elicit'
+import { mockCallViewTool, mockReadView, mockWeather } from './apps'
 import { mockHub } from './hub'
 
 const profiles: Bootstrap['profiles'] = [
@@ -229,7 +230,7 @@ const MOCK_PROVIDERS: Provider[] = [
     id: 'claude', label: 'Claude Code', name: 'Claude Code', agent: 'Claude', account: 'Claude', signIn: 'link',
     capabilities: {
       partialStreaming: true, resume: true, liveModelSwitch: true, interrupt: true, approvals: true,
-      images: true, usageReporting: true, thinkingEvents: true, slashPassthrough: true, import: true, sharedTools: true, sharedSkills: true, mcpSignIn: true, elicitation: true,
+      images: true, usageReporting: true, thinkingEvents: true, slashPassthrough: true, import: true, sharedTools: true, sharedSkills: true, mcpSignIn: true, elicitation: true, mcpApps: true,
     },
   },
   {
@@ -378,7 +379,7 @@ export function mockBackend(opts: { cli?: Partial<CLIStatus>; signInFailed?: boo
   const peers = mockPeers(l => h?.peersChanged?.(l), () => mockBackend({ server: 'peer' }))
   const lastNew: NewSessionChoices = { models: {}, folders: {}, ...opts.lastNew }
   let decisionKey = ''
-  let prefs: Preferences = { quickTaskModel: { provider: 'claude', model: 'haiku' }, autoSummary: 'off', ...opts.prefs }
+  let prefs: Preferences = { quickTaskModel: { provider: 'claude', model: 'haiku' }, autoSummary: 'off', mcpApps: true, ...opts.prefs }
   const timers = new Map<string, number[]>()
   // Approvals: a question that mentions "push" asks to run git push first,
   // one that mentions a "note" to save it with an MCP tool (mock-access.ts).
@@ -503,7 +504,7 @@ export function mockBackend(opts: { cli?: Partial<CLIStatus>; signInFailed?: boo
         elevated: new URLSearchParams(globalThis.location?.search ?? '').has('admin'),
         capabilities: {
           partialStreaming: true, resume: true, liveModelSwitch: true, interrupt: true, approvals: true,
-          images: true, usageReporting: true, thinkingEvents: true, slashPassthrough: true, import: true, sharedTools: true, sharedSkills: true, mcpSignIn: true, elicitation: true,
+          images: true, usageReporting: true, thinkingEvents: true, slashPassthrough: true, import: true, sharedTools: true, sharedSkills: true, mcpSignIn: true, elicitation: true, mcpApps: true,
         },
       }
     },
@@ -674,6 +675,14 @@ export function mockBackend(opts: { cli?: Partial<CLIStatus>; signInFailed?: boo
             outcome = await new Promise<Outcome>(resolve => approvalWaits.set(requestId, resolve))
           }
           answer = ask.answers[outcome ?? 'deny']
+        }
+        const weather = mockWeather(text, p.seq)
+        if (weather) {
+          setState(s, 'running_tools')
+          await new Promise(r => setTimeout(r, 300))
+          p.trace = [...p.trace, weather]
+          h?.pageChanged(structuredClone(p))
+          answer = `It's ${weather.view?.result?.structuredContent?.temp}°C in ${weather.view?.input?.city} right now; the card below has the details.`
         }
         const elicit = ask ? undefined : MOCK_ELICITS.find(e => e.match.test(text))
         if (elicit) {
@@ -895,6 +904,13 @@ export function mockBackend(opts: { cli?: Partial<CLIStatus>; signInFailed?: boo
       else changed(s)
       approvalWaits.get(rid)?.(allow ? 'allow' : 'deny')
     },
+    async readView(_sid, server, uri) { return mockReadView(server, uri) },
+    async callViewTool(_sid, server, tool, args) {
+      await new Promise(r => setTimeout(r, 300))
+      return mockCallViewTool(server, tool, args)
+    },
+    async setViewContext() {},
+    async viewFrame() { return '' },
     async answerElicitation(sid, rid, answer, content) {
       const s = find(sid)
       const e = (s.elicitations ?? []).find(x => x.requestId === rid && !x.waiting)

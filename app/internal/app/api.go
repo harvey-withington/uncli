@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"encoding/json"
 	"strings"
 	"time"
 
@@ -328,6 +329,24 @@ func (a *API) AnswerAsk(sessionID, requestID string, allow bool, answers map[str
 // accept (a form's values by field; nothing for a link) or decline.
 func (a *API) AnswerElicitation(sessionID, requestID, answer string, content map[string]any) error {
 	return a.svc.Sessions.AnswerElicitation(sessionID, requestID, answer, content)
+}
+
+// ReadView reads an MCP server's view (a ui:// resource) for a tool call's
+// card: MCP's ReadResourceResult (decision 0044).
+func (a *API) ReadView(sessionID, server, uri string) (json.RawMessage, error) {
+	return a.svc.Sessions.ReadView(a.ctx(), sessionID, server, uri)
+}
+
+// CallViewTool calls a tool of a view's own server for the view: MCP's
+// CallToolResult. The call is decided as the model's would be.
+func (a *API) CallViewTool(sessionID, server, tool string, args json.RawMessage) (json.RawMessage, error) {
+	return a.svc.Sessions.CallViewTool(a.ctx(), sessionID, server, tool, args)
+}
+
+// SetViewContext keeps what a view wants the model to know with the
+// session's next turn (key: the tool call's id; empty text forgets it).
+func (a *API) SetViewContext(sessionID, key, server, text string) error {
+	return a.svc.Sessions.SetViewContext(sessionID, key, server, text)
 }
 
 // SetShares changes what a session shares of the user's own (their MCP

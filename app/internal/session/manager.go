@@ -74,6 +74,9 @@ type Deps struct {
 	// PromptCache is the user's conversation cache lifetime for the next
 	// launch ("" = provider default, "5m", "1h"); nil: provider default.
 	PromptCache func() string
+	// MCPApps is whether MCP servers' views are shown (decision 0044), read
+	// at each launch; nil: they are.
+	MCPApps func() bool
 	// SmartBookmark is the user's Smart Bookmark setting, read as each page
 	// finishes (smartmark.go); nil: off.
 	SmartBookmark func() smartmark.Settings

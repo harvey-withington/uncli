@@ -102,6 +102,10 @@ export function wailsBackend(): Backend {
     answerApproval: (s, r, d, scope) => call('AnswerApproval', s, r, d, scope ?? ''),
     answerAsk: (s, r, allow, answers, note) => call('AnswerAsk', s, r, allow, answers, note),
     answerElicitation: (s, r, answer, content) => call('AnswerElicitation', s, r, answer, content),
+    readView: (s, server, uri) => call('ReadView', s, server, uri),
+    callViewTool: (s, server, tool, args) => call('CallViewTool', s, server, tool, args),
+    setViewContext: (s, key, server, text) => call('SetViewContext', s, key, server, text),
+    viewFrame: async () => '', // the window has no policy of its own: frames are built in the page
     commands: id => call('Commands', id),
     mcpSignIn: (s, server) => call('MCPSignIn', s, server),
     mcpCallback: (s, server, url) => call('MCPCallback', s, server, url),

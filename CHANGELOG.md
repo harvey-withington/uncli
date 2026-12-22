@@ -6,6 +6,7 @@ publishes a version's section as its release notes, so each heading is
 
 ## Unreleased
 
+- **MCP Apps: tools can show their results as cards.** An MCP server's tool can come with a view of its result, such as a weather card with a Refresh button, as the MCP Apps extension allows. UNCLI now shows it under the answer, on the phone too. The view runs sandboxed, so it can't reach UNCLI or your files, and it can only reach the web where its server says it needs to. Its buttons call its own server's tools through the same approvals as the model's tool calls, and it can open a web link or ask a follow-up in the chat. It matches UNCLI's light or dark theme. It works with Claude Code; other CLIs' tools answer as before. If a view misbehaves, Settings → AI Providers → MCP Apps turns views off, and tools answer as they did before.
 - **The Settings button shows UNCLI's version.** The bottom of the sidebar showed the Claude Code version beside the Settings button, which made little sense for an app that runs several CLIs. It now shows UNCLI's own version. Each CLI's version is still under Settings → AI Providers.
 
 ## 0.24.0-alpha

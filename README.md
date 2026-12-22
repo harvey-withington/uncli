@@ -120,6 +120,11 @@ apply changes.
 - **MCP servers that ask**: a server's tool that needs something from you
   (a form to fill in, a link to open) asks on a card like an approval,
   on the phone too, and carries on once you answer (decision 0043).
+- **MCP Apps**: a server's tool that comes with a view of its result (a
+  card with buttons, say) shows it under the answer, sandboxed, on the
+  phone too. What the view does goes to its own server through the same
+  approvals as the model's tool calls. Settings → AI Providers → MCP Apps
+  turns views off (decision 0044).
 - **AI providers**: Claude Code, and the Antigravity CLI (Google). Settings
   → AI Providers installs each one's pinned CLI and says whether it's
   signed in. The Antigravity CLI uses the Google sign-in of the Antigravity

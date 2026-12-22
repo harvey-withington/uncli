@@ -1,0 +1,7 @@
+{"type":"control_request","request_id":"req_1","request":{"subtype":"initialize","hooks":null}}
+{"type":"user","message":{"role":"user","content":"Call the apps weather tool once for Porto, then reply with exactly what it returned."},"parent_tool_use_id":null,"session_id":""}
+{"type":"control_request","request_id":"req_2","request":{"subtype":"mcp_status"}}
+{"type":"control_request","request_id":"view.read","request":{"subtype":"mcp_read_resource","serverName":"apps","uri":"ui://apps/weather"}}
+{"type":"control_request","request_id":"view.call","request":{"subtype":"mcp_call","serverName":"apps","tool":"mcp__apps__refresh","arguments":{"city":"Porto"},"check_permissions":true}}
+{"type":"control_response","response":{"subtype":"success","request_id":"x","response":{"behavior":"allow","updatedInput":{"city":"Porto"}}}}
+{"type":"control_request","request_id":"view.other","request":{"subtype":"mcp_read_resource","serverName":"apps","uri":"https://example.com/"}}

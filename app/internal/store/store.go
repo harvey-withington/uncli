@@ -378,6 +378,19 @@ type TraceItem struct {
 	// Why gives the reason for each part of a command (or the tool) when
 	// UNCLI answered without the user, allowed or denied.
 	Why []TraceReason `json:"why,omitempty"`
+	// View is an MCP tool's view (MCP Apps, decision 0044): what UNCLI
+	// shows its result in.
+	View *ToolView `json:"view,omitempty"`
+}
+
+// ToolView is the view of one MCP tool call: its server, the ui://
+// resource to show, and what the view is given (the call's arguments and,
+// once it's done, its whole result as MCP's CallToolResult).
+type ToolView struct {
+	Server string          `json:"server"`
+	URI    string          `json:"uri"`
+	Input  json.RawMessage `json:"input,omitempty"`
+	Result json.RawMessage `json:"result,omitempty"`
 }
 
 // TraceReason is why one part of a command (or a whole tool use) was

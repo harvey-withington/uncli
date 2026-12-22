@@ -15,6 +15,7 @@
   import SignInFailed from './SignInFailed.svelte'
   import { signInFailed } from '../lib/signin'
   import { bookmarkTitle } from '../lib/smartmark'
+  import ToolViewCard from './ToolViewCard.svelte'
   import TraceStrip from './TraceStrip.svelte'
 
   interface Props {
@@ -36,6 +37,8 @@
   const questionLine = $derived(byCli ? t('page.byCli', names) : lineOf(page.question) || (page.attachments ?? []).map(f => f.name).join(', '))
   // The outline's entries, marked beside their blocks in the left margin.
   const markers = $derived(new Map(chat.outlineFor(page).entries.map(e => [e.block, e])))
+  // MCP tool calls with a view of their result (MCP Apps), a denied one aside.
+  const views = $derived((page.trace ?? []).filter(i => i.view && !i.denied))
 </script>
 
 {#snippet toggle()}
@@ -100,6 +103,10 @@
       {:else if answer}
         <AnswerBlocks markdown={answer} streaming={open} {markers} />
       {/if}
+
+      {#each views as item (item.id)}
+        <ToolViewCard sessionId={page.sessionId} {item} stopped={!open} />
+      {/each}
 
       {#if page.status === 'interrupted'}
         <p class="banner warn"><Icon name="square" size={14} />{t('page.interrupted')}</p>

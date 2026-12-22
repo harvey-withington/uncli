@@ -49,6 +49,10 @@ type Preferences struct {
 	// its last message: auto (the CLI decides), 5m or 1h. The hour costs
 	// more to write on an API key (2x input price instead of 1.25x).
 	PromptCache string `json:"promptCache"`
+	// MCPApps shows MCP servers' views of their results (MCP Apps, decision
+	// 0044) in sessions whose CLI can: on to start with. Off, CLIs aren't
+	// told UNCLI shows them, and tools answer as before.
+	MCPApps bool `json:"mcpApps"`
 	// StartWithWindows starts UNCLI, minimised to the tray, when the user
 	// signs in to Windows (startup.go).
 	StartWithWindows bool `json:"startWithWindows"`
@@ -98,7 +102,7 @@ const settingPrefs = "prefs"
 
 func defaultPreferences() Preferences {
 	return Preferences{QuickTaskModel: ModelRef{Provider: "claude", Model: "haiku"}, AutoSummary: SummaryOff, UnknownCommands: session.UnknownModel,
-		DecisionModel: DecisionModel{Provider: DeciderQuickTask}, Notifications: NotifyAll, Editor: ide.Auto, PromptCache: CacheAuto, UpdateCheck: UpdateAuto,
+		DecisionModel: DecisionModel{Provider: DeciderQuickTask}, Notifications: NotifyAll, Editor: ide.Auto, PromptCache: CacheAuto, MCPApps: true, UpdateCheck: UpdateAuto,
 		SmartBookmark: smartmark.Default()}
 }
 

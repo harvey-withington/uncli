@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/harvey-withington/uncli/app/internal/core"
@@ -29,10 +30,11 @@ type parser struct {
 	// in the CLI's terminal (fixture ask-user-question, CLI 2.1.285).
 	commands []core.CommandInfo
 	terminal map[string]bool
+	mcpCalls map[string]bool // tool use ids of MCP tools, whose whole result is kept for their views
 }
 
 func newParser() *parser {
-	return &parser{denied: map[string]bool{}, touching: map[string]core.FileTouched{}}
+	return &parser{denied: map[string]bool{}, touching: map[string]core.FileTouched{}, mcpCalls: map[string]bool{}}
 }
 
 type line struct {
@@ -238,6 +240,9 @@ func (p *parser) Feed(raw []byte) ([]core.Event, error) {
 				if ft, ok := fileTouched(b.Name, b.Input); ok {
 					p.touching[b.ID] = ft
 				}
+				if strings.HasPrefix(b.Name, "mcp__") {
+					p.mcpCalls[b.ID] = true
+				}
 			}
 		}
 		return out, nil
@@ -259,13 +264,21 @@ func (p *parser) Feed(raw []byte) ([]core.Event, error) {
 			case "tool_result":
 				ft, touches := p.touching[b.ToolUseID]
 				delete(p.touching, b.ToolUseID)
+				mcpCall := p.mcpCalls[b.ToolUseID]
+				delete(p.mcpCalls, b.ToolUseID)
 				if p.denied[b.ToolUseID] {
 					delete(p.denied, b.ToolUseID)
 					continue
 				}
-				out = append(out, ev(core.EvToolFinished, core.ToolFinished{
-					ID: b.ToolUseID, OK: !b.IsError, Output: truncate(resultText(b.Content)),
-				}))
+				done := core.ToolFinished{ID: b.ToolUseID, OK: !b.IsError, Output: truncate(resultText(b.Content))}
+				if mcpCall {
+					var whole json.RawMessage
+					if len(bs) == 1 { // the line's tool_use_result is this tool's
+						whole = l.ToolUseResult
+					}
+					done.Result = mcpResult(b.IsError, b.Content, whole)
+				}
+				out = append(out, ev(core.EvToolFinished, done))
 				if touches && !b.IsError {
 					if len(bs) == 1 { // the line's tool_use_result is this tool's
 						ft.Line, ft.Added, ft.Removed, ft.Hunks = patchStats(l.ToolUseResult)
@@ -371,6 +384,18 @@ func (p *parser) Feed(raw []byte) ([]core.Event, error) {
 			} `json:"response"`
 		}
 		_ = json.Unmarshal(l.Response, &resp)
+		if id, ok := strings.CutPrefix(resp.RequestID, viewRequestPrefix); ok {
+			a := core.ControlAnswer{RequestID: id}
+			if resp.Subtype == "error" {
+				a.Error = resp.Error
+				if a.Error == "" {
+					a.Error = "the CLI refused"
+				}
+			} else {
+				a.Result = viewAnswer(fieldOf(l.Response, "response"))
+			}
+			return []core.Event{ev(core.EvControlAnswer, a)}, nil
+		}
 		if step, server, ok := mcpRequest(resp.RequestID); ok {
 			return []core.Event{ev(core.EvMCPAuth, mcpAuth(step, server, resp.Subtype, resp.Error, l.Response))}, nil
 		}
@@ -446,6 +471,16 @@ type mcpServer struct {
 			Destructive bool `json:"destructive"`
 			OpenWorld   bool `json:"openWorld"`
 		} `json:"annotations"`
+		// The MCP Apps members of the tool's _meta, from a CLI that says
+		// mcp_tool_ui_meta_v1 (fixture mcp-apps-host): ui {resourceUri,
+		// visibility}, and the older flat ui/resourceUri.
+		Meta struct {
+			UI *struct {
+				ResourceURI string    `json:"resourceUri"`
+				Visibility  *[]string `json:"visibility"`
+			} `json:"ui"`
+			FlatURI string `json:"ui/resourceUri"`
+		} `json:"_meta"`
 	} `json:"tools"`
 }
 
@@ -510,8 +545,23 @@ func toolHints(servers []mcpServer) core.ToolHints {
 		for _, t := range s.Tools {
 			name := "mcp__" + mcpUnsafe.ReplaceAllString(s.Name, "_") + "__" + mcpUnsafe.ReplaceAllString(t.Name, "_")
 			a := t.Annotations
-			out.Tools[name] = core.ToolHint{ReadOnly: a.ReadOnly, Destructive: a.Destructive, OpenWorld: a.OpenWorld,
-				Server: s.Name, ServerVersion: s.ServerInfo.Version}
+			h := core.ToolHint{ReadOnly: a.ReadOnly, Destructive: a.Destructive, OpenWorld: a.OpenWorld,
+				Server: s.Name, ServerVersion: s.ServerInfo.Version, Name: t.Name}
+			h.View = t.Meta.FlatURI
+			if ui := t.Meta.UI; ui != nil {
+				if ui.ResourceURI != "" {
+					h.View = ui.ResourceURI
+				}
+				// Unset, both the model and the views may call it.
+				if ui.Visibility != nil {
+					h.AppOnly = !slices.Contains(*ui.Visibility, "model")
+					h.ViewHidden = !slices.Contains(*ui.Visibility, "app")
+				}
+			}
+			if !strings.HasPrefix(h.View, "ui://") {
+				h.View = ""
+			}
+			out.Tools[name] = h
 		}
 	}
 	return out
@@ -560,6 +610,91 @@ func resultText(content json.RawMessage) string {
 		}
 	}
 	return strings.Join(parts, "\n")
+}
+
+// maxViewResult caps an MCP tool's result kept for its view.
+const maxViewResult = 1 << 20
+
+// mcpResult is an MCP tool's result as MCP's CallToolResult, for its view
+// (fixtures mcp-apps-*, CLI 2.1.351). The line's tool_use_result is the
+// server's content blocks, or, when the server sent structuredContent,
+// {content, structuredContent} with content its text. The tool_result's
+// own content stands in when there's no tool_use_result. Images come as
+// the API's blocks and go back to MCP's. Nil when it would be too large.
+func mcpResult(isError bool, content, whole json.RawMessage) json.RawMessage {
+	out := map[string]any{"content": mcpContent(content)}
+	var obj struct {
+		Content           json.RawMessage `json:"content"`
+		StructuredContent json.RawMessage `json:"structuredContent"`
+		Meta              json.RawMessage `json:"_meta"`
+	}
+	switch {
+	case len(whole) > 0 && whole[0] == '[':
+		out["content"] = mcpContent(whole)
+	case len(whole) > 0 && whole[0] == '{' && json.Unmarshal(whole, &obj) == nil && len(obj.StructuredContent) > 0:
+		if len(obj.Content) > 0 {
+			out["content"] = mcpContent(obj.Content)
+		}
+		out["structuredContent"] = obj.StructuredContent
+		if len(obj.Meta) > 0 {
+			out["_meta"] = obj.Meta
+		}
+	}
+	if isError {
+		out["isError"] = true
+	}
+	b, err := json.Marshal(out)
+	if err != nil || len(b) > maxViewResult {
+		return nil
+	}
+	return b
+}
+
+// viewAnswer is the CLI's answer for a view as MCP's: mcp_call's result
+// gives its content as text when the server sent structuredContent
+// (fixture mcp-apps-view), and MCP's is blocks. Other answers pass as they are.
+func viewAnswer(raw json.RawMessage) json.RawMessage {
+	var m map[string]json.RawMessage
+	if json.Unmarshal(raw, &m) != nil || m["content"] == nil {
+		return raw
+	}
+	b, err := json.Marshal(mcpContent(m["content"]))
+	if err != nil {
+		return raw
+	}
+	m["content"] = b
+	if out, err := json.Marshal(m); err == nil {
+		return out
+	}
+	return raw
+}
+
+// mcpContent is content blocks as MCP's: a string is one text block, and
+// the API's image block ({source: {data, media_type}}) is MCP's ({data,
+// mimeType}). Others pass as they are.
+func mcpContent(content json.RawMessage) []json.RawMessage {
+	var s string
+	if json.Unmarshal(content, &s) == nil {
+		b, _ := json.Marshal(map[string]string{"type": "text", "text": s})
+		return []json.RawMessage{b}
+	}
+	var raw []json.RawMessage
+	_ = json.Unmarshal(content, &raw)
+	out := []json.RawMessage{}
+	for _, r := range raw {
+		var img struct {
+			Type   string `json:"type"`
+			Source *struct {
+				Data      string `json:"data"`
+				MediaType string `json:"media_type"`
+			} `json:"source"`
+		}
+		if json.Unmarshal(r, &img) == nil && img.Type == "image" && img.Source != nil {
+			r, _ = json.Marshal(map[string]string{"type": "image", "data": img.Source.Data, "mimeType": img.Source.MediaType})
+		}
+		out = append(out, r)
+	}
+	return out
 }
 
 func rawString(r json.RawMessage) string {
