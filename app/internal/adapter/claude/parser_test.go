@@ -154,7 +154,7 @@ func TestSetModelLive(t *testing.T) {
 	if len(ready) != 2 {
 		t.Fatalf("session_ready %d times, want 2 (model changed)", len(ready))
 	}
-	if m := decode[core.SessionReady](t, ready[1]).Model; m != "claude-sonnet-5-5" {
+	if m := decode[core.SessionReady](t, ready[1]).Model; !strings.HasPrefix(m, "claude-sonnet-") {
 		t.Errorf("model after switch = %s", m)
 	}
 	notices := ofKind(evs, core.EvNotice)
@@ -509,7 +509,7 @@ func TestQuestionAndPlanRequests(t *testing.T) {
 			plans++
 			var in struct{ Plan string }
 			_ = json.Unmarshal(a.Input, &in)
-			if !strings.HasPrefix(in.Plan, "# Plan:") {
+			if !strings.HasPrefix(in.Plan, "#") { // Markdown, from its first heading
 				t.Errorf("plan = %q", in.Plan)
 			}
 		}

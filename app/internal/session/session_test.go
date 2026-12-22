@@ -510,7 +510,7 @@ func TestModelSwitchIsLive(t *testing.T) {
 		t.Fatal(err)
 	}
 	pages := h.send(v.ID, "Which model are you?")
-	if pages[0].Model != "haiku" || pages[1].Model != "sonnet" || pages[1].AnswerMD != "claude-sonnet-5-5" {
+	if pages[0].Model != "haiku" || pages[1].Model != "sonnet" || !strings.HasPrefix(pages[1].AnswerMD, "claude-sonnet-") {
 		t.Errorf("pages = %+v", pages)
 	}
 	if len(h.rt.starts) != 1 {

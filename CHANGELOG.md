@@ -6,6 +6,10 @@ publishes a version's section as its release notes, so each heading is
 
 ## Unreleased
 
+## 0.27.0-alpha
+
+MCP servers' tools can show their results as cards, the Antigravity CLI signs in to MCP servers, and a newer Claude Code.
+
 - **MCP Apps: tools can show their results as cards.** An MCP server's tool can come with a view of its result, such as a weather card with a Refresh button, as the MCP Apps extension allows. UNCLI now shows it under the answer, on the phone too. The view runs sandboxed, so it can't reach UNCLI or your files, and it can only reach the web where its server says it needs to. Its buttons call its own server's tools through the same approvals as the model's tool calls, and it can open a web link or ask a follow-up in the chat. It matches UNCLI's light or dark theme. It works with Claude Code; other CLIs' tools answer as before. If a view misbehaves, Settings → AI Providers → MCP Apps turns views off, and tools answer as they did before.
 - **Antigravity sessions can sign in to MCP servers.** The Antigravity CLI only signs in to an MCP server in its own window, so a server that needs it (BRUV's board tools, say) was left out of its sessions without a word. UNCLI now does the sign-in for it: an Antigravity session's MCP servers are listed with their status, Sign in opens the server's page in your browser and comes back to UNCLI, and the CLI gets the token with your next message. Nothing secret goes in its config, and the sign-in is renewed before it runs out. Sign out, Reconnect and Turn off work too.
 - **Antigravity Chats get your MCP servers.** A Chat on the Antigravity CLI left out the MCP servers you added to it, though a Chat on Claude Code shares yours by default. It now shares them too, and its "Can use of yours" choice offers them.
@@ -14,6 +18,8 @@ publishes a version's section as its release notes, so each heading is
 - **Every note can be closed.** A note holding a long path or link, such as that one, pushed its close button off the window; the text now wraps.
 - **When each session was last messaged.** The session list and the session's header show the time of its last message: the time today, the weekday this week, then the date, with the full date and time on hover.
 - **A paired server's sessions show after a restart.** When UNCLI started while a paired server was still connecting, or the server was slow to answer, its sessions could be missing from the list until UNCLI was restarted again. Now the list is fetched again as soon as the server is reachable.
+- **A CLI that changed itself isn't run.** UNCLI now checks each CLI's binary against the checksum it recorded when it installed it, before running it. One that has changed, such as a CLI that updated itself, isn't run as the pinned version: UNCLI downloads the pinned one again. An Antigravity CLI that had updated itself to 1.6.1, which lets tool calls past a failed approval check, was found running as 1.5.23.
+- **CLI versions.** UNCLI now runs Claude Code 2.1.354 (was 2.1.352). The Antigravity CLI stays at 1.5.23: 1.6.1, its latest, still lets a tool call through when UNCLI's hook fails.
 
 ## 0.26.0-alpha
 

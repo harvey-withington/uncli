@@ -179,4 +179,29 @@ func TestInstaller(t *testing.T) {
 	if v, _ := i.Installed(); !slices.Equal(v, []string{"9.9.9"}) {
 		t.Errorf("installed = %v", v)
 	}
+	// The CLI updating itself in place: no longer the pinned version, so
+	// it's fetched again rather than run.
+	if err := os.WriteFile(p, []byte("agy binary, updated"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := i.Path("9.9.9"); ok {
+		t.Error("a binary that changed itself counts as installed")
+	}
+	if p, err = i.Ensure(context.Background(), "9.9.9", nil); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := os.ReadFile(p); string(got) != string(bin) {
+		t.Errorf("binary after fetching again = %q", got)
+	}
+	// One installed before UNCLI sealed binaries is checked against the
+	// pinned checksum.
+	_ = os.Remove(p + ".sealed")
+	if _, ok := i.Path("9.9.9"); !ok {
+		t.Error("the pinned binary, unsealed, isn't installed")
+	}
+	_ = os.Remove(p + ".sealed")
+	_ = os.WriteFile(p, []byte("something else"), 0o755)
+	if _, ok := i.Path("9.9.9"); ok {
+		t.Error("an unsealed binary that isn't the pinned one counts as installed")
+	}
 }

@@ -17,6 +17,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/harvey-withington/uncli/app/internal/adapter/binseal"
 )
 
 // ManifestURL is where the official installer learns the latest build: its
@@ -93,9 +95,10 @@ func (i *Installer) Path(version string) (string, bool) {
 	if !versionRe.MatchString(version) {
 		return "", false
 	}
+	// A binary that changed since it was installed (the CLI updating
+	// itself) isn't this version any more: it's fetched again.
 	p := i.binPath(version)
-	st, err := os.Stat(p)
-	return p, err == nil && st.Mode().IsRegular()
+	return p, binseal.Intact(p, pinned[version][i.platform()].SHA512)
 }
 
 func (i *Installer) Installed() ([]string, error) {
@@ -229,7 +232,7 @@ func (i *Installer) Ensure(ctx context.Context, version string, progress func(do
 		return "", err
 	}
 	final := i.binPath(version)
-	if err := os.Rename(tmp.Name(), final); err != nil {
+	if err := binseal.Replace(tmp.Name(), final); err != nil {
 		return "", err
 	}
 	return final, nil

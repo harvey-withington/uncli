@@ -18,6 +18,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/harvey-withington/uncli/app/internal/adapter/binseal"
 )
 
 func errorf(format string, a ...any) error { return fmt.Errorf(format, a...) }
@@ -71,8 +73,9 @@ func (i *Installer) Path(version string) (string, bool) {
 	if rel, err := os.ReadFile(filepath.Join(i.Dir, version, programFile)); err == nil && archivePath(string(rel)) {
 		p = filepath.Join(i.Dir, version, filepath.FromSlash(string(rel)))
 	}
-	st, err := os.Stat(p)
-	return p, err == nil && st.Mode().IsRegular()
+	// A program that changed since it was installed (updating itself)
+	// isn't this version any more: it's fetched again.
+	return p, binseal.Intact(p, "")
 }
 
 func (i *Installer) Installed() ([]string, error) {
@@ -222,7 +225,7 @@ func (i *Installer) Ensure(ctx context.Context, version string, progress func(do
 		return "", err
 	}
 	final := i.binPath(version)
-	if err := os.Rename(tmp.Name(), final); err != nil {
+	if err := binseal.Replace(tmp.Name(), final); err != nil {
 		return "", err
 	}
 	return final, nil
@@ -256,7 +259,8 @@ func (i *Installer) unpackBuild(kind, archive, version, program string) (string,
 	if err := os.Rename(tmp, dir); err != nil {
 		return "", err
 	}
-	return filepath.Join(dir, filepath.FromSlash(program)), nil
+	bin := filepath.Join(dir, filepath.FromSlash(program))
+	return bin, binseal.Seal(bin)
 }
 
 type progressWriter struct {

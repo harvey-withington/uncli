@@ -33,14 +33,14 @@ resumed in the new recording, so the next one finds it; check that each
 resume fixture still remembers (a stale id starts a new conversation in
 Antigravity, and fails at once in Claude Code).
 
-## claude/2.1.352
+## claude/2.1.354
 
-Recorded with Claude Code 2.1.352 (`latest` on 2026-12-18) by
+Recorded with Claude Code 2.1.354 (`latest` on 2026-12-22) by
 `uncli-record`, on Haiku 5.5 (`--model haiku`). The work folder was a git
 repository holding `notes.txt` (the lines one to ten). `single-turn` was
 given an input of its own (the 2.1.285 recording had none). The fixtures
 below show the same as they did for 2.1.285, 2.1.322, 2.1.325, 2.1.332,
-2.1.335, 2.1.337, 2.1.346 and 2.1.351, except where it says. Which windows
+2.1.335, 2.1.337, 2.1.346, 2.1.351 and 2.1.352, except where it says. 2.1.354's tools add `SavePlugin`. Which windows
 `single-turn`'s `rate_limit_event` lists depends on the account when it's
 recorded. The slash commands no longer include `/design` (2.1.351 lists `/design-sync` instead). `perm-accept-edits-bash-allowlist` was recorded twice for 2.1.346: on
 the first run the model stopped after the denied `git --version` and
