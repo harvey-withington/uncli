@@ -129,9 +129,9 @@ apply changes.
   → AI Providers installs each one's pinned CLI and says whether it's
   signed in. The Antigravity CLI uses the Google sign-in of the Antigravity
   app on the same computer. Its tool calls are approved on the same cards
-  through a hook UNCLI gives it (decision 0012); it can't be sent images
-  or PDFs (a text file goes at the end of the message), and stopping an
-  answer stops its process.
+  through a hook UNCLI gives it (decision 0012). It takes images and PDFs
+  as files it reads itself (its input takes only text; a text file goes in
+  the message), and stopping an answer stops its process.
 - **Provider plugins** add more CLIs without code: a `provider.yaml` in the
   config folder's `providers/<id>/` describes the CLI, and UNCLI runs it
   (decision 0013, [docs/PLUGINS.md](docs/PLUGINS.md)). A plugin does nothing

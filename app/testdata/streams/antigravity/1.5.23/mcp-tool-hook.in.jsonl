@@ -1,0 +1,1 @@
+{"event":"user","message":{"content":"Use the notes MCP server: read the note named groceries with read_note, then delete it with delete_note. Reply with what read_note returned and whether the delete worked."}}

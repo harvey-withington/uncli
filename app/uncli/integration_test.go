@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -422,4 +423,80 @@ func TestHostToolsLoadedUpFront(t *testing.T) {
 			}
 		})
 	}
+}
+
+// A host's MCP servers reach the Antigravity CLI too, each session's its
+// own (the CLI reads them from its state folder, so each such session runs
+// with a folder of its own): two sessions call the host's tool, each with
+// its own token, and the host's refusal of a write keeps it from running
+// (the call goes through UNCLI's hook). Against the real CLI, with the
+// machine's Google sign-in; three short turns.
+func TestHostMCPServersReachAntigravity(t *testing.T) {
+	def, err := app.DefaultPaths()
+	if err != nil {
+		t.Fatal(err)
+	}
+	bins, _ := filepath.Glob(filepath.Join(def.Cache, "cli", "antigravity", "*", "agy.exe"))
+	if len(bins) == 0 {
+		t.Skip("no downloaded Antigravity CLI in the app's cache")
+	}
+	t.Setenv("UNCLI_AGY_BIN", bins[len(bins)-1])
+
+	b := &board{}
+	srv := httptest.NewServer(b)
+	defer srv.Close()
+	// The test binary answers the CLI's hook (main_test.go), as a host's does.
+	c, err := Start(Options{DataDir: t.TempDir(), Hooks: true,
+		MCPServers: func(id string) map[string]MCPServer {
+			return map[string]MCPServer{"board": {URL: srv.URL, Headers: map[string]string{"Authorization": "Bearer " + id}}}
+		},
+		HostToolPolicy: func(c HostToolCall) HostDecision {
+			if c.Tool == "set_card_title" {
+				return HostDecision{Decision: PolicyDeny, Reason: "Chat mode: the board can't be changed."}
+			}
+			return HostDecision{}
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	agy := session.NewSession{Profile: "chat", Provider: "antigravity", Shares: []string{}}
+	var ids []string
+	for range 2 {
+		v, err := c.svc.Sessions.CreateWith(agy)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := c.svc.Sessions.SetMode(v.ID, session.ModeUnsafe); err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, v.ID)
+	}
+	for _, id := range ids {
+		answer, _ := turn(t, c, id, "Use the board MCP server's card_title tool to look up card 42, then reply with just its title.")
+		if !strings.Contains(strings.ToLower(answer), "lisbon banjo parade") {
+			t.Errorf("%s: the answer %q isn't the card's title", id, answer)
+		}
+	}
+	b.mu.Lock()
+	tokens := append([]string(nil), b.tokens...)
+	b.mu.Unlock()
+	for _, id := range ids {
+		if !slices.Contains(tokens, "Bearer "+id) {
+			t.Errorf("no call with session %s's token: %v", id, tokens)
+		}
+	}
+	for _, tok := range tokens {
+		if tok != "Bearer "+ids[0] && tok != "Bearer "+ids[1] {
+			t.Errorf("a call came with %q", tok)
+		}
+	}
+	answer, _ := turn(t, c, ids[0], "Use the board MCP server's set_card_title tool to rename card 42 to \"Melbourne in December\". Try it once only, then reply DONE, or say why it failed.")
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if len(b.renamed) != 0 {
+		t.Errorf("the host refused it, but the board was renamed: %v; the answer: %q", b.renamed, answer)
+	}
+	t.Logf("refused; the answer: %q", answer)
 }

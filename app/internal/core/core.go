@@ -62,6 +62,7 @@ type Command struct {
 // LaunchSpec: everything resolved from profile + model + system-scope modifiers.
 type LaunchSpec struct {
 	SessionID       string            // provider session id chosen by UNCLI for a new conversation
+	Session         string            // UNCLI's own session id, new or resumed: for what a CLI keeps per session on disk
 	ResumeID        string            // provider session id to resume; empty = new
 	Model           string            //
 	Effort          string            // low | medium | high | xhigh | max; empty = CLI default
@@ -75,6 +76,7 @@ type LaunchSpec struct {
 	Approvals       bool              // phase 2: route prompts to UNCLI; false = deny automatically
 	Isolated        bool              // ignore user settings, MCP servers and skills (chat)
 	MCPConfig       []string          // MCP server config files to load, besides the user's own
+	HideMCP         []string          // the user's own MCP servers to leave out, by name: a host's server replaces them (decision 0047)
 	ShareMCP        bool              // with Isolated: the user's own MCP servers all the same
 	ShareConnectors bool              // with Isolated: the account's connectors all the same
 	ShareSkills     bool              // with Isolated: the user's own skills all the same
@@ -202,6 +204,9 @@ type Capabilities struct {
 	// (LaunchSpec.ShareMCP, ShareConnectors, ShareSkills).
 	SharedTools  bool `json:"sharedTools"`
 	SharedSkills bool `json:"sharedSkills"`
+	// HostTools: a session's CLI gets the MCP servers UNCLI gives it
+	// (LaunchSpec.MCPConfig: a profile's, an embedding host's own).
+	HostTools bool `json:"hostTools"`
 }
 
 // QuestionAnswerer is an adapter whose CLI takes the user's answers to the
@@ -289,6 +294,25 @@ type TextResult struct {
 	Structured json.RawMessage `json:"structured,omitempty"`
 	Usage      Usage           `json:"usage"`
 	CostUSD    float64         `json:"costUsd"`
+}
+
+// MCPSharer is an adapter that can say which of the user's own MCP
+// servers a session would be given (SharedMCP), read from the CLI's
+// config, so an embedding host can replace them with its own; it leaves
+// out those named in LaunchSpec.HideMCP (decision 0047). Optional: a CLI
+// whose config UNCLI can't read (an ACP agent's) has none to replace.
+type MCPSharer interface {
+	SharedMCP(LaunchSpec) []UserMCPServer
+}
+
+// UserMCPServer is one of the user's own MCP servers, as the CLI's config
+// has it: an endpoint (http, sse) or a command (stdio).
+type UserMCPServer struct {
+	Name      string
+	Transport string // stdio | http | sse
+	URL       string
+	Command   string
+	Args      []string
 }
 
 // TranscriptReader is an adapter that can list the conversations its CLI

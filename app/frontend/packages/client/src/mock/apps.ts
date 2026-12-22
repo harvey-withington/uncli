@@ -1,4 +1,4 @@
-import type { CallToolResult, ReadResourceResult, TraceItem } from '../types'
+import type { CallToolResult, ReadResourceResult, TraceItem } from '../types.js'
 
 // MCP Apps (decision 0044): 'weather in <city>' calls a tool with a view,
 // the one the fixture server (testdata/streams/claude/mcp-apps.mjs) has,

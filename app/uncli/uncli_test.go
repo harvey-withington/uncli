@@ -5,11 +5,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/harvey-withington/uncli/app/internal/core"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -490,5 +492,38 @@ func TestNewSessionWithATitle(t *testing.T) {
 	}
 	if got := create(map[string]any{"meta": "card:43"}); got != "" {
 		t.Errorf("untitled: %q", got)
+	}
+}
+
+// A host's servers say which of the user's own they replace, by the
+// user server's URL (BRUV's rule: its own repos' endpoint on any host),
+// with the host's reason; one at the host server's own URL is replaced
+// without asking; and only those allowing it can be reconnected.
+func TestHostServersReplace(t *testing.T) {
+	h := hostServers(map[string]MCPServer{
+		"bruv": {URL: "http://127.0.0.1:9870/repos/r1/mcp", ReplacedReason: "Left out: BRUV gives this chat its own board tools",
+			Replaces: func(u UserMCPServer) bool { return u.Transport == "http" && strings.HasSuffix(u.URL, "/repos/r1/mcp") }},
+		"files": {URL: "http://127.0.0.1:9870/files", Reconnect: true},
+	})
+	if len(h.Config) != 1 || !slices.Equal(h.Names, []string{"bruv", "files"}) || !slices.Equal(h.Reconnect, []string{"files"}) {
+		t.Errorf("servers = %+v", h)
+	}
+	for _, c := range []struct {
+		u      core.UserMCPServer
+		reason string
+		ok     bool
+	}{
+		{core.UserMCPServer{Name: "bruv-home", Transport: "http", URL: "http://ripped.example:9870/repos/r1/mcp"}, "Left out: BRUV gives this chat its own board tools", true},
+		{core.UserMCPServer{Name: "anything", Transport: "http", URL: "http://127.0.0.1:9870/files/"}, "", true}, // its own URL
+		{core.UserMCPServer{Name: "bruv", Transport: "http", URL: "http://ripped.example:9870/repos/r2/mcp"}, "", false},
+		{core.UserMCPServer{Name: "notes", Transport: "stdio", Command: "node"}, "", false},
+	} {
+		reason, ok := h.Replace(c.u)
+		if ok != c.ok || reason != c.reason {
+			t.Errorf("%s: %q, %v", c.u.Name, reason, ok)
+		}
+	}
+	if h := hostServers(nil); h.Config != nil || h.Replace != nil {
+		t.Errorf("none = %+v", h)
 	}
 }

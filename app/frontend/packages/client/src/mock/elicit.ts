@@ -1,4 +1,4 @@
-import type { Elicitation, ElicitValue } from '../types'
+import type { Elicitation, ElicitValue } from '../types.js'
 
 // MCP servers asking the user for something mid-turn (decision 0043):
 // "book a room" gets the form fixture mcp-elicit-form recorded, "confirm on

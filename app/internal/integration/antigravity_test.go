@@ -91,6 +91,20 @@ func TestAntigravity(t *testing.T) {
 	agyPath(t, svc, config, "antigravity")
 }
 
+// Files reach the Antigravity CLI too: its stream takes text only, so
+// they're saved and listed in the message, and it reads them itself.
+func TestAntigravityAttachments(t *testing.T) {
+	hookCommand(t)
+	svc, _ := open(t, t.TempDir())
+	t.Cleanup(func() { svc.Close() }) // before its folder goes: the CLI holds its files
+	installAgy(t, svc)
+	v, _, err := svc.CreateSessionWith(session.NewSession{Profile: "chat", Model: "gemini-4-hydrogen-low", Provider: "antigravity"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	attachmentsTurn(t, svc, v.ID)
+}
+
 // The same CLI as a provider plugin (decision 0013): its manifest, run by
 // the generic adapter, through the same path.
 func TestAntigravityAsAPlugin(t *testing.T) {

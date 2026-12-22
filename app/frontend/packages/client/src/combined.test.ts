@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
-import { combinedBackend } from './combined'
-import { withServer } from './identity'
-import { mockBackend } from './mock'
-import type { Backend, Handlers, PeerState, SessionView } from './types'
+import { combinedBackend } from './combined.js'
+import { withServer } from './identity.js'
+import { mockBackend } from './mock/index.js'
+import type { Backend, Handlers, PeerState, SessionView } from './types.js'
 
 const WORKSHOP = 'workshop.tail0.ts.net:9871'
 const STUDIO = 'studio.tail0.ts.net:9871'

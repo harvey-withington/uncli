@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -126,7 +127,14 @@ func TestSameHookCalls(t *testing.T) {
 			}
 			same(t, filepath.Base(f)+" call", w, g)
 			// And what each tool does, for the safe list and the cards.
-			same(t, "action of "+w.Approval.Tool, antigravity.ActionOf(w.Approval.Tool, w.Approval.Input), man.ActionOf(g.Approval.Tool, g.Approval.Input))
+			var call struct {
+				ToolCall struct {
+					Name string          `json:"name"`
+					Args json.RawMessage `json:"args"`
+				} `json:"toolCall"`
+			}
+			_ = json.Unmarshal([]byte(l), &call)
+			same(t, "action of "+call.ToolCall.Name, antigravity.ActionOf(call.ToolCall.Name, call.ToolCall.Args), man.ActionOf(call.ToolCall.Name, call.ToolCall.Args))
 		}
 	}
 	if calls < 5 {
@@ -178,7 +186,12 @@ func TestSameCommand(t *testing.T) {
 	if err != nil || len(wb) == 0 || string(wb) != string(gb) {
 		t.Errorf("hooks.json:\n%s\n---\n%s (%v)", wb, gb, err)
 	}
-	same(t, "capabilities", goA.Capabilities(), man.Capabilities())
+	// Only the Go adapter gives a session MCP servers (a state folder of the
+	// session's own, antigravity/mcp.go): a manifest that isn't ACP can't
+	// say where they go.
+	caps := goA.Capabilities()
+	caps.HostTools = false
+	same(t, "capabilities", caps, man.Capabilities())
 	same(t, "sign-in command", replaceAll(goA.LoginCommand("agy.exe").Args, goA.StateDir, "S"), replaceAll(man.LoginCommand("agy.exe").Args, man.StateDir, "S"))
 	same(t, "sign-in env", goA.LoginCommand("agy.exe").Env, man.LoginCommand("agy.exe").Env)
 	same(t, "status command", replaceAll(goA.AuthStatusCommand("agy.exe").Args, goA.StateDir, "S"), replaceAll(man.AuthStatusCommand("agy.exe").Args, man.StateDir, "S"))
@@ -197,10 +210,15 @@ func TestSameCommand(t *testing.T) {
 			t.Errorf("turn: %s / %s", wl, gl)
 		}
 	}
-	if _, err := man.EncodeTurn(core.UserTurn{Text: "x", Attachments: []core.Attachment{{Name: "a.png"}}}); err == nil {
-		t.Error("an attachment was encoded")
+	// Files, saved and listed, the same but for each one's own folder.
+	files := core.UserTurn{Text: "x", Directives: "Be brief.", Attachments: []core.Attachment{{Name: "a.png", MediaType: "image/png", Data: []byte("p")}, {Name: "b.pdf", MediaType: "application/pdf", Data: []byte("d")}}}
+	wl, werr := goA.EncodeTurn(files)
+	gl, gerr := man.EncodeTurn(files)
+	if werr != nil || gerr != nil || strings.ReplaceAll(string(gl), jsonPath(man.StateDir), jsonPath(goA.StateDir)) != string(wl) {
+		t.Errorf("files: %s / %s (%v, %v)", wl, gl, werr, gerr)
 	}
-	same(t, "state paths", replaceAll(goA.StatePaths(), goA.StateDir, "S"), replaceAll(man.StatePaths(), man.StateDir, "S"))
+	same(t, "state paths", replaceAll(slices.DeleteFunc(goA.StatePaths(), func(p string) bool { return filepath.Base(p) == "sessions" }), goA.StateDir, "S"),
+		replaceAll(man.StatePaths(), man.StateDir, "S"))
 }
 
 func replaceAll(in []string, from, to string) []string {
@@ -231,4 +249,10 @@ func TestComparisonNoticesDifferences(t *testing.T) {
 	if reflect.DeepEqual(antigravity.ActionOf("run_command", nil), man.ActionOf("run_command", nil)) {
 		t.Error("a wrong tool kind went unnoticed")
 	}
+}
+
+// jsonPath is a path as JSON writes it inside a string.
+func jsonPath(p string) string {
+	b, _ := json.Marshal(p)
+	return strings.Trim(string(b), `"`)
 }

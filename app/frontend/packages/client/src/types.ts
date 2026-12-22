@@ -98,6 +98,10 @@ export interface MCPServer {
   site?: boolean // a sign-in on the provider's own site is awaited; reconnected meanwhile
   error?: string // the last sign-in, reconnect or sign-out failed
   off?: boolean // the user turned it off, in every chat (saved by UNCLI; the CLI follows)
+  replaced?: boolean // the user's own, left out of this session: the embedding app's server replaces it
+  reason?: string // why it was left out, in the app's words ('' for UNCLI's)
+  host?: boolean // the embedding app's own: only the app manages it
+  reconnect?: boolean // a host server the app lets the user reconnect
   connector?: boolean // a connector of the provider's own account, signed out on its site, not by the CLI
 }
 
@@ -651,6 +655,7 @@ export interface Capabilities {
   sharedSkills?: boolean // and their skills
   mcpSignIn?: boolean // its MCP servers can be signed in to, reconnected and signed out from UNCLI
   elicitation?: boolean // its MCP servers can ask the user for input (decision 0043)
+  hostTools?: boolean // its sessions get the MCP servers UNCLI gives them: a profile's, an embedding host's own (MCPServers)
   mcpApps?: boolean // its MCP servers' tools can show their results in views (MCP Apps, decision 0044)
 }
 

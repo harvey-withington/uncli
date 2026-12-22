@@ -3,23 +3,23 @@
 // exercise streaming, states, bookmarks and errors, with canned content.
 import type {
   ActivityState, Approval, AttachmentRef, ElicitValue, Backend, Bootstrap, CLIStatus, Editor, Handlers, MCPServer, NewSessionChoices, Page, Preferences, Provider, SearchHit, SearchQuery, SearchResult, SafeEntry, Scope, SessionMode, SessionView, UEvent,
-} from '../types'
-import { MOCK_ALLOWLISTS, MOCK_ASKS, mockExplain, mockJudge, mockPreview, type MockAsk, type Outcome } from './access'
-import { SECTION_KINDS } from '../sections'
-import { MOCK_CHAT_ARTIFACTS, mockArtifactFiles, mockReadArtifact } from './artifacts'
-import { mockUsageReport } from './usage'
-import { mockTheme } from './theme'
-import { mockContainers } from './containers'
-import { mockFiles } from './files'
-import { mockRemote } from './remote'
-import { mockPeers } from './peers'
-import { mockUpdate } from './update'
-import { mockTranscriptPages, mockTranscripts } from './import'
-import { mockWatch } from './watch'
-import { MOCK_CHANGES } from './changes'
-import { MOCK_ELICITS } from './elicit'
-import { mockCallViewTool, mockReadView, mockWeather } from './apps'
-import { mockHub } from './hub'
+} from '../types.js'
+import { MOCK_ALLOWLISTS, MOCK_ASKS, mockExplain, mockJudge, mockPreview, type MockAsk, type Outcome } from './access.js'
+import { SECTION_KINDS } from '../sections.js'
+import { MOCK_CHAT_ARTIFACTS, mockArtifactFiles, mockReadArtifact } from './artifacts.js'
+import { mockUsageReport } from './usage.js'
+import { mockTheme } from './theme.js'
+import { mockContainers } from './containers.js'
+import { mockFiles } from './files.js'
+import { mockRemote } from './remote.js'
+import { mockPeers } from './peers.js'
+import { mockUpdate } from './update.js'
+import { mockTranscriptPages, mockTranscripts } from './import.js'
+import { mockWatch } from './watch.js'
+import { MOCK_CHANGES } from './changes.js'
+import { MOCK_ELICITS } from './elicit.js'
+import { mockCallViewTool, mockReadView, mockWeather } from './apps.js'
+import { mockHub } from './hub.js'
 
 const profiles: Bootstrap['profiles'] = [
   { id: 'chat', label: 'Chat', icon: 'message-circle', hue: 205, folder: 'scratch', model: 'sonnet', tools: ['WebSearch', 'WebFetch', 'Write'], modifiersOn: [], ideLinks: false, artifacts: true, isolated: true, shares: ['tools', 'skills'] },
@@ -186,19 +186,22 @@ function page(sessionId: string, seq: number, question: string, answerMd: string
   }
 }
 
-// The mock's MCP servers (s-code): one to sign in to, one connected, a connector.
+// The mock's MCP servers (s-code): one to sign in to, one connected, a
+// connector, an embedding app's own, and the user's copy of it, left out.
 function mockMCP(): MCPServer[] {
   return [
     { name: 'BRUV', status: 'needs-auth', tools: 0 },
     { name: 'notes', status: 'connected', tools: 3 },
     { name: 'Google Drive', status: 'needs-auth', tools: 0, connector: true },
+    { name: 'bruv', status: 'connected', tools: 42, host: true },
+    { name: 'bruv-home', status: 'disabled', tools: 0, replaced: true, reason: 'Left out: BRUV gives this chat its own board tools' },
   ]
 }
 
 function session(id: string, profileId: string, title: string, state: ActivityState, extra: Partial<SessionView> = {}): SessionView {
   return {
     id, title, adapter: 'claude', runtime: 'local', profileId, workdir: `C:\\Users\\you\\${profileId}`,
-    providerSid: '', cliVersion: '2.1.351', model: profiles.find(p => p.id === profileId)?.model ?? 'sonnet',
+    providerSid: '', cliVersion: '2.1.352', model: profiles.find(p => p.id === profileId)?.model ?? 'sonnet',
     modifiers: [], sortOrder: 0, archived: false, createdAt: Date.now(), updatedAt: Date.now(),
     state, running: state !== 'idle', busy: false, ...shareFields(profileId, extra), ...extra,
   }
@@ -230,14 +233,14 @@ const MOCK_PROVIDERS: Provider[] = [
     id: 'claude', label: 'Claude Code', name: 'Claude Code', agent: 'Claude', account: 'Claude', signIn: 'link',
     capabilities: {
       partialStreaming: true, resume: true, liveModelSwitch: true, interrupt: true, approvals: true,
-      images: true, usageReporting: true, thinkingEvents: true, slashPassthrough: true, import: true, sharedTools: true, sharedSkills: true, mcpSignIn: true, elicitation: true, mcpApps: true,
+      images: true, usageReporting: true, thinkingEvents: true, slashPassthrough: true, import: true, sharedTools: true, sharedSkills: true, mcpSignIn: true, elicitation: true, hostTools: true,
     },
   },
   {
     id: 'antigravity', label: 'Antigravity CLI', name: 'Antigravity CLI', agent: 'Antigravity', account: 'Google', signIn: 'elsewhere',
     capabilities: {
       partialStreaming: true, resume: true, liveModelSwitch: false, interrupt: false, approvals: true, hookApprovals: true,
-      images: false, usageReporting: true, thinkingEvents: false, slashPassthrough: false,
+      images: true, documents: true, usageReporting: true, thinkingEvents: false, slashPassthrough: false, hostTools: true,
     },
   },
 ]
@@ -258,8 +261,8 @@ const MOCK_PLUGINS: Provider[] = [
   {
     id: 'grok', label: 'Grok Build', name: 'Grok Build', agent: 'Grok', account: 'Grok', signIn: 'device',
     capabilities: {
-      partialStreaming: true, resume: true, liveModelSwitch: false, interrupt: true, approvals: true, hookApprovals: false,
-      images: false, usageReporting: true, thinkingEvents: true, slashPassthrough: false,
+      partialStreaming: true, resume: true, liveModelSwitch: true, interrupt: true, approvals: true, hookApprovals: false,
+      images: true, documents: true, usageReporting: true, thinkingEvents: true, slashPassthrough: true, hostTools: true,
     },
     plugin: { folder: 'C:/Users/you/AppData/Roaming/uncli/providers/grok', hash: 'g1', enabled: true, bypasses: false, hooked: false, command: ['grok', 'agent', '--no-leader', 'stdio'], sources: ['x.ai'] },
   },
@@ -343,7 +346,7 @@ export function mockBackend(opts: { cli?: Partial<CLIStatus>; signInFailed?: boo
       page('s-cowork', 3, 'Draft a two-line update for the team.', 'We\'re shipping desktop first, keeping pricing flat for a year, and hiring a designer before the beta. Owners are in the planning doc.', { modifiers: ['efficiency'] }),
     ],
   }
-  let cli: CLIStatus = { installed: true, version: '2.1.351', pinned: '2.1.351', custom: false, loggedIn: true, email: 'you@example.com', subscription: 'max', ...opts.cli }
+  let cli: CLIStatus = { installed: true, version: '2.1.352', pinned: '2.1.352', custom: false, loggedIn: true, email: 'you@example.com', subscription: 'max', ...opts.cli }
   // The second provider: ?agy=none (not installed), ?agy=signedout;
   // otherwise installed and signed in.
   const agyMode = new URLSearchParams(location.search).get('agy')
@@ -504,7 +507,7 @@ export function mockBackend(opts: { cli?: Partial<CLIStatus>; signInFailed?: boo
         elevated: new URLSearchParams(globalThis.location?.search ?? '').has('admin'),
         capabilities: {
           partialStreaming: true, resume: true, liveModelSwitch: true, interrupt: true, approvals: true,
-          images: true, usageReporting: true, thinkingEvents: true, slashPassthrough: true, import: true, sharedTools: true, sharedSkills: true, mcpSignIn: true, elicitation: true, mcpApps: true,
+          images: true, usageReporting: true, thinkingEvents: true, slashPassthrough: true, import: true, sharedTools: true, sharedSkills: true, mcpSignIn: true, elicitation: true, hostTools: true,
         },
       }
     },
@@ -531,7 +534,7 @@ export function mockBackend(opts: { cli?: Partial<CLIStatus>; signInFailed?: boo
     },
     async cancelSignIn() {},
     async setCLIVersion(v) { cli = { ...cli, version: v || cli.pinned }; return cli },
-    async cliChannels() { return { stable: '2.1.351', latest: '2.1.352' } },
+    async cliChannels() { return { stable: '2.1.352', latest: '2.1.353' } },
     async providerStatus(id) { return statusOf(id) },
     async installProvider(id) {
       if (id === 'example-cli') {

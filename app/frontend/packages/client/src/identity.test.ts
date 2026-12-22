@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { LOCAL, SESSION_FIRST, parseRef, qualify, serverKey, withServer } from './identity'
-import { mockBackend } from './mock'
-import type { Handlers, Page, SessionEventMsg, SessionView } from './types'
+import { LOCAL, SESSION_FIRST, parseRef, qualify, serverKey, withServer } from './identity.js'
+import { mockBackend } from './mock/index.js'
+import type { Handlers, Page, SessionEventMsg, SessionView } from './types.js'
 
 const SERVER = 'deviant.tail2ebd58.ts.net:9871'
 

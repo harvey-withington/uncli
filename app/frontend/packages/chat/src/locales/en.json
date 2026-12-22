@@ -967,6 +967,8 @@
   "mcp.status.pending": "connecting…",
   "mcp.status.failed": "couldn't connect",
   "mcp.status.disabled": "off",
+  "mcp.status.replaced": "left out: this chat's app gives it its own copy",
+  "mcp.fromApp": "from this chat's app",
   "mcp.status.signing": "waiting for you to sign in",
   "mcp.status.site": "waiting for you to sign in on the page that opened",
   "mcp.connected": "{name} connected: {n} tools",

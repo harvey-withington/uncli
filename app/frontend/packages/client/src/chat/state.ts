@@ -4,7 +4,7 @@
 import type {
   ArtifactFile, Bootstrap, CLIStatus, CommandInfo, Connection, ContainersInfo, MCPServer, Page, PairRequest, PairedDevice,
   PeerState, PinnedPage, Progress, RemoteStatus, SessionView, UpdateStatus, UsageLimit,
-} from '../types'
+} from '../types.js'
 
 // Live is the text block of an answer still streaming, not yet in the
 // page's answerMd, and how far its thinking has got.

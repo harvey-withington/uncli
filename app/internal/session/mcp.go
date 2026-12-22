@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/harvey-withington/uncli/app/internal/core"
@@ -34,6 +35,14 @@ type MCPServerView struct {
 	Site    bool   `json:"site,omitempty"`    // a sign-in on the provider's site is awaited (reconnected meanwhile)
 	Error   string `json:"error,omitempty"`   // the last sign-in, reconnect or sign-out failed
 	Off     bool   `json:"off,omitempty"`     // the user turned it off (saved, mcpoff.go); the CLI follows
+	// Replaced: one of the user's own, left out of this session because the
+	// embedding host's server replaces it (hostmcp.go); Reason says why, in
+	// the host's words ("" for UNCLI's own).
+	Replaced bool   `json:"replaced,omitempty"`
+	Reason   string `json:"reason,omitempty"`
+	// Reconnect: a host's server (MCPServer.Host) the host lets the user
+	// reconnect; nothing else is offered on one.
+	Reconnect bool `json:"reconnect,omitempty"`
 }
 
 // MCPSignIn is a sign-in under way: the link to open, and whether it's a
@@ -70,6 +79,9 @@ func (m *Manager) mcpSession(id string) (*Session, error) {
 func (m *Manager) MCPSignIn(ctx context.Context, id, server string) (MCPSignIn, error) {
 	s, err := m.mcpSession(id)
 	if err != nil {
+		return MCPSignIn{}, err
+	}
+	if err := s.hostOnly(server, false); err != nil {
 		return MCPSignIn{}, err
 	}
 	if err := s.warm(ctx); err != nil {
@@ -157,6 +169,9 @@ func (m *Manager) MCPReconnect(ctx context.Context, id, server string) error {
 	if err != nil {
 		return err
 	}
+	if err := s.hostOnly(server, true); err != nil {
+		return err
+	}
 	if err := s.warm(ctx); err != nil {
 		return err
 	}
@@ -170,6 +185,9 @@ func (m *Manager) MCPReconnect(ctx context.Context, id, server string) error {
 func (m *Manager) MCPToggle(ctx context.Context, id, server string, enabled bool) error {
 	s, err := m.mcpSession(id)
 	if err != nil {
+		return err
+	}
+	if err := s.hostOnly(server, false); err != nil {
 		return err
 	}
 	// Saved first: the session's CLI may only be starting, and it turns the
@@ -191,6 +209,9 @@ func (m *Manager) MCPToggle(ctx context.Context, id, server string, enabled bool
 func (m *Manager) MCPSignOut(id, server string) error {
 	s, err := m.mcpSession(id)
 	if err != nil {
+		return err
+	}
+	if err := s.hostOnly(server, false); err != nil {
 		return err
 	}
 	return s.mcpSend(core.Control{Kind: core.CtlMCPSignOut, Server: server}, mcpSettle)
@@ -344,6 +365,10 @@ func (s *Session) watchLoop() {
 // being watched, and one a sign-in just connected is reconnected in the
 // other sessions that share the sign-in. Caller holds s.mu.
 func (s *Session) mcpServersLocked(list []core.MCPServer) {
+	list = slices.Clone(list)
+	for i := range list {
+		_, list[i].Host = s.hostMCP[list[i].Name]
+	}
 	s.mcp = list
 	pending := false
 	for _, sv := range list {
@@ -394,9 +419,11 @@ func (s *Session) mcpAuthLocked(a core.MCPAuth) {
 func (s *Session) mcpViewLocked() []MCPServerView {
 	out := []MCPServerView{}
 	for _, sv := range s.mcp {
-		out = append(out, MCPServerView{MCPServer: sv, Signing: s.mcpSigning[sv.Name], Site: s.mcpSite[sv.Name], Error: s.mcpErrors[sv.Name], Off: s.shownOffLocked(sv.Name)})
+		v := MCPServerView{MCPServer: sv, Signing: s.mcpSigning[sv.Name], Site: s.mcpSite[sv.Name], Error: s.mcpErrors[sv.Name], Off: s.shownOffLocked(sv.Name)}
+		s.hostViewLocked(&v)
+		out = append(out, v)
 	}
-	return out
+	return s.withReplacedLocked(out)
 }
 
 // reconnectOthers connects a server that was just signed in to in the

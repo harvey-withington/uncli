@@ -114,10 +114,10 @@ export function commands(app: AppStore): Command[] {
 
   // MCP servers (decision 0020).
   for (const sv of session.mcp ?? []) {
-    if (sv.signing) continue
+    if (sv.signing || sv.replaced || (sv.host && !sv.reconnect)) continue
     if (sv.status === 'needs-auth') add({ id: `mcp.signIn.${sv.name}`, group: 'session', label: t('cmd.mcp.signIn', { name: sv.name }), run: () => run(app.mcpSignIn(session.id, sv.name)) })
     if (sv.status === 'failed' || sv.status === 'connected') add({ id: `mcp.reconnect.${sv.name}`, group: 'session', label: t('cmd.mcp.reconnect', { name: sv.name }), run: () => run(app.mcpReconnect(session.id, sv.name)) })
-    if (sv.status === 'connected' && !sv.connector) add({ id: `mcp.signOut.${sv.name}`, group: 'session', label: t('cmd.mcp.signOut', { name: sv.name }), run: () => run(app.mcpSignOut(session.id, sv.name)) })
+    if (sv.status === 'connected' && !sv.connector && !sv.host) add({ id: `mcp.signOut.${sv.name}`, group: 'session', label: t('cmd.mcp.signOut', { name: sv.name }), run: () => run(app.mcpSignOut(session.id, sv.name)) })
   }
 
   // When to prompt.

@@ -2,8 +2,8 @@
 // 0031): UNCLI's Go side holds the token, makes the calls and keeps the
 // server's event stream open, so the window never fetches another
 // server. Calls and events are the remote backend's (remote.ts).
-import { dispatchEvent, remoteBackend, RPCError } from './remote'
-import type { AttachmentRef, Backend, PeerState, Upload } from './types'
+import { dispatchEvent, remoteBackend, RPCError } from './remote.js'
+import type { AttachmentRef, Backend, PeerState, Upload } from './types.js'
 
 export interface Bridge {
   call<T>(method: string, ...args: unknown[]): Promise<T>

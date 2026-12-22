@@ -39,14 +39,14 @@ func (a *Adapter) ReadHook(event string, payload []byte) (core.HookCall, error) 
 			return core.HookCall{}, fmt.Errorf("hook call names no tool")
 		}
 		id := ToolID(c.ConversationID, c.StepIdx)
-		return core.HookCall{Kind: core.HookTool, Approval: core.ApprovalAsked{
+		return core.HookCall{Kind: core.HookTool, Approval: core.MCPNamed(core.ApprovalAsked{
 			RequestID:   id,
 			Tool:        c.ToolCall.Name,
 			Input:       c.ToolCall.Args,
 			Description: summary(c.ToolCall.Name, c.ToolCall.Args),
 			ToolUseID:   id,
 			Action:      ActionOf(c.ToolCall.Name, c.ToolCall.Args),
-		}}, nil
+		})}, nil
 	}
 	return core.HookCall{}, fmt.Errorf("unknown hook event %q", event)
 }

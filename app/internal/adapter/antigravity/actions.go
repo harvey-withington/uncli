@@ -69,6 +69,14 @@ func ActionOf(tool string, args json.RawMessage) core.ToolAction {
 		if s, t := str("ServerName", "Server"), str("ToolName", "Tool", "Name"); s != "" && t != "" {
 			a.Tool = "mcp__" + s + "__" + t
 		}
+		// Its input is the tool's own arguments, as another CLI's is
+		// (recorded 1.5.23: {ServerName, ToolName, Arguments}).
+		var call struct {
+			Arguments json.RawMessage `json:"Arguments"`
+		}
+		if json.Unmarshal(args, &call) == nil && len(call.Arguments) > 0 {
+			a.Input = call.Arguments
+		}
 	}
 	return a
 }

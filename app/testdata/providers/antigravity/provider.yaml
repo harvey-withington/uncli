@@ -50,6 +50,10 @@ capabilities:
   partialStreaming: true
   resume: true
   usageReporting: true
+  # Its turn line takes text only: files are saved and listed in the
+  # message, and it reads them, images and PDFs alike.
+  images: true
+  documents: true
 
 # Signed in when the model list comes back; the list is the account's models.
 status:
@@ -135,7 +139,7 @@ tools:
     update_steps: internal
   command: [CommandLine]
   path: [AbsolutePath, TargetFile, File, FilePath, Path, DirectoryPath, SearchPath, SearchDirectory]
-  mcp: {server: [ServerName, Server], tool: [ToolName, Tool, Name]}
+  mcp: {server: [ServerName, Server], tool: [ToolName, Tool, Name], args: [Arguments]}
   summary: [toolAction, toolSummary, CommandLine, AbsolutePath, TargetFile, Path, Url, query]
   touched: {write_to_file: write, write_file: write, replace_file_content: edit, multi_replace_file_content: edit, edit_file: edit, sed_file: edit}
 

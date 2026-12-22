@@ -65,6 +65,18 @@ func first(v any, paths Paths) string {
 	return ""
 }
 
+// firstRaw is the first of paths that holds anything, as JSON; nil if none.
+func firstRaw(v any, paths Paths) json.RawMessage {
+	for _, p := range paths {
+		if x := get(v, p); x != nil {
+			if b, err := json.Marshal(x); err == nil {
+				return b
+			}
+		}
+	}
+	return nil
+}
+
 func num(v any, path string) float64 {
 	f, _ := get(v, path).(float64)
 	return f

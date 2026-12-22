@@ -49,7 +49,7 @@ const (
 )
 
 // agyDenies are the tools each fixture's hook denies.
-var agyDenies = map[string][]string{"tools-hook-deny": {"run_command"}}
+var agyDenies = map[string][]string{"tools-hook-deny": {"run_command"}, "mcp-tool-hook": {"mcp__notes__delete_note"}}
 
 // When agy runs this program as its hook, it answers and exits before
 // main.
@@ -86,7 +86,7 @@ func agyHook(event, log string, deny []string, in io.Reader, out io.Writer) int 
 		if cerr := f.Close(); err != nil || cerr != nil {
 			return 1
 		}
-		if slices.Contains(deny, call.Approval.Tool) {
+		if slices.Contains(deny, call.Approval.Tool) || slices.Contains(deny, call.Approval.Action.Tool) {
 			ans = core.HookAnswer{Reason: agyDenyReason}
 		}
 	}
@@ -154,9 +154,24 @@ func runAntigravity(from, version string, only []string) error {
 		fmt.Printf("%-20s ", name)
 		start := time.Now()
 		hooked := slices.Contains(f.args, "--dangerously-skip-permissions")
-		cmd, err := adapter.BuildCommand(cli, core.LaunchSpec{Approvals: hooked})
+		spec := core.LaunchSpec{Approvals: hooked, Session: name}
+		// A fixture's MCP servers (<name>.mcp.json, as a session is given
+		// them) go into a state folder of the session's own, as UNCLI's do.
+		if p := filepath.Join(src, name+".mcp.json"); fileExists(p) {
+			c, err := mcpConfig(p, work)
+			if err != nil {
+				return err
+			}
+			spec.MCPConfig = []string{c}
+		}
+		cmd, err := adapter.BuildCommand(cli, spec)
 		if err != nil {
 			return err
+		}
+		if len(spec.MCPConfig) > 0 {
+			if err := copyFile(filepath.Join(src, name+".mcp.json"), filepath.Join(dst, name+".mcp.json")); err != nil {
+				return err
+			}
 		}
 		if !hooked {
 			_ = os.Remove(filepath.Join(state, "config", "hooks.json"))
@@ -167,7 +182,7 @@ func runAntigravity(from, version string, only []string) error {
 			env[agyHookLogEnv] = hookLog
 			env[agyHookDenyEnv] = strings.Join(agyDenies[name], ",")
 		}
-		out, stderr, err := agyRecord(ctx, cli, agyArgs(f, state, convs), env, work, f)
+		out, stderr, err := agyRecord(ctx, cli, agyArgs(f, agyState(cmd.Args, state), convs), env, work, f)
 		if err != nil {
 			fmt.Println("FAILED:", err)
 			failed = append(failed, fmt.Sprintf("%s: %v", name, err))
@@ -191,6 +206,16 @@ func runAntigravity(from, version string, only []string) error {
 		return fmt.Errorf("\n%d failed:\n  %s", len(failed), strings.Join(failed, "\n  "))
 	}
 	return nil
+}
+
+// agyState is the state folder the adapter chose (--gemini_dir).
+func agyState(args []string, state string) string {
+	for _, a := range args {
+		if v, ok := strings.CutPrefix(a, "--gemini_dir="); ok {
+			return v
+		}
+	}
+	return state
 }
 
 // agyTemp is a new temporary folder by its long name, as agy reports it.
@@ -518,4 +543,20 @@ func agySave(f *fixture, dst string, out, calls []string, stderr, work, state st
 		return os.WriteFile(filepath.Join(dst, f.name+".stderr.txt"), []byte(scrub(stderr)), 0o644)
 	}
 	return nil
+}
+
+func fileExists(path string) bool {
+	_, err := os.Stat(path)
+	return err == nil
+}
+
+func copyFile(from, to string) error {
+	if from == to {
+		return nil
+	}
+	b, err := os.ReadFile(from)
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(to, b, 0o644)
 }

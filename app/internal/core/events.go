@@ -5,6 +5,7 @@ package core
 
 import (
 	"encoding/json"
+	"strings"
 	"time"
 )
 
@@ -152,6 +153,29 @@ type Hunk struct {
 	OldStart int      `json:"oldStart"`
 	NewStart int      `json:"newStart"`
 	Lines    []string `json:"lines"`
+}
+
+// MCPNamed names a request for an MCP tool as UNCLI does everywhere,
+// mcp__<server>__<tool>, with the tool's own arguments, for a CLI that
+// calls every MCP tool through one tool of its own (the Antigravity CLI's
+// call_mcp_tool): the card says which tool it is, and what it's given.
+func MCPNamed(a ApprovalAsked) ApprovalAsked {
+	if a.Action.Kind == ActMCP && strings.HasPrefix(a.Action.Tool, "mcp__") {
+		a.Tool, a.Input = a.Action.Tool, a.Action.Input
+	}
+	return a
+}
+
+// MCPServerToolName is a server's name as its tools' names have it, in
+// mcp__<server>__<tool>: what isn't a letter, digit, _ or - becomes _
+// (Claude Code 2.1.352: "my dup.srv"'s tools are mcp__my_dup_srv__…).
+func MCPServerToolName(server string) string {
+	return strings.Map(func(r rune) rune {
+		if r == '_' || r == '-' || r >= '0' && r <= '9' || r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' {
+			return r
+		}
+		return '_'
+	}, server)
 }
 
 type ApprovalAsked struct {
@@ -351,6 +375,9 @@ type MCPServer struct {
 	// Connector: a connector of the provider's own account (claude.ai's),
 	// signed in and out on its site, so the CLI can't sign out of it.
 	Connector bool `json:"connector,omitempty"`
+	// Host: one of the embedding host's own servers (decision 0047), the
+	// host's to manage: the user can't turn it off or sign out of it.
+	Host bool `json:"host,omitempty"`
 }
 
 // MCPAuth answers CtlMCPSignIn: where to sign in, or why it can't. With

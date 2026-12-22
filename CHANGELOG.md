@@ -7,6 +7,24 @@ publishes a version's section as its release notes, so each heading is
 ## Unreleased
 
 - **MCP Apps: tools can show their results as cards.** An MCP server's tool can come with a view of its result, such as a weather card with a Refresh button, as the MCP Apps extension allows. UNCLI now shows it under the answer, on the phone too. The view runs sandboxed, so it can't reach UNCLI or your files, and it can only reach the web where its server says it needs to. Its buttons call its own server's tools through the same approvals as the model's tool calls, and it can open a web link or ask a follow-up in the chat. It matches UNCLI's light or dark theme. It works with Claude Code; other CLIs' tools answer as before. If a view misbehaves, Settings → AI Providers → MCP Apps turns views off, and tools answer as they did before.
+
+## 0.26.0-alpha
+
+Every CLI takes attachments, plugin providers use the model you pick, and an app's own MCP servers come once and stay the app's.
+
+- **Plugin providers say they take an app's own tools.** The plugin hub's providers all talk to UNCLI over ACP, which already gave them a session's MCP servers as it starts. Each now says so in its capabilities (`hostTools`), so an app that embeds UNCLI can offer its own tools on them. Cline doesn't take MCP servers over HTTP, as an app's are, and says so.
+- **The Antigravity CLI and plugin providers take attachments.** Images and PDFs reach the Antigravity CLI, whose input takes only text, as files it reads itself: UNCLI saves each in the session's folder and lists them after the question, and the model reads them with its own tools (a name with spaces too). Plugin providers that talk ACP get images as image blocks and other files as embedded documents where the agent takes them, and a link to the saved file where it doesn't (Grok, which takes no images). A text file still goes in the message.
+- **An app's own MCP server comes once, and stays the app's.** When the user has added an embedding app's MCP server to their own CLI too, the app's sessions leave the user's copy out, so the model doesn't see the same tools twice, and the copy with the session's token and the app's approval policy is the one used. The app decides which of the user's servers its own replace, by URL (`MCPServer.Replaces`), and the MCP servers list shows the user's copy greyed out with the app's reason (`ReplacedReason`). The app's own servers say "from this chat's app" and can't be turned off or signed out of there (Reconnect where the app allows it), and a Turn off saved for that name no longer applies to them.
+- **Plugin providers use the model you pick.** Agents that take no `--model` (Codex, goose, Kilo, OpenCode, Cline) ignored the model chosen in UNCLI. It's now set over ACP as the session starts, and a switch mid-session happens without restarting the agent, for every agent that offers a choice of models.
+- **CLI versions.** Claude Code stays at 2.1.352, its latest. The Antigravity CLI stays at 1.5.23: 1.6.0, still its latest, lets a tool call through when UNCLI's hook fails.
+
+## 0.25.0-alpha
+
+Apps that embed UNCLI can give their tools to the Antigravity CLI too, and a newer Claude Code.
+
+- **Claude Code 2.1.352.** UNCLI now runs Claude Code 2.1.352. The Antigravity CLI stays at 1.5.23: 1.6.0, its latest, lets a tool call through when UNCLI's hook fails, as 1.5.32 did.
+- **Apps that embed UNCLI can give their tools to the Antigravity CLI too.** An app's own MCP servers (BRUV's board tools, say) reached only Claude Code. They now reach the Antigravity CLI too, each session getting only its own servers and token, and the app's approvals for its tools apply as they do for Claude Code. A profile's MCP servers reach it as well, and ACP agents get a session's servers when they say they take them. Each provider's capabilities say whether it gets them (`hostTools`). Cards for the Antigravity CLI's MCP tools now name the tool and show its arguments, as Claude Code's do.
+- **`@goodegg/uncli-client` runs under Node.** Its built files named their imports without `.js`, so they loaded through a bundler but failed under Node's own ES modules, such as a host's server or its tests under vitest. They now name them in full.
 - **The Settings button shows UNCLI's version.** The bottom of the sidebar showed the Claude Code version beside the Settings button, which made little sense for an app that runs several CLIs. It now shows UNCLI's own version. Each CLI's version is still under Settings → AI Providers.
 
 ## 0.24.0-alpha

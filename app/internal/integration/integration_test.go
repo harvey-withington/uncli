@@ -442,10 +442,21 @@ func TestExplainPage(t *testing.T) {
 func TestAttachments(t *testing.T) {
 	svc, _ := open(t, t.TempDir())
 	defer svc.Close()
-	ctx := context.Background()
-	if _, err := svc.InstallCLI(ctx); err != nil {
+	if _, err := svc.InstallCLI(context.Background()); err != nil {
 		t.Fatal(err)
 	}
+	v, err := svc.Sessions.Create("chat", "", "haiku")
+	if err != nil {
+		t.Fatal(err)
+	}
+	attachmentsTurn(t, svc, v.ID)
+}
+
+// attachmentsTurn sends a session two images (a file and a paste), a PDF,
+// a text file and a pasted text, and the answer must name what each says.
+func attachmentsTurn(t *testing.T, svc *app.Service, id string) {
+	t.Helper()
+	ctx := context.Background()
 	dir := t.TempDir()
 	write := func(name string, data []byte) string {
 		p := filepath.Join(dir, name)
@@ -475,10 +486,6 @@ func TestAttachments(t *testing.T) {
 	}
 	pdf, _ := base64.StdEncoding.DecodeString(in.Message.Content[0].Source.Data) // says PELICAN
 
-	v, err := svc.Sessions.Create("chat", "", "haiku")
-	if err != nil {
-		t.Fatal(err)
-	}
 	refs := []app.AttachmentRef{
 		{Path: write("first.png", solid(color.RGBA{220, 0, 0, 255}))},
 		{Name: "Pasted image", MediaType: "image/png", Data: base64.StdEncoding.EncodeToString(solid(color.RGBA{0, 0, 220, 255}))},
@@ -488,11 +495,11 @@ func TestAttachments(t *testing.T) {
 		{Name: "Pasted text (2 lines)", MediaType: "text/plain", Data: base64.StdEncoding.EncodeToString([]byte("Third code word: QUINCE.\nEnd of paste."))},
 	}
 	q := "Reply on one line: the colour of each of the two images in order, then the code word in brief.pdf, then the one in notes.md, then the one in the pasted text."
-	if err := svc.Send(ctx, v.ID, q, refs); err != nil {
+	if err := svc.Send(ctx, id, q, refs); err != nil {
 		t.Fatal(err)
 	}
-	waitIdle(t, svc, v.ID)
-	p := last(t, svc, v.ID)
+	waitIdle(t, svc, id)
+	p := last(t, svc, id)
 	ans := strings.ToLower(p.AnswerMD)
 	for _, want := range []string{"red", "blue", "pelican", "marmalade", "quince"} {
 		if !strings.Contains(ans, want) {
@@ -504,7 +511,7 @@ func TestAttachments(t *testing.T) {
 		t.Errorf("attachments = %+v", p.Attachments)
 	}
 	// A folder can't go.
-	if err := svc.Send(ctx, v.ID, "x", []app.AttachmentRef{{Path: dir}}); err == nil || !strings.Contains(err.Error(), "folders can't be attached") {
+	if err := svc.Send(ctx, id, "x", []app.AttachmentRef{{Path: dir}}); err == nil || !strings.Contains(err.Error(), "folders can't be attached") {
 		t.Errorf("folder: %v", err)
 	}
 	t.Logf("answer: %s (cost $%.4f)", p.AnswerMD, p.CostUSD)

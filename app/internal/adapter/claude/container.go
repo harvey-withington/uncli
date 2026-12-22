@@ -126,17 +126,31 @@ var windowsPathRE = regexp.MustCompile(`(?i)(^|[\s"'=])[a-z]:[\\/]|\\\\`)
 // commands such as npx or uvx whose arguments name no Windows path. A
 // Windows "cmd /c npx …" wrapper is unwrapped. skipped names the rest.
 func ContainerMCP(claudeJSON []byte, host string) (servers map[string]json.RawMessage, skipped []string) {
+	servers = map[string]json.RawMessage{}
+	for name, raw := range userAndProjectMCP(claudeJSON, host) {
+		if s, ok := forLinux(raw); ok {
+			servers[name] = s
+		} else {
+			skipped = append(skipped, name)
+		}
+	}
+	sort.Strings(skipped)
+	return servers, skipped
+}
+
+// userAndProjectMCP is the user's MCP servers in ~/.claude.json: user
+// scope, and those for the project in host, which win.
+func userAndProjectMCP(claudeJSON []byte, host string) map[string]json.RawMessage {
 	var cfg struct {
 		MCPServers map[string]json.RawMessage `json:"mcpServers"`
 		Projects   map[string]struct {
 			MCPServers map[string]json.RawMessage `json:"mcpServers"`
 		} `json:"projects"`
 	}
-	servers = map[string]json.RawMessage{}
-	if json.Unmarshal(claudeJSON, &cfg) != nil {
-		return servers, nil
-	}
 	all := map[string]json.RawMessage{}
+	if json.Unmarshal(claudeJSON, &cfg) != nil {
+		return all
+	}
 	for k, v := range cfg.MCPServers {
 		all[k] = v
 	}
@@ -148,15 +162,7 @@ func ContainerMCP(claudeJSON []byte, host string) (servers map[string]json.RawMe
 			}
 		}
 	}
-	for name, raw := range all {
-		if s, ok := forLinux(raw); ok {
-			servers[name] = s
-		} else {
-			skipped = append(skipped, name)
-		}
-	}
-	sort.Strings(skipped)
-	return servers, skipped
+	return all
 }
 
 func forLinux(raw json.RawMessage) (json.RawMessage, bool) {

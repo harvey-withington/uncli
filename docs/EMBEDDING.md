@@ -249,7 +249,18 @@ core, err := uncli.Start(uncli.Options{
 - **Loaded from the first turn.** Your servers' tools are always there in full. A session that shares the user's own MCP servers or connectors has the CLI's tool search on, so the model looks those up only when it needs them, but never yours: your tools are the point of your sessions, so the model never has to search for them.
 - **What the session is for.** For a session made with `newSession(…, { meta })`, `core.SessionMeta(session)` tells you, from its very first start.
 - **Servers the user turns off.** The CLI may load MCP servers that aren't yours, such as the claude.ai connectors of the account it's signed in with. One that needs signing in shows the attention dot. The user can choose **Turn off** for it in the MCP servers list. Your UNCLI saves that in its data folder, for every chat, and turns the server off again each time a CLI starts. It shows as "off", with **Turn on** to bring it back.
+- **Your server, once.** Your user may have added your server to their own CLI too, so a session would have your tools twice: once as yours, and once as theirs, without the session's token or your policy. Say which of their servers yours replaces with `Replaces`, deciding by the server's URL (its name is the user's choice), and what the user is told, with `ReplacedReason` in their language:
+
+  ```go
+  "bruv": {URL: url, Headers: headers,
+  	Replaces: func(u uncli.UserMCPServer) bool { return u.Transport == "http" && isOurBoard(u.URL) },
+  	ReplacedReason: "Left out: BRUV gives this chat its own board tools"},
+  ```
+
+  It's asked about each of the user's servers the session would be given, read from their CLI's config: Claude Code's (user scope, and for a session in a folder, its project's and `.mcp.json`) and the Antigravity CLI's. One at your server's own URL is replaced without asking. A replaced server is left out of that session only; the user's own setup and saved choices are untouched. The session's MCP servers list shows it greyed out with your reason. A plugin agent's own servers can't be read, so they can't be replaced (decision 0047).
+- **Your servers are yours.** In the MCP servers list, your servers say "from this chat's app" and offer no Turn off, Sign in or Sign out, so a user can't take your tools out of every chat with one click. `Reconnect: true` offers Reconnect. A Turn off the user saved before for a server of the same name doesn't apply to yours. `host: true` marks them in the session's `mcp` list, if your page draws its own.
 - **Approvals.** By default, calls to your tools are approved like any MCP server's. A tool marked read-only in its MCP annotations (`readOnlyHint`) runs without asking under the default prompt level; others ask in the chat, where your user can allow them once or always.
+- **Which CLIs.** Claude Code, the Antigravity CLI and the plugin hub's agents get your servers, each session only its own (decision 0045). Cline is the exception: it takes no servers over HTTP. A provider's `capabilities.hostTools` says whether it gets them, so your app can say when one can't use your tools.
 - **Not yet in `uncli-core`.** For now, `MCPServers` is only available to Go hosts.
 
 **Your own approvals for your own tools.** `HostToolPolicy` lets your app decide instead, such as a Chat / Suggest / Edit mode of its own. It's asked at each call, with the call's arguments, so a mode switch takes effect at once and you can say what this particular call does:

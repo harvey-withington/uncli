@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -21,7 +22,7 @@ import (
 )
 
 // PinnedVersion is the Claude Code release this build of UNCLI is tested with.
-const PinnedVersion = "2.1.351"
+const PinnedVersion = "2.1.352"
 
 type Adapter struct {
 	installer *Installer
@@ -92,7 +93,7 @@ func (a *Adapter) Capabilities() core.Capabilities {
 		PartialStreaming: true, Resume: true, LiveModelSwitch: true, Interrupt: true,
 		Approvals: true, LivePermissionMode: true, ToolHints: true, MCPSignIn: true, Elicitation: true, MCPApps: true,
 		Images: true, Documents: true, UsageReporting: true, ThinkingEvents: true, SlashPassthrough: true,
-		Import: true, SharedTools: true, SharedSkills: true,
+		Import: true, SharedTools: true, SharedSkills: true, HostTools: true,
 	}
 }
 
@@ -173,8 +174,16 @@ func (a *Adapter) BuildCommand(bin string, s core.LaunchSpec) (core.Command, err
 	if len(s.AllowedTools) > 0 {
 		args = append(append(args, "--allowedTools"), s.AllowedTools...)
 	}
-	if len(s.DisallowedTools) > 0 {
-		args = append(append(args, "--disallowedTools"), s.DisallowedTools...)
+	// A replaced server the CLI loads from the user's settings anyway (a
+	// session that isn't isolated): "mcp__<server>" refuses all its tools,
+	// which the CLI then never offers the model (2.1.352; the server still
+	// connects).
+	disallowed := slices.Clone(s.DisallowedTools)
+	for _, name := range s.HideMCP {
+		disallowed = append(disallowed, "mcp__"+core.MCPServerToolName(name))
+	}
+	if len(disallowed) > 0 {
+		args = append(append(args, "--disallowedTools"), disallowed...)
 	}
 	if s.PermissionMode != "" {
 		args = append(args, "--permission-mode", s.PermissionMode)
@@ -192,7 +201,12 @@ func (a *Adapter) BuildCommand(bin string, s core.LaunchSpec) (core.Command, err
 		// keeps the account's connectors; --strict-mcp-config drops those
 		// too, keeping only the servers given here (CLI 2.1.285).
 		if s.ShareMCP {
-			if servers := UserMCP(a.claudeJSON()); len(servers) > 0 {
+			// Those a host's server replaces aren't given (decision 0047).
+			servers := maps.Clone(UserMCP(a.claudeJSON()))
+			for _, name := range s.HideMCP {
+				delete(servers, name)
+			}
+			if len(servers) > 0 {
 				b, err := json.Marshal(map[string]any{"mcpServers": servers})
 				if err != nil {
 					return core.Command{}, err

@@ -5,8 +5,8 @@
 // Go side from the desktop (peer.ts, decision 0031). What only works at the
 // server's own screen is refused here, and the UI shows it disabled with
 // the reason (lib/remoteonly.ts).
-import { text } from './text'
-import type { AttachmentRef, Backend, CLIStatus, DeviceSignIn, Handlers, SignInStart, Upload } from './types'
+import { text } from './text.js'
+import type { AttachmentRef, Backend, CLIStatus, DeviceSignIn, Handlers, SignInStart, Upload } from './types.js'
 
 // RemoteOnlyError is a call that only the server's own window can make.
 export class RemoteOnlyError extends Error {

@@ -5,8 +5,8 @@
 // machine (CLIs, providers, preferences, containers, usage, transcripts)
 // stays this PC's. New session on a server uses that server's own backend,
 // peer(key).
-import { LOCAL, SESSION_FIRST, parseRef } from './identity'
-import type { Backend, Bootstrap, Handlers, PeerState, PinnedPage, SearchQuery, SearchResult } from './types'
+import { LOCAL, SESSION_FIRST, parseRef } from './identity.js'
+import type { Backend, Bootstrap, Handlers, PeerState, PinnedPage, SearchQuery, SearchResult } from './types.js'
 
 // How long the session list waits for a server: one slow to answer joins
 // when its stream next connects (a resync).

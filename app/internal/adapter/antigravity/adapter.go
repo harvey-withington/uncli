@@ -14,6 +14,7 @@ import (
 	"runtime"
 	"strings"
 
+	"github.com/harvey-withington/uncli/app/internal/attach"
 	"github.com/harvey-withington/uncli/app/internal/core"
 )
 
@@ -41,15 +42,20 @@ func (a *Adapter) Installer() core.Installer { return a.installer }
 // StatePaths: writing to the CLI's own state (its brain, artifacts and
 // transcripts) is its bookkeeping, not a change to the user's files.
 func (a *Adapter) StatePaths() []string {
-	return []string{filepath.Join(a.StateDir, "antigravity-cli")}
+	// A session's own state folder (mcp.go) links to the shared one, and
+	// the CLI reads its MCP tools' schemas through it.
+	return []string{filepath.Join(a.StateDir, cliData), filepath.Join(a.StateDir, "sessions")}
 }
 
 // Capabilities: approvals come through UNCLI's hook, not a control
 // protocol; nothing can be changed on a running process, so interrupting
-// stops it and a new model means a respawn. Only text can be sent.
+// stops it and a new model means a respawn. Files are sent as paths to
+// read (EncodeTurn). A
+// session is given MCP servers through a state folder of its own (mcp.go).
 func (a *Adapter) Capabilities() core.Capabilities {
 	return core.Capabilities{
 		PartialStreaming: true, Resume: true, Approvals: true, HookApprovals: true, UsageReporting: true,
+		HostTools: true, Images: true, Documents: true,
 	}
 }
 
@@ -74,12 +80,16 @@ func (a *Adapter) BuildCommand(bin string, s core.LaunchSpec) (core.Command, err
 	if a.StateDir == "" {
 		return core.Command{}, errors.New("the Antigravity adapter has no state folder")
 	}
+	state, err := a.stateFor(s)
+	if err != nil {
+		return core.Command{}, err
+	}
 	if s.Approvals {
-		if err := a.WriteHooks(); err != nil {
+		if err := a.writeHooks(state); err != nil {
 			return core.Command{}, err
 		}
 	}
-	args := []string{a.stateArg(), "--input-format", "stream-json", "--output-format", "stream-json"}
+	args := []string{"--gemini_dir=" + state, "--input-format", "stream-json", "--output-format", "stream-json"}
 	if s.Approvals {
 		args = append(args, "--dangerously-skip-permissions")
 	}
@@ -140,16 +150,17 @@ func (a *Adapter) LoginCommand(bin string) core.Command {
 func (a *Adapter) LoginURL([]byte) (string, bool) { return "", false }
 
 // EncodeTurn writes one user message. Directives go first, so the model
-// reads them before the question; the UI shows only the question.
+// reads them before the question; the UI shows only the question. The
+// stream takes text only ("only \"text\"", 1.5.23), so text files go in
+// the message, and other files are saved in the state folder and listed
+// after the question, for the model to read with its own file tool, images
+// and PDFs alike (attach.Message).
 func (a *Adapter) EncodeTurn(t core.UserTurn) ([]byte, error) {
-	if len(t.Attachments) > 0 {
-		return nil, errors.New("the Antigravity CLI can't be sent files")
+	msg, err := attach.Message(t, filepath.Join(a.StateDir, "attachments"))
+	if err != nil {
+		return nil, err
 	}
-	text := t.Text
-	if t.Directives != "" {
-		text = strings.TrimSpace(t.Directives + "\n\n" + t.Text)
-	}
-	return marshalLine(map[string]any{"event": "user", "message": map[string]any{"content": text}})
+	return marshalLine(map[string]any{"event": "user", "message": map[string]any{"content": msg}})
 }
 
 // EncodeControl: the CLI takes no control messages; slash commands sent
@@ -193,11 +204,14 @@ func hookCommand(event string) string {
 // call asks UNCLI (pre-tool), and every model call gets the session's
 // instructions (pre-invocation). The pre-tool hook waits as long as the
 // user takes; anything but UNCLI's "allow" blocks the call.
-func (a *Adapter) WriteHooks() error {
+func (a *Adapter) WriteHooks() error { return a.writeHooks(a.StateDir) }
+
+// writeHooks writes them into the state folder state.
+func (a *Adapter) writeHooks(state string) error {
 	if a.Hook == "" {
 		return errors.New("no hook command for the Antigravity CLI")
 	}
-	dir := filepath.Join(a.StateDir, "config")
+	dir := filepath.Join(state, "config")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}

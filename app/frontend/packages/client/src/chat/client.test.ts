@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
-import { mockBackend } from '../mock'
-import type { Backend, Handlers, Page, SessionView } from '../types'
-import { ChatClient, chatClient } from './client'
-import type { Notice } from './state'
+import { mockBackend } from '../mock/index.js'
+import type { Backend, Handlers, Page, SessionView } from '../types.js'
+import { ChatClient, chatClient } from './client.js'
+import type { Notice } from './state.js'
 
 // The client on the mock, with the server's event handlers in reach, so a
 // test can play the server.

@@ -35,6 +35,18 @@ type HookServer interface {
 	Register(h func(ctx context.Context, event string, payload []byte) ([]byte, error)) (env map[string]string, unregister func())
 }
 
+// HostServers is a host's own MCP servers for a session (decision 0047):
+// Config as --mcp-config values, Names theirs, Reconnect those the user
+// may reconnect (nothing else is offered on a host's server), and Replace,
+// which says whether one of the user's own servers is replaced by the
+// host's, and why: such a server is left out of the session.
+type HostServers struct {
+	Config    []string
+	Names     []string
+	Reconnect []string
+	Replace   func(core.UserMCPServer) (reason string, replaced bool)
+}
+
 type Deps struct {
 	Store *store.Store
 	// Adapter is the first provider, for sessions that don't name one;
@@ -84,7 +96,7 @@ type Deps struct {
 	// as --mcp-config values, asked for each time its CLI starts: a host
 	// can give each session the servers for what it's about, with a
 	// current token. nil: none.
-	HostMCP func(sessionID string) []string
+	HostMCP func(sessionID string) HostServers
 	// HostTool is an embedding host's own decision on a tool of one of its
 	// MCP servers (decision 0027), asked at each call so a mode switch on
 	// the host's side takes effect at once. The host checks the server is

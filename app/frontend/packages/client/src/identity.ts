@@ -9,7 +9,7 @@
 import type {
   Backend, Bootstrap, CreatedSession, Handlers, ImportedSession, Page, PinnedPage, SearchQuery, SearchResult,
   SessionEventMsg, SessionView, TranscriptEntry,
-} from './types'
+} from './types.js'
 
 export const LOCAL = 'local'
 const SEP = '~' // never in a host name or a session id
