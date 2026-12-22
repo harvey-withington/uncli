@@ -56,6 +56,10 @@ func (a *Adapter) Capabilities() core.Capabilities {
 	return core.Capabilities{
 		PartialStreaming: true, Resume: true, Approvals: true, HookApprovals: true, UsageReporting: true,
 		HostTools: true, Images: true, Documents: true,
+		// An isolated session (Chat) still gets the user's own MCP servers
+		// when it shares them (stateFor: the session's own config holds
+		// them, or leaves them out).
+		SharedTools: true,
 	}
 }
 

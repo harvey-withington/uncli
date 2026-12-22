@@ -64,6 +64,22 @@ describe('A stopped session', () => {
   })
 })
 
+describe('Background tasks in the header', () => {
+  it('lists each task by what it is doing when there are several', async () => {
+    const s = new AppStore(mockBackend())
+    await s.init()
+    const v = s.sessions.find(x => x.id === s.currentId)!
+    const background = [
+      { id: 'a', kind: 'local_bash', description: 'Run the Go tests' },
+      { id: 'b', kind: 'local_agent', description: 'Check the other test files' },
+    ]
+    render(SessionStatus, { props: { session: { ...v, background } }, context: new Map([[APP_CONTEXT, s]]) })
+    expect(screen.getByText(/2 tasks working in the background/)).toBeInTheDocument()
+    expect(screen.getByText('Run the Go tests')).toBeInTheDocument()
+    expect(screen.getByText('Check the other test files')).toBeInTheDocument()
+  })
+})
+
 describe('Notes strip', () => {
   async function store() {
     localStorage.clear()

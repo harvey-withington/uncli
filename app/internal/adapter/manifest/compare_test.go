@@ -186,11 +186,11 @@ func TestSameCommand(t *testing.T) {
 	if err != nil || len(wb) == 0 || string(wb) != string(gb) {
 		t.Errorf("hooks.json:\n%s\n---\n%s (%v)", wb, gb, err)
 	}
-	// Only the Go adapter gives a session MCP servers (a state folder of the
-	// session's own, antigravity/mcp.go): a manifest that isn't ACP can't
-	// say where they go.
+	// Only the Go adapter gives a session MCP servers, or leaves the user's
+	// out (a state folder of the session's own, antigravity/mcp.go): a
+	// manifest that isn't ACP can't say where they go.
 	caps := goA.Capabilities()
-	caps.HostTools = false
+	caps.HostTools, caps.SharedTools = false, false
 	same(t, "capabilities", caps, man.Capabilities())
 	same(t, "sign-in command", replaceAll(goA.LoginCommand("agy.exe").Args, goA.StateDir, "S"), replaceAll(man.LoginCommand("agy.exe").Args, man.StateDir, "S"))
 	same(t, "sign-in env", goA.LoginCommand("agy.exe").Env, man.LoginCommand("agy.exe").Env)

@@ -42,9 +42,16 @@
     box-shadow: var(--shadow-md);
     font-size: var(--text-sm);
   }
+  /* A long path or URL wraps anywhere: unbroken, it would push the
+     dismiss button out of the toast and off the window. */
   .toast span {
     flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
     padding-top: 3px;
+  }
+  .toast button {
+    flex: none;
   }
   .error {
     border-color: var(--danger);

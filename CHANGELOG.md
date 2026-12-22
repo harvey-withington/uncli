@@ -6,6 +6,11 @@ publishes a version's section as its release notes, so each heading is
 
 ## Unreleased
 
+- **Antigravity Chats get your MCP servers.** A Chat on the Antigravity CLI left out the MCP servers you added to it, though a Chat on Claude Code shares yours by default. It now shares them too, and its "Can use of yours" choice offers them.
+- **A session whose folder has gone says so.** Starting one whose folder was moved, renamed or deleted (or is on another PC) failed with "fork/exec …: The directory name is invalid", which named the CLI; it now names the folder.
+- **Each background task says what it's doing.** With more than one task running in the background (sub-agents, shells), the session only said how many. Its header now lists each by what it's doing, and the badge in the session list says how many, with the list on hover.
+- **Every note can be closed.** A note holding a long path or link, such as that one, pushed its close button off the window; the text now wraps.
+
 ## 0.26.0-alpha
 
 Every CLI takes attachments, plugin providers use the model you pick, and an app's own MCP servers come once and stay the app's.

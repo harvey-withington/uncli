@@ -2,7 +2,7 @@
 // component tests). It behaves like the real one closely enough to
 // exercise streaming, states, bookmarks and errors, with canned content.
 import type {
-  ActivityState, Approval, AttachmentRef, ElicitValue, Backend, Bootstrap, CLIStatus, Editor, Handlers, MCPServer, NewSessionChoices, Page, Preferences, Provider, SearchHit, SearchQuery, SearchResult, SafeEntry, Scope, SessionMode, SessionView, UEvent,
+  ActivityState, Approval, AttachmentRef, ElicitValue, Backend, Bootstrap, CLIStatus, Editor, Handlers, MCPServer, NewSessionChoices, Page, Preferences, Provider, SearchHit, SearchQuery, SearchResult, SafeEntry, Scope, SessionMode, SessionView, Share, UEvent,
 } from '../types.js'
 import { MOCK_ALLOWLISTS, MOCK_ASKS, mockExplain, mockJudge, mockPreview, type MockAsk, type Outcome } from './access.js'
 import { SECTION_KINDS } from '../sections.js'
@@ -206,12 +206,18 @@ function session(id: string, profileId: string, title: string, state: ActivitySt
   }
 }
 
-// Isolated types on this machine share the user's tools and skills
-// (decision 0016); other sessions have nothing to share.
+// What each provider can share with an isolated session, as its
+// capabilities say (sharedTools, sharedSkills): Claude Code its tools and
+// skills, the Antigravity CLI its tools.
+const SHAREABLE: Record<string, Share[]> = { claude: ['tools', 'skills'], antigravity: ['tools'] }
+
+// Isolated types on this machine share what their provider can (decision
+// 0016); other sessions have nothing to share.
 function shareFields(profileId: string, extra: Partial<SessionView>): Pick<SessionView, 'shares' | 'shareable'> {
   const p = profiles.find(x => x.id === profileId)
-  if (!p?.isolated || extra.runtime === 'wsl' || (extra.adapter && extra.adapter !== 'claude')) return { shares: [], shareable: [] }
-  return { shares: [...(p.shares ?? [])], shareable: ['tools', 'skills'] }
+  const shareable = SHAREABLE[extra.adapter ?? 'claude'] ?? []
+  if (!p?.isolated || extra.runtime === 'wsl' || !shareable.length) return { shares: [], shareable: [] }
+  return { shares: (p.shares ?? []).filter(x => shareable.includes(x)), shareable: [...shareable] }
 }
 
 // Slash commands as the mock's Claude reports them (a few of the real ones).
@@ -239,7 +245,7 @@ const MOCK_PROVIDERS: Provider[] = [
     id: 'antigravity', label: 'Antigravity CLI', name: 'Antigravity CLI', agent: 'Antigravity', account: 'Google', signIn: 'elsewhere',
     capabilities: {
       partialStreaming: true, resume: true, liveModelSwitch: false, interrupt: false, approvals: true, hookApprovals: true,
-      images: true, documents: true, usageReporting: true, thinkingEvents: false, slashPassthrough: false, hostTools: true,
+      images: true, documents: true, usageReporting: true, thinkingEvents: false, slashPassthrough: false, hostTools: true, sharedTools: true,
     },
   },
 ]
