@@ -13,6 +13,7 @@ publishes a version's section as its release notes, so each heading is
 - **Each background task says what it's doing.** With more than one task running in the background (sub-agents, shells), the session only said how many. Its header now lists each by what it's doing, and the badge in the session list says how many, with the list on hover.
 - **Every note can be closed.** A note holding a long path or link, such as that one, pushed its close button off the window; the text now wraps.
 - **When each session was last messaged.** The session list and the session's header show the time of its last message: the time today, the weekday this week, then the date, with the full date and time on hover.
+- **A paired server's sessions show after a restart.** When UNCLI started while a paired server was still connecting, or the server was slow to answer, its sessions could be missing from the list until UNCLI was restarted again. Now the list is fetched again as soon as the server is reachable.
 
 ## 0.26.0-alpha
 
