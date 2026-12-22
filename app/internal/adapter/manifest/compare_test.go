@@ -188,9 +188,10 @@ func TestSameCommand(t *testing.T) {
 	}
 	// Only the Go adapter gives a session MCP servers, or leaves the user's
 	// out (a state folder of the session's own, antigravity/mcp.go): a
-	// manifest that isn't ACP can't say where they go.
+	// manifest that isn't ACP can't say where they go, or take UNCLI's
+	// sign-ins to them (decision 0048).
 	caps := goA.Capabilities()
-	caps.HostTools, caps.SharedTools = false, false
+	caps.HostTools, caps.SharedTools, caps.MCPSignIn, caps.MCPOwnAuth = false, false, false, false
 	same(t, "capabilities", caps, man.Capabilities())
 	same(t, "sign-in command", replaceAll(goA.LoginCommand("agy.exe").Args, goA.StateDir, "S"), replaceAll(man.LoginCommand("agy.exe").Args, man.StateDir, "S"))
 	same(t, "sign-in env", goA.LoginCommand("agy.exe").Env, man.LoginCommand("agy.exe").Env)

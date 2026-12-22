@@ -214,6 +214,7 @@ type Manager struct {
 
 	mcpOffMu sync.Mutex
 	mcpOff   map[string][]string // MCP servers the user turned off, by provider (mcpoff.go)
+	own      ownAuth             // UNCLI's own MCP sign-ins (ownauth.go)
 
 	// InterruptGrace is how long an interrupt waits for the CLI before the
 	// process is killed instead.
@@ -225,6 +226,7 @@ const modelsSetting = "claude.models"
 func NewManager(d Deps) (*Manager, error) {
 	m := &Manager{d: d, sessions: map[string]*Session{}, viewing: map[string]string{}, InterruptGrace: 5 * time.Second, git: gitinfo.NewReader(),
 		judge: judging{inFlight: map[string]bool{}, failed: map[string]bool{}}}
+	m.own.client.Name = "UNCLI"
 	if err := m.loadCutOff(); err != nil {
 		return nil, err
 	}
@@ -727,6 +729,7 @@ func (m *Manager) Close() {
 	}
 	m.mu.Unlock()
 	m.noteCutOff(all)
+	m.stopRenewing()
 	for _, s := range all {
 		s.stop()
 	}

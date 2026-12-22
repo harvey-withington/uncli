@@ -498,6 +498,13 @@ export class ChatStore {
     return this.providerStatus[provider]?.models ?? []
   }
 
+  // signsInFor: UNCLI signs in to the session's MCP servers itself and
+  // keeps the sign-ins (decision 0048), rather than its CLI.
+  signsInFor(session: SessionView): boolean {
+    const caps = providerOf(this.boot, session.adapter)?.capabilities ?? this.boot?.capabilities
+    return !!caps?.mcpOwnAuth
+  }
+
   takesSlash(session: SessionView): boolean {
     const caps = providerOf(this.boot, session.adapter)?.capabilities ?? this.boot?.capabilities
     return !!caps?.slashPassthrough

@@ -87,6 +87,9 @@ func (m *Manager) MCPSignIn(ctx context.Context, id, server string) (MCPSignIn, 
 	if err := s.warm(ctx); err != nil {
 		return MCPSignIn{}, err
 	}
+	if s.ownAuth() {
+		return m.ownSignIn(ctx, s, server)
+	}
 	var catcher *oauthcatch.Catcher
 	if !m.local(s) {
 		if catcher, err = oauthcatch.Start(); err != nil {
@@ -151,6 +154,9 @@ func (m *Manager) MCPCallback(id, server, url string) error {
 	if err != nil {
 		return err
 	}
+	if s.ownAuth() {
+		return m.ownCallback(s, server, url)
+	}
 	ans, err := s.mcpAsk(core.Control{Kind: core.CtlMCPCallback, Server: server, URL: url})
 	if err == nil && ans.Error != "" {
 		err = errors.New(ans.Error)
@@ -175,6 +181,10 @@ func (m *Manager) MCPReconnect(ctx context.Context, id, server string) error {
 	if err := s.warm(ctx); err != nil {
 		return err
 	}
+	if s.ownAuth() {
+		s.relistOwn() // asked again; the CLI connects as it next starts
+		return nil
+	}
 	return s.mcpSend(core.Control{Kind: core.CtlMCPReconnect, Server: server}, mcpSettle)
 }
 
@@ -198,6 +208,11 @@ func (m *Manager) MCPToggle(ctx context.Context, id, server string, enabled bool
 	s.mu.Lock()
 	s.changed()
 	s.mu.Unlock()
+	if s.ownAuth() {
+		// Left out of (or given to) the CLI as it next starts (ownauth.go).
+		go s.relistOwn()
+		return nil
+	}
 	go m.toggleElsewhere(s, server, enabled)
 	if err := s.warm(ctx); err != nil {
 		return err
@@ -213,6 +228,9 @@ func (m *Manager) MCPSignOut(id, server string) error {
 	}
 	if err := s.hostOnly(server, false); err != nil {
 		return err
+	}
+	if s.ownAuth() {
+		return m.ownSignOut(s, server)
 	}
 	return s.mcpSend(core.Control{Kind: core.CtlMCPSignOut, Server: server}, mcpSettle)
 }
@@ -301,6 +319,7 @@ func (s *Session) mcpFailed(server, msg string) {
 
 func (s *Session) stopSigningLocked(server string) {
 	delete(s.mcpSigning, server)
+	delete(s.mcpFlows, server)
 	delete(s.mcpSite, server)
 	if c := s.mcpCatch[server]; c != nil {
 		c.Close()

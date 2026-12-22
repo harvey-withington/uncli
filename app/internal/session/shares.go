@@ -87,8 +87,9 @@ func (s *Session) SetShares(shares []string) (View, error) {
 	return s.viewLocked(), nil
 }
 
-// sharesKey says what a launch shares, to tell when the running CLI was
-// started with something else.
+// sharesKey says what a launch shares, and which MCP servers it leaves
+// out or brings UNCLI's sign-ins to (ownauth.go), to tell when the running
+// CLI was started with something else.
 func sharesKey(spec core.LaunchSpec) string {
-	return fmt.Sprint(spec.ShareMCP, spec.ShareConnectors, spec.ShareSkills)
+	return fmt.Sprint(spec.ShareMCP, spec.ShareConnectors, spec.ShareSkills, spec.HideMCP, tokensKey(spec.MCPTokens))
 }

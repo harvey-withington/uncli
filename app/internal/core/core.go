@@ -77,6 +77,7 @@ type LaunchSpec struct {
 	Isolated        bool              // ignore user settings, MCP servers and skills (chat)
 	MCPConfig       []string          // MCP server config files to load, besides the user's own
 	HideMCP         []string          // the user's own MCP servers to leave out, by name: a host's server replaces them (decision 0047)
+	MCPTokens       map[string]string // MCPOwnAuth: access tokens UNCLI signed in with, by server address, for servers that bring none of their own (decision 0048)
 	ShareMCP        bool              // with Isolated: the user's own MCP servers all the same
 	ShareConnectors bool              // with Isolated: the account's connectors all the same
 	ShareSkills     bool              // with Isolated: the user's own skills all the same
@@ -173,6 +174,12 @@ type Capabilities struct {
 	// the CtlToolHints answer) and signs them in, reconnects and signs them
 	// out (the CtlMCP* controls, EvMCPAuth). Decision 0020.
 	MCPSignIn bool `json:"mcpSignIn"`
+	// MCPOwnAuth: with MCPSignIn, UNCLI does it all instead, for a CLI
+	// that neither reports its servers nor can sign them in while it runs
+	// headless: UNCLI lists them (MCPLister), asks each how it is, signs
+	// in to it itself (internal/mcpauth) and gives the CLI the token
+	// (LaunchSpec.MCPTokens). Decision 0048.
+	MCPOwnAuth bool `json:"mcpOwnAuth"`
 	// Elicitation: the CLI passes its MCP servers' requests for the user's
 	// input on (EvElicitationAsked, CtlElicitation). Decision 0043.
 	Elicitation      bool `json:"elicitation"`
@@ -287,6 +294,21 @@ type TextResult struct {
 // whose config UNCLI can't read (an ACP agent's) has none to replace.
 type MCPSharer interface {
 	SharedMCP(LaunchSpec) []UserMCPServer
+}
+
+// MCPLister is an adapter (MCPOwnAuth) that can say which MCP servers a
+// session's CLI is given, for UNCLI to show and sign in to (decision 0048).
+type MCPLister interface {
+	MCPServersOf(LaunchSpec) []ListedMCPServer
+}
+
+// ListedMCPServer is one of a session's MCP servers: where it is, whether
+// its config turns it off, and how many tools the CLI last found on it
+// (0 when it hasn't said).
+type ListedMCPServer struct {
+	UserMCPServer
+	Disabled bool
+	Tools    int
 }
 
 // UserMCPServer is one of the user's own MCP servers, as the CLI's config

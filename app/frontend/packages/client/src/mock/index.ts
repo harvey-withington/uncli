@@ -245,7 +245,7 @@ const MOCK_PROVIDERS: Provider[] = [
     id: 'antigravity', label: 'Antigravity CLI', name: 'Antigravity CLI', agent: 'Antigravity', account: 'Google', signIn: 'elsewhere',
     capabilities: {
       partialStreaming: true, resume: true, liveModelSwitch: false, interrupt: false, approvals: true, hookApprovals: true,
-      images: true, documents: true, usageReporting: true, thinkingEvents: false, slashPassthrough: false, hostTools: true, sharedTools: true,
+      images: true, documents: true, usageReporting: true, thinkingEvents: false, slashPassthrough: false, hostTools: true, sharedTools: true, mcpSignIn: true, mcpOwnAuth: true,
     },
   },
 ]

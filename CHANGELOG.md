@@ -6,6 +6,7 @@ publishes a version's section as its release notes, so each heading is
 
 ## Unreleased
 
+- **Antigravity sessions can sign in to MCP servers.** The Antigravity CLI only signs in to an MCP server in its own window, so a server that needs it (BRUV's board tools, say) was left out of its sessions without a word. UNCLI now does the sign-in for it: an Antigravity session's MCP servers are listed with their status, Sign in opens the server's page in your browser and comes back to UNCLI, and the CLI gets the token with your next message. Nothing secret goes in its config, and the sign-in is renewed before it runs out. Sign out, Reconnect and Turn off work too.
 - **Antigravity Chats get your MCP servers.** A Chat on the Antigravity CLI left out the MCP servers you added to it, though a Chat on Claude Code shares yours by default. It now shares them too, and its "Can use of yours" choice offers them.
 - **A session whose folder has gone says so.** Starting one whose folder was moved, renamed or deleted (or is on another PC) failed with "fork/exec …: The directory name is invalid", which named the CLI; it now names the folder.
 - **Each background task says what it's doing.** With more than one task running in the background (sub-agents, shells), the session only said how many. Its header now lists each by what it's doing, and the badge in the session list says how many, with the list on hover.
