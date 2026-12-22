@@ -225,3 +225,78 @@ func TestReplacedMCPServers(t *testing.T) {
 		t.Errorf("servers = %v", got)
 	}
 }
+
+// A server UNCLI signed in to gets its token as a header, in a state
+// folder of the session's own, so the user's config never holds it; one
+// with an Authorization header of its own keeps it. The list names every
+// server with whether it's off and how many tools the CLI found on it
+// (decision 0048).
+func TestSignedInMCPServers(t *testing.T) {
+	dir := t.TempDir()
+	a := New(nil, dir, "uncli hook")
+	const board = "http://bruv:9870/repos/v/mcp"
+	user := `{"mcpServers":{
+		"bruv":{"serverUrl":"` + board + `"},
+		"keyed":{"serverUrl":"http://other/mcp","headers":{"authorization":"Bearer theirs"}},
+		"off":{"command":"node","args":["x.mjs"],"disabled":true}}}`
+	if err := os.MkdirAll(filepath.Join(dir, "config"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "config", mcpConfigFile), []byte(user), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	tools := filepath.Join(dir, cliData, "mcp", "bruv")
+	if err := os.MkdirAll(tools, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range []string{"list_cards.json", "get_card.json", "instructions.md"} {
+		if err := os.WriteFile(filepath.Join(tools, f), []byte(`{}`), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	spec := core.LaunchSpec{Session: "s1", Workdir: t.TempDir()}
+
+	// Without a token, the shared folder.
+	cmd, err := a.BuildCommand("agy.exe", spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if gotState(t, cmd) != dir {
+		t.Fatalf("no token should run in the shared folder, got %s", gotState(t, cmd))
+	}
+
+	spec.MCPTokens = map[string]string{board: "tok-1", "http://other/mcp": "ours"}
+	cmd, err = a.BuildCommand("agy.exe", spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	state := gotState(t, cmd)
+	if state == dir {
+		t.Fatal("a token should run in the session's own folder")
+	}
+	got := readServers(t, state)
+	if h, _ := got["bruv"]["headers"].(map[string]any); h["Authorization"] != "Bearer tok-1" {
+		t.Errorf("bruv = %v, want UNCLI's token", got["bruv"])
+	}
+	if h, _ := got["keyed"]["headers"].(map[string]any); h["authorization"] != "Bearer theirs" || h["Authorization"] != nil {
+		t.Errorf("keyed = %v, want its own header kept", got["keyed"])
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, "config", mcpConfigFile)); strings.Contains(string(b), "tok-1") {
+		t.Error("the user's own config shouldn't get the token")
+	}
+
+	list := a.MCPServersOf(spec)
+	byName := map[string]core.ListedMCPServer{}
+	for _, l := range list {
+		byName[l.Name] = l
+	}
+	if b := byName["bruv"]; b.URL != board || b.Transport != "http" || b.Tools != 2 || b.Disabled {
+		t.Errorf("bruv listed = %+v", b)
+	}
+	if o := byName["off"]; !o.Disabled || o.Transport != "stdio" {
+		t.Errorf("off listed = %+v", o)
+	}
+	if len(list) != 3 {
+		t.Errorf("listed %d servers, want 3", len(list))
+	}
+}

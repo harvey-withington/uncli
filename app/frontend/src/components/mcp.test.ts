@@ -120,4 +120,13 @@ describe('MCP sign-in', () => {
     const ids = commands(s).map(c => c.id)
     expect(ids).toEqual(expect.arrayContaining(['mcp.signIn.BRUV', 'mcp.reconnect.notes', 'mcp.signOut.notes', 'mcp.signIn.Google Drive']))
   })
+  it('says UNCLI keeps the sign-ins for a CLI it signs in for, and a server not yet counted is just connected', async () => {
+    const s = await code()
+    const agy = { ...s.current!, adapter: 'antigravity', mcp: [sv({ name: 'board', status: 'connected', uncounted: true }), sv({ name: 'notes', status: 'needs-auth' })] }
+    render(SessionPane, { props: { session: agy }, context: ctx(s) })
+    const { row } = await popover()
+    expect(within(row('board')).getByText('connected')).toBeInTheDocument()
+    expect(within(row('notes')).getByRole('button', { name: 'Sign in' })).toBeInTheDocument()
+    expect(screen.getByText(/UNCLI signs in for .* and keeps the sign-ins/)).toBeInTheDocument()
+  })
 })

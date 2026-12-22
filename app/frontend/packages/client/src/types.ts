@@ -103,6 +103,7 @@ export interface MCPServer {
   reason?: string // why it was left out, in the app's words ('' for UNCLI's)
   host?: boolean // the embedding app's own: only the app manages it
   reconnect?: boolean // a host server the app lets the user reconnect
+  uncounted?: boolean // connected, but how many tools it has isn't known yet (decision 0048)
   connector?: boolean // a connector of the provider's own account, signed out on its site, not by the CLI
 }
 
@@ -655,6 +656,7 @@ export interface Capabilities {
   sharedTools?: boolean // an isolated session can be given the user's MCP servers and connectors
   sharedSkills?: boolean // and their skills
   mcpSignIn?: boolean // its MCP servers can be signed in to, reconnected and signed out from UNCLI
+  mcpOwnAuth?: boolean // UNCLI does the signing in itself and keeps the sign-ins, for a CLI that can't (decision 0048)
   elicitation?: boolean // its MCP servers can ask the user for input (decision 0043)
   hostTools?: boolean // its sessions get the MCP servers UNCLI gives them: a profile's, an embedding host's own (MCPServers)
   mcpApps?: boolean // its MCP servers' tools can show their results in views (MCP Apps, decision 0044)

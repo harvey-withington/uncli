@@ -60,6 +60,11 @@ func (a *Adapter) Capabilities() core.Capabilities {
 		// when it shares them (stateFor: the session's own config holds
 		// them, or leaves them out).
 		SharedTools: true,
+		// It neither reports its MCP servers nor signs them in while it runs
+		// headless (it wants a code pasted into its own window): UNCLI lists
+		// them, signs in itself and gives it the token (decision 0048).
+		MCPSignIn:  true,
+		MCPOwnAuth: true,
 	}
 }
 

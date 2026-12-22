@@ -378,6 +378,9 @@ type MCPServer struct {
 	// Host: one of the embedding host's own servers (decision 0047), the
 	// host's to manage: the user can't turn it off or sign out of it.
 	Host bool `json:"host,omitempty"`
+	// Uncounted: connected, but how many tools it has isn't known yet (a
+	// server UNCLI asks itself, decision 0048, that the CLI hasn't listed).
+	Uncounted bool `json:"uncounted,omitempty"`
 }
 
 // MCPAuth answers CtlMCPSignIn: where to sign in, or why it can't. With

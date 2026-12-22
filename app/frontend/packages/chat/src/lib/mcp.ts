@@ -26,6 +26,7 @@ export function statusKey(sv: MCPServer): string {
   if (sv.off) return 'mcp.status.disabled'
   if (sv.signing) return 'mcp.status.signing'
   if (sv.site) return 'mcp.status.site'
+  if (sv.status === 'connected' && sv.uncounted) return 'mcp.status.connectedUncounted'
   return `mcp.status.${sv.status}`
 }
 

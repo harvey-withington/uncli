@@ -118,7 +118,7 @@
           {/each}
         </ul>
         <p class="hint">
-          {t('mcp.hint', names)}
+          {t(chat.signsInFor(session) ? 'mcp.hintOwn' : 'mcp.hint', names)}
           {#if servers.some(sv => sv.connector)}{t('mcp.connectorHint', names)}{/if}
         </p>
       </div>

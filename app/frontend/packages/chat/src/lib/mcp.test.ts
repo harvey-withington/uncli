@@ -25,6 +25,11 @@ describe('mcp', () => {
     expect(statusKey(replaced)).toBe('mcp.status.replaced')
   })
 
+  it('calls a connected server whose tools are not counted yet just connected', () => {
+    expect(statusKey({ ...drive, status: 'connected', uncounted: true })).toBe('mcp.status.connectedUncounted')
+    expect(statusKey({ ...drive, status: 'connected' })).toBe('mcp.status.connected')
+  })
+
   it("leaves the app's own servers to the app, but a reconnect it allows", () => {
     const host = { ...drive, host: true }
     expect(needOf(host)).toBeNull()
