@@ -6,6 +6,8 @@ publishes a version's section as its release notes, so each heading is
 
 ## Unreleased
 
+- **The latest Antigravity CLI.** UNCLI was stuck on the Antigravity CLI 1.5.23, since newer ones let a tool call run when UNCLI's check of it failed. UNCLI now talks to it the way it talks to Grok (the Agent Client Protocol), where a call waits for your answer and runs only if you allow it, so it moves to 1.6.1. Sessions work as before: approvals, MCP servers, instructions, plan mode, attachments and resuming.
+
 ## 0.27.0-alpha
 
 MCP servers' tools can show their results as cards, the Antigravity CLI signs in to MCP servers, and a newer Claude Code.

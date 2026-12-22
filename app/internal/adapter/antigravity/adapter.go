@@ -1,38 +1,50 @@
 // Package antigravity is the Antigravity CLI (agy) adapter: installer,
-// command builder, stdin encoder, stream parser and the hook protocol UNCLI
-// approves its tool calls through (decision 0012). Behaviour is pinned by
-// the recorded streams in testdata/streams/antigravity/<version>/.
+// command builder, the state folders its sessions run with, and its MCP
+// servers. The CLI runs over ACP (`agy acp`, decision 0050), spoken by
+// UNCLI's ACP driver (internal/adapter/manifest) from acp.yaml: it asks
+// UNCLI about each tool call and waits for the answer. Behaviour is pinned
+// by the recorded streams in testdata/streams/antigravity/<version>/.
 package antigravity
 
 import (
 	"bytes"
+	_ "embed"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
+	"sync"
 
-	"github.com/harvey-withington/uncli/app/internal/attach"
+	plugin "github.com/harvey-withington/uncli/app/internal/adapter/manifest"
 	"github.com/harvey-withington/uncli/app/internal/core"
 )
 
 // PinnedVersion is the Antigravity CLI release this build of UNCLI is tested with.
-const PinnedVersion = "1.5.23"
+const PinnedVersion = "1.6.1"
+
+//go:embed acp.yaml
+var acpYAML []byte
+
+var acpManifest = sync.OnceValue(func() *plugin.Manifest {
+	m, err := plugin.Parse(acpYAML)
+	if err != nil {
+		panic("antigravity: acp.yaml: " + err.Error())
+	}
+	return m
+})
 
 type Adapter struct {
 	installer *Installer
 	// StateDir is the CLI's state folder, UNCLI's own (--gemini_dir): its
-	// conversations, logs and configuration, including UNCLI's hooks.
+	// conversations, logs and configuration.
 	StateDir string
-	// Hook is the command line that runs UNCLI in hook mode; the event name
-	// is appended (pre-tool, pre-invocation).
-	Hook string
+	acp      *plugin.Adapter // the ACP conversation, from acp.yaml
 }
 
-func New(installer *Installer, stateDir, hook string) *Adapter {
-	return &Adapter{installer: installer, StateDir: stateDir, Hook: hook}
+func New(installer *Installer, stateDir string) *Adapter {
+	return &Adapter{installer: installer, StateDir: stateDir, acp: plugin.New(acpManifest(), nil, stateDir, "")}
 }
 
 func (a *Adapter) ID() string { return "antigravity" }
@@ -47,25 +59,21 @@ func (a *Adapter) StatePaths() []string {
 	return []string{filepath.Join(a.StateDir, cliData), filepath.Join(a.StateDir, "sessions")}
 }
 
-// Capabilities: approvals come through UNCLI's hook, not a control
-// protocol; nothing can be changed on a running process, so interrupting
-// stops it and a new model means a respawn. Files are sent as paths to
-// read (EncodeTurn). A
-// session is given MCP servers through a state folder of its own (mcp.go).
+// Capabilities: an ACP agent's (it asks about tool calls, can be stopped
+// mid-turn and switches models live), and a session is given MCP servers
+// through a state folder of its own (mcp.go).
 func (a *Adapter) Capabilities() core.Capabilities {
-	return core.Capabilities{
-		PartialStreaming: true, Resume: true, Approvals: true, HookApprovals: true, UsageReporting: true,
-		HostTools: true, Images: true, Documents: true,
-		// An isolated session (Chat) still gets the user's own MCP servers
-		// when it shares them (stateFor: the session's own config holds
-		// them, or leaves them out).
-		SharedTools: true,
-		// It neither reports its MCP servers nor signs them in while it runs
-		// headless (it wants a code pasted into its own window): UNCLI lists
-		// them, signs in itself and gives it the token (decision 0048).
-		MCPSignIn:  true,
-		MCPOwnAuth: true,
-	}
+	c := a.acp.Capabilities()
+	c.UsageReporting, c.HostTools, c.Images, c.Documents = true, true, true, true
+	// An isolated session (Chat) still gets the user's own MCP servers
+	// when it shares them (stateFor: the session's own config holds them,
+	// or leaves them out).
+	c.SharedTools = true
+	// It neither reports its MCP servers nor signs them in while it runs
+	// headless (it wants a code pasted into its own window): UNCLI lists
+	// them, signs in itself and gives it the token (decision 0048).
+	c.MCPSignIn, c.MCPOwnAuth = true, true
+	return c
 }
 
 // childEnv is applied to every CLI process: the pinned binary must never
@@ -80,11 +88,16 @@ func childEnv(extra map[string]string) map[string]string {
 
 func (a *Adapter) stateArg() string { return "--gemini_dir=" + a.StateDir }
 
-// BuildCommand starts a streaming session. With approvals, the CLI's own
-// permission checks are off and UNCLI's hook decides every tool call
-// (decision 0012); without them the CLI denies anything that needs
-// permission, as it does headless. Profiles' tool lists and permission
-// modes are UNCLI's to apply (through the hook), not the CLI's.
+// askRules make the CLI ask UNCLI about every kind of call that has a
+// permission resource: by default it lets reads and writes in its folder
+// through without asking (1.6.1). A bare "*" doesn't match those, so each
+// kind is named.
+var askRules = []string{"read_file(*)", "write_file(*)", "command(*)", "mcp(*)", "url(*)"}
+
+// BuildCommand starts the CLI as an ACP agent. It asks UNCLI about each
+// call the ask rules cover (writeSettings) and waits for the answer: one
+// that never comes, or UNCLI gone, runs nothing. Profiles' tool lists and
+// permission modes are UNCLI's to apply, as it answers.
 func (a *Adapter) BuildCommand(bin string, s core.LaunchSpec) (core.Command, error) {
 	if a.StateDir == "" {
 		return core.Command{}, errors.New("the Antigravity adapter has no state folder")
@@ -93,32 +106,59 @@ func (a *Adapter) BuildCommand(bin string, s core.LaunchSpec) (core.Command, err
 	if err != nil {
 		return core.Command{}, err
 	}
-	if s.Approvals {
-		if err := a.writeHooks(state); err != nil {
-			return core.Command{}, err
+	if err := a.writeSettings(); err != nil {
+		return core.Command{}, err
+	}
+	// The hooks an older UNCLI wrote (1.5.23, decision 0012) run a command
+	// that's gone, and the CLI lets a call through when a hook fails.
+	for _, dir := range []string{a.StateDir, state} {
+		if err := os.Remove(filepath.Join(dir, "config", hooksFile)); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return core.Command{}, fmt.Errorf("removing UNCLI's old hooks: %w", err)
 		}
 	}
-	args := []string{"--gemini_dir=" + state, "--input-format", "stream-json", "--output-format", "stream-json"}
-	if s.Approvals {
-		args = append(args, "--dangerously-skip-permissions")
-	}
-	if s.ResumeID != "" {
-		args = append(args, "--conversation", s.ResumeID)
-	}
+	args := []string{"--gemini_dir=" + state}
 	if s.Model != "" {
 		args = append(args, "--model", s.Model)
 	}
 	if s.Effort != "" {
 		args = append(args, "--effort", s.Effort)
 	}
-	if s.PermissionMode == "plan" {
-		args = append(args, "--mode", "plan")
+	return core.Command{Path: bin, Args: append(args, "acp"), Env: childEnv(s.Env)}, nil
+}
+
+// writeSettings puts the ask rules into the CLI's settings.json, in the
+// shared antigravity-cli folder every session's state folder links to,
+// keeping whatever else the CLI keeps there.
+func (a *Adapter) writeSettings() error {
+	dir := filepath.Join(a.StateDir, cliData)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
 	}
-	env := childEnv(s.Env)
-	if s.Approvals {
-		env[HookCmdEnv] = a.Hook
+	path := filepath.Join(dir, "settings.json")
+	settings := map[string]any{}
+	if b, err := os.ReadFile(path); err == nil && len(bytes.TrimSpace(b)) > 0 {
+		if err := json.Unmarshal(b, &settings); err != nil {
+			return fmt.Errorf("the Antigravity CLI's settings.json: %w", err)
+		}
 	}
-	return core.Command{Path: bin, Args: args, Env: env}, nil
+	perms, _ := settings["permissions"].(map[string]any)
+	if perms == nil {
+		perms = map[string]any{}
+	}
+	perms["ask"] = askRules
+	settings["permissions"] = perms
+	b, err := json.MarshalIndent(settings, "", "  ")
+	if err != nil {
+		return err
+	}
+	return writeIfChanged(path, b, 0o644)
+}
+
+// NewDriver speaks ACP with one CLI process. Its MCP servers are in its
+// state folder's config (stateFor), so session/new names none of them.
+func (a *Adapter) NewDriver(spec core.LaunchSpec) core.Driver {
+	spec.MCPConfig = nil
+	return a.acp.NewDriver(spec)
 }
 
 // AuthStatusCommand lists the models, which needs a signed-in account; the
@@ -158,92 +198,17 @@ func (a *Adapter) LoginCommand(bin string) core.Command {
 
 func (a *Adapter) LoginURL([]byte) (string, bool) { return "", false }
 
-// EncodeTurn writes one user message. Directives go first, so the model
-// reads them before the question; the UI shows only the question. The
-// stream takes text only ("only \"text\"", 1.5.23), so text files go in
-// the message, and other files are saved in the state folder and listed
-// after the question, for the model to read with its own file tool, images
-// and PDFs alike (attach.Message).
-func (a *Adapter) EncodeTurn(t core.UserTurn) ([]byte, error) {
-	msg, err := attach.Message(t, filepath.Join(a.StateDir, "attachments"))
-	if err != nil {
-		return nil, err
-	}
-	return marshalLine(map[string]any{"event": "user", "message": map[string]any{"content": msg}})
-}
-
-// EncodeControl: the CLI takes no control messages; slash commands sent
-// as text end a streaming session, so UNCLI doesn't send them either.
-func (a *Adapter) EncodeControl(core.Control) ([]byte, bool) { return nil, false }
-
-func (a *Adapter) NewParser() core.Parser { return newParser() }
+// The driver writes the turns and controls; these are for the core's
+// interface, which a DriverAdapter's session doesn't use.
+func (a *Adapter) EncodeTurn(t core.UserTurn) ([]byte, error)  { return a.acp.EncodeTurn(t) }
+func (a *Adapter) EncodeControl(c core.Control) ([]byte, bool) { return a.acp.EncodeControl(c) }
+func (a *Adapter) NewParser() core.Parser                      { return a.acp.NewParser() }
 
 // LostConversation: asked to resume a conversation it doesn't have.
 func (a *Adapter) LostConversation(stderr string) bool {
 	s := strings.ToLower(stderr)
 	return strings.Contains(s, "conversation") && (strings.Contains(s, "not found") || strings.Contains(s, "no such"))
 }
-
-func marshalLine(v any) ([]byte, error) {
-	b, err := json.Marshal(v)
-	if err != nil {
-		return nil, err
-	}
-	return append(b, '\n'), nil
-}
-
-// HookCmdEnv carries UNCLI's hook command line to the CLI's hooks.
-const HookCmdEnv = "UNCLI_HOOK_CMD"
-
-// hookCommand is what hooks.json runs for an event. The CLI hands it to
-// cmd /c on Windows, escaping any quotes in it so cmd can't read them, and
-// doesn't run it in a folder of UNCLI's choosing (recorded 1.3.1). So the
-// command names an environment variable that holds UNCLI's command line,
-// quotes and all: cmd expands it after the escaping, and sh reads it again
-// with eval. Without the variable the command isn't found, and the call
-// is refused.
-func hookCommand(event string) string {
-	if runtime.GOOS == "windows" {
-		return "%" + HookCmdEnv + "% " + event
-	}
-	return `eval "$` + HookCmdEnv + ` ` + event + `"`
-}
-
-// WriteHooks puts UNCLI's hooks into the CLI's state folder: every tool
-// call asks UNCLI (pre-tool), and every model call gets the session's
-// instructions (pre-invocation). The pre-tool hook waits as long as the
-// user takes; anything but UNCLI's "allow" blocks the call.
-func (a *Adapter) WriteHooks() error { return a.writeHooks(a.StateDir) }
-
-// writeHooks writes them into the state folder state.
-func (a *Adapter) writeHooks(state string) error {
-	if a.Hook == "" {
-		return errors.New("no hook command for the Antigravity CLI")
-	}
-	dir := filepath.Join(state, "config")
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return err
-	}
-	hooks := map[string]any{
-		"uncli": map[string]any{
-			"PreToolUse": []any{map[string]any{"matcher": "*", "hooks": []any{
-				map[string]any{"type": "command", "command": hookCommand(EventPreTool), "timeout": HookTimeout},
-			}}},
-			"PreInvocation": []any{
-				map[string]any{"type": "command", "command": hookCommand(EventPreInvocation), "timeout": 30},
-			},
-		},
-	}
-	b, err := json.MarshalIndent(hooks, "", "  ")
-	if err != nil {
-		return err
-	}
-	return writeIfChanged(filepath.Join(dir, "hooks.json"), b, 0o644)
-}
-
-// HookTimeout is how long a tool call may wait for the user, in seconds.
-// The CLI blocks the call when it passes.
-const HookTimeout = 24 * 60 * 60
 
 func writeIfChanged(path string, b []byte, mode os.FileMode) error {
 	if old, err := os.ReadFile(path); err == nil && bytes.Equal(old, b) {

@@ -1,0 +1,5 @@
+{"id":1,"jsonrpc":"2.0","method":"initialize","params":{"clientCapabilities":{"fs":{"readTextFile":false,"writeTextFile":false},"terminal":false},"clientInfo":{"name":"uncli","version":"1"},"protocolVersion":1}}
+{"id":2,"jsonrpc":"2.0","method":"session/new","params":{"cwd":"C:\\uncli-spike","mcpServers":[]}}
+{"id":3,"jsonrpc":"2.0","method":"session/set_model","params":{"modelId":"gemini-4-hydrogen-low","sessionId":"d42debea-afc8-4d76-afac-c7fa35f799d1"}}
+{"id":4,"jsonrpc":"2.0","method":"session/prompt","params":{"prompt":[{"text":"Delegate this to a subagent with invoke_subagent (do not do it yourself): the subagent reads note.txt and reports the colour. Then tell me the colour.","type":"text"}],"sessionId":"d42debea-afc8-4d76-afac-c7fa35f799d1"}}
+{"id":"1","jsonrpc":"2.0","result":{"outcome":{"optionId":"allow","outcome":"selected"}}}

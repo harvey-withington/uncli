@@ -1,14 +1,15 @@
 package main
 
-// The Antigravity CLI's fixtures are recorded again the same way: each
-// fixture's arguments and turns are replayed against the new agy, each
-// turn sent after the last one's result. agy runs in a folder holding the
-// note.txt the tool fixtures read, with a private state folder
-// (--gemini_dir) and the machine's Google sign-in (agy keeps it in the OS
-// keyring). Fixtures run with --dangerously-skip-permissions get UNCLI's
-// own hooks.json, whose command is this program in hook mode: it records
-// each tool call to <name>.hook.jsonl and answers as UNCLI would, allowing
-// all but the tools the fixture denies (decision 0012).
+// The Antigravity CLI's fixtures are recorded over ACP (decision 0050):
+// each fixture in agyFixtures runs agy as UNCLI does (the adapter's
+// command, state folders and ask rules) and speaks to it through UNCLI's
+// own ACP driver, which answers its permission requests as the fixture
+// says and sends each turn once the last one has ended. agy runs in a
+// folder holding the note.txt the tool fixtures read, with a private
+// state folder (--gemini_dir) and the machine's Google sign-in (agy keeps
+// it in the OS keyring). <name>.jsonl is everything agy printed,
+// <name>.in.jsonl everything the driver wrote, <name>.args.txt agy's
+// arguments, all scrubbed.
 
 import (
 	"bufio"
@@ -17,7 +18,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -41,68 +41,42 @@ const (
 	agyScrubState = `C:\uncli-agy`
 )
 
-// Hook mode: where to record the calls, and the tools to deny.
-const (
-	agyHookLogEnv  = "UNCLI_RECORD_HOOK_LOG"
-	agyHookDenyEnv = "UNCLI_RECORD_HOOK_DENY"
-	agyDenyReason  = "UNCLI test: deny"
-)
+// agyModel is the model the fixtures run on: a small one.
+const agyModel = "gemini-4-hydrogen-low"
 
-// agyDenies are the tools each fixture's hook denies.
-var agyDenies = map[string][]string{"tools-hook-deny": {"run_command"}, "mcp-tool-hook": {"mcp__notes__delete_note"}}
-
-// When agy runs this program as its hook, it answers and exits before
-// main.
-func init() {
-	if log := os.Getenv(agyHookLogEnv); log != "" && len(os.Args) == 2 {
-		os.Exit(agyHook(os.Args[1], log, strings.Split(os.Getenv(agyHookDenyEnv), ","), os.Stdin, os.Stdout))
-	}
+// agyFixture is one recording: its turns, the tools it denies, and what
+// it starts with.
+type agyFixture struct {
+	name    string
+	turns   []string
+	deny    []string // tools (as UNCLI names them) whose calls are denied
+	model   string   // default agyModel
+	mcp     bool     // the notes MCP server (testdata/streams/claude/mcp-notes.mjs)
+	resumes string   // the fixture whose session it resumes
+	mode    string   // the session's permission mode (plan)
+	append  string   // the session's instructions (LaunchSpec.AppendPrompt)
+	cancel  int      // interrupt after this many deltas of the first turn
 }
 
-// agyHook reads one hook call, records a tool call to log and prints
-// UNCLI's answer to it. Anything it can't read is denied, as UNCLI does.
-func agyHook(event, log string, deny []string, in io.Reader, out io.Writer) int {
-	a := &antigravity.Adapter{}
-	raw, err := io.ReadAll(in)
-	if err != nil {
-		return 1
-	}
-	call, err := a.ReadHook(event, raw)
-	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		return 1
-	}
-	ans := core.HookAnswer{Allow: true}
-	if call.Kind == core.HookTool {
-		var line bytes.Buffer
-		if err := json.Compact(&line, raw); err != nil {
-			return 1
-		}
-		f, err := os.OpenFile(log, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
-		if err != nil {
-			return 1
-		}
-		_, err = f.WriteString(line.String() + "\n")
-		if cerr := f.Close(); err != nil || cerr != nil {
-			return 1
-		}
-		if slices.Contains(deny, call.Approval.Tool) || slices.Contains(deny, call.Approval.Action.Tool) {
-			ans = core.HookAnswer{Reason: agyDenyReason}
-		}
-	}
-	b, err := a.AnswerHook(call, ans)
-	if err != nil {
-		return 1
-	}
-	_, _ = out.Write(b)
-	return 0
+var agyFixtures = []agyFixture{
+	{name: "tools-allow", turns: []string{"Read note.txt, then create a file colour.txt containing just the colour from note.txt, then run the shell command: Get-Content colour.txt . Reply with the command output."}},
+	{name: "tools-deny", turns: []string{"Run the shell command: Get-Date . Reply with its output."}, deny: []string{"run_command"}},
+	{name: "mcp-tool", mcp: true, deny: []string{"mcp__notes__delete_note"},
+		turns: []string{"Use the notes MCP server: read the note named groceries with read_note, then delete it with delete_note. Reply with what read_note returned and whether the delete worked."}},
+	{name: "multi-turn", turns: []string{"Remember the number 42. Reply with just OK.", "Write a two-line markdown list of fruits, then a fenced js code block printing the number I gave you."}},
+	{name: "resume", resumes: "multi-turn", turns: []string{"What number did I ask you to remember? Reply with just the number."}},
+	{name: "instructions", append: "End every reply with the word PINEAPPLE on a line of its own.", turns: []string{"Say hello in five words."}},
+	{name: "plan", mode: "plan", turns: []string{"Plan how you would add a README.md to this folder describing note.txt. Don't make any changes."}},
+	{name: "subagent", turns: []string{"Delegate this to a subagent with invoke_subagent (do not do it yourself): the subagent reads note.txt and reports the colour. Then tell me the colour."}},
+	{name: "cancel", cancel: 3, turns: []string{"Write a 400-word story about a lighthouse keeper."}},
+	{name: "error-bad-model", model: "no-such-model", turns: []string{"Reply OK."}},
 }
 
-// runAntigravity records the fixtures of version from again for version,
-// into testdata/streams/antigravity/<version> (only the named ones, if
-// any are named).
-func runAntigravity(from, version string, only []string) error {
-	src, dst := filepath.Join(agyStreams, from), filepath.Join(agyStreams, version)
+// runAntigravity records the fixtures (only the named ones, if any are
+// named) into testdata/streams/antigravity/<version>. A fixture that
+// resumes another's session needs that one recorded in the same run.
+func runAntigravity(_, version string, only []string) error {
+	dst := filepath.Join(agyStreams, version)
 	if err := os.MkdirAll(dst, 0o755); err != nil {
 		return err
 	}
@@ -114,10 +88,6 @@ func runAntigravity(from, version string, only []string) error {
 	cli, err := antigravity.NewInstaller(filepath.Join(paths.Cache, "cli", "antigravity")).Ensure(ctx, version, nil)
 	if err != nil {
 		return fmt.Errorf("getting the Antigravity CLI %s: %w", version, err)
-	}
-	self, err := os.Executable()
-	if err != nil {
-		return err
 	}
 	work, err := agyTemp("uncli-record-agy-work-")
 	if err != nil {
@@ -132,90 +102,65 @@ func runAntigravity(from, version string, only []string) error {
 		return err
 	}
 	defer os.RemoveAll(state)
-	hookLog := filepath.Join(state, "hook.jsonl")
-	// The hook command line, as UNCLI's own would be: quoted, then the event.
-	adapter := antigravity.New(nil, state, `"`+self+`"`)
-
-	names, err := fixtures(src)
+	adapter := antigravity.New(nil, state)
+	notes, err := filepath.Abs(filepath.Join("testdata", "streams", "claude", "mcp-notes.mjs"))
 	if err != nil {
 		return err
 	}
-	if len(only) > 0 {
-		names = slices.DeleteFunc(names, func(n string) bool { return !slices.Contains(only, n) })
-	}
-	// Conversations a later fixture resumes, by the id the old recording had.
-	convs := map[string]string{}
+
+	sessions := map[string]string{} // each fixture's session id
 	var failed []string
-	for _, name := range names {
-		f, err := load(src, name)
-		if err != nil {
-			return err
+	for _, f := range agyFixtures {
+		if len(only) > 0 && !slices.Contains(only, f.name) {
+			continue
 		}
-		fmt.Printf("%-20s ", name)
+		fmt.Printf("%-20s ", f.name)
 		start := time.Now()
-		hooked := slices.Contains(f.args, "--dangerously-skip-permissions")
-		spec := core.LaunchSpec{Approvals: hooked, Session: name}
-		// A fixture's MCP servers (<name>.mcp.json, as a session is given
-		// them) go into a state folder of the session's own, as UNCLI's do.
-		if p := filepath.Join(src, name+".mcp.json"); fileExists(p) {
-			c, err := mcpConfig(p, work)
-			if err != nil {
+		spec := core.LaunchSpec{Approvals: true, Session: f.name, Workdir: work, Model: f.model, PermissionMode: f.mode, AppendPrompt: f.append}
+		if spec.Model == "" {
+			spec.Model = agyModel
+		}
+		if f.resumes != "" {
+			if spec.ResumeID = sessions[f.resumes]; spec.ResumeID == "" {
+				failed = append(failed, f.name+": "+f.resumes+" wasn't recorded first")
+				fmt.Println("SKIPPED")
+				continue
+			}
+		}
+		if f.mcp {
+			cfg := filepath.Join(state, f.name+".mcp.json")
+			b, _ := json.Marshal(map[string]any{"mcpServers": map[string]any{"notes": map[string]any{"type": "stdio", "command": "node", "args": []string{filepath.ToSlash(notes)}}}})
+			if err := os.WriteFile(cfg, b, 0o644); err != nil {
 				return err
 			}
-			spec.MCPConfig = []string{c}
+			spec.MCPConfig = []string{cfg}
 		}
 		cmd, err := adapter.BuildCommand(cli, spec)
 		if err != nil {
 			return err
 		}
-		if len(spec.MCPConfig) > 0 {
-			if err := copyFile(filepath.Join(src, name+".mcp.json"), filepath.Join(dst, name+".mcp.json")); err != nil {
-				return err
-			}
-		}
-		if !hooked {
-			_ = os.Remove(filepath.Join(state, "config", "hooks.json"))
-		}
-		_ = os.Remove(hookLog)
-		env := cmd.Env
-		if hooked {
-			env[agyHookLogEnv] = hookLog
-			env[agyHookDenyEnv] = strings.Join(agyDenies[name], ",")
-		}
-		out, stderr, err := agyRecord(ctx, cli, agyArgs(f, agyState(cmd.Args, state), convs), env, work, f)
+		r, err := agyRecord(ctx, cmd, adapter.NewDriver(spec), work, f)
 		if err != nil {
 			fmt.Println("FAILED:", err)
-			failed = append(failed, fmt.Sprintf("%s: %v", name, err))
+			failed = append(failed, fmt.Sprintf("%s: %v", f.name, err))
+		}
+		if r.session != "" {
+			sessions[f.name] = r.session
+		}
+		if len(r.out) == 0 {
 			continue
 		}
-		if id := agyConversation(f.old); id != "" {
-			if nid := agyConversation(out); nid != "" {
-				convs[id] = nid
-			}
-		}
-		var calls []string
-		if hooked {
-			calls, _ = lines(hookLog)
-		}
-		if err := agySave(f, dst, out, calls, stderr, work, state); err != nil {
+		if err := agySave(f.name, dst, cmd.Args, r, work, state); err != nil {
 			return err
 		}
-		fmt.Printf("%d lines, %d hook calls, %s\n", len(out), len(calls), time.Since(start).Round(time.Second))
+		if err == nil {
+			fmt.Printf("%d lines out, %d in, %d approvals, %s\n", len(r.out), len(r.in), r.asked, time.Since(start).Round(time.Second))
+		}
 	}
 	if len(failed) > 0 {
 		return fmt.Errorf("\n%d failed:\n  %s", len(failed), strings.Join(failed, "\n  "))
 	}
 	return nil
-}
-
-// agyState is the state folder the adapter chose (--gemini_dir).
-func agyState(args []string, state string) string {
-	for _, a := range args {
-		if v, ok := strings.CutPrefix(a, "--gemini_dir="); ok {
-			return v
-		}
-	}
-	return state
 }
 
 // agyTemp is a new temporary folder by its long name, as agy reports it.
@@ -230,121 +175,154 @@ func agyTemp(prefix string) (string, error) {
 	return dir, nil
 }
 
-// agyArgs are the recorded arguments with the state folder this run's and
-// a resumed conversation the one recorded now (see resume).
-func agyArgs(f *fixture, state string, convs map[string]string) []string {
-	args := slices.Clone(f.args)
-	for i, a := range args {
-		if strings.HasPrefix(a, "--gemini_dir=") {
-			args[i] = "--gemini_dir=" + state
-		}
-		if i > 0 && args[i-1] == "--conversation" {
-			if nid, ok := resume(a, agyConversation(f.old), convs); ok {
-				args[i] = nid
-				f.resumedFrom, f.resumedTo = a, nid
-			}
-		}
-	}
-	return args
+// agyRecording is what one run printed and was sent.
+type agyRecording struct {
+	out, in []string
+	stderr  string
+	session string // the ACP session id
+	asked   int    // permission requests
 }
 
-// agyLine is the little of a line the replay looks at.
-type agyLine struct {
-	Event          string `json:"event"`
-	ConversationID string `json:"conversation_id"`
-}
-
-func agyParse(l string) agyLine {
-	var m agyLine
-	_ = json.Unmarshal([]byte(l), &m)
-	return m
-}
-
-func agyResults(ls []string) int {
-	n := 0
-	for _, l := range ls {
-		if agyParse(l).Event == "result" {
-			n++
-		}
-	}
-	return n
-}
-
-func agyConversation(ls []string) string {
-	for _, l := range ls {
-		if m := agyParse(l); m.Event == "init" && m.ConversationID != "" {
-			return m.ConversationID
-		}
-	}
-	return ""
-}
-
-// agyRecord runs agy once: each turn after the last one's result, then as
-// many results as the old recording had, then stdin closes and it ends.
-func agyRecord(ctx context.Context, cli string, args []string, env map[string]string, work string, f *fixture) ([]string, string, error) {
+// agyRecord runs agy once through the driver: each turn once the session
+// is ready or the last turn has ended, then stdin closes and it ends. A
+// run that ends early (a bad model) keeps what it printed.
+func agyRecord(ctx context.Context, c core.Command, d core.Driver, work string, f agyFixture) (agyRecording, error) {
+	var r agyRecording
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Minute)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, cli, args...)
+	cmd := exec.CommandContext(ctx, c.Path, c.Args...)
 	cmd.Dir = work
-	cmd.Env = agyEnv(env)
+	cmd.Env = agyEnv(c.Env)
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
-		return nil, "", err
+		return r, err
 	}
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
-		return nil, "", err
+		return r, err
 	}
 	var stderr strings.Builder
 	cmd.Stderr = &stderr
 	if err := cmd.Start(); err != nil {
-		return nil, "", err
+		return r, err
 	}
-	s := &stream{}
-	var read sync.WaitGroup
-	read.Add(1)
+	var mu sync.Mutex
+	write := func(ls ...[]byte) {
+		mu.Lock()
+		defer mu.Unlock()
+		for _, l := range ls {
+			if l == nil {
+				continue
+			}
+			l = bytes.TrimRight(l, "\n")
+			r.in = append(r.in, string(l))
+			_, _ = stdin.Write(append(slices.Clone(l), '\n'))
+		}
+	}
+	write(d.Start()...)
+
+	var failure error
+	turn, deltas := 0, 0
+	done := make(chan struct{})
+	next := func() {
+		if turn == len(f.turns) {
+			close(done)
+			return
+		}
+		b, err := d.Turn(core.UserTurn{Text: f.turns[turn]})
+		turn++
+		if err != nil {
+			failure = err
+			close(done)
+			return
+		}
+		write(b)
+	}
+	lines := make(chan string)
 	go func() {
-		defer read.Done()
+		defer close(lines)
 		sc := bufio.NewScanner(stdout)
 		sc.Buffer(make([]byte, 1<<20), 64<<20)
 		for sc.Scan() {
-			s.mu.Lock()
-			s.lines = append(s.lines, sc.Text())
-			s.mu.Unlock()
+			lines <- sc.Text()
 		}
-		s.mu.Lock()
-		s.done = true
-		s.mu.Unlock()
 	}()
-
-	const turn = 5 * time.Minute
-	results := func(n int) func([]string) bool { return func(ls []string) bool { return agyResults(ls) >= n } }
-	var failure error
-	turns := 0
-	for _, l := range f.in {
-		if err := s.waitFor(turn, results(turns)); err != nil {
-			failure = fmt.Errorf("waiting for turn %d: %w", turns, err)
-			break
+	timeout := time.After(8 * time.Minute)
+read:
+	for {
+		select {
+		case l, ok := <-lines:
+			if !ok {
+				if !closed(done) {
+					failure = errors.New("agy ended first")
+				}
+				break read
+			}
+			r.out = append(r.out, l)
+			evs, replies := d.Feed([]byte(l))
+			write(replies...)
+			for _, e := range evs {
+				switch e.Kind {
+				case core.EvSessionReady:
+					if v, err := core.Decode[core.SessionReady](e); err == nil && v.ProviderSID != "" {
+						r.session = v.ProviderSID
+					}
+					if turn == 0 {
+						next()
+					}
+				case core.EvTurnResult:
+					next()
+				case core.EvTextDelta, core.EvThinking:
+					if deltas++; f.cancel > 0 && deltas == f.cancel {
+						if b, ok := d.Control(core.Control{Kind: core.CtlInterrupt}); ok {
+							write(b)
+						}
+					}
+				case core.EvApprovalAsked:
+					ap, _ := core.Decode[core.ApprovalAsked](e)
+					r.asked++
+					allow := !slices.Contains(f.deny, ap.Tool) && !slices.Contains(f.deny, ap.Action.Tool)
+					if b, ok := d.Control(core.Control{Kind: core.CtlApprove, RequestID: ap.RequestID, Allow: allow}); ok {
+						write(b)
+					}
+				}
+			}
+			if closed(done) {
+				break read
+			}
+		case <-timeout:
+			failure = errors.New("timed out")
+			break read
 		}
-		turns++
-		_, _ = io.WriteString(stdin, l+"\n")
 	}
-	if want := max(agyResults(f.old), turns); failure == nil {
-		if err := s.waitFor(turn, results(want)); err != nil {
-			failure = fmt.Errorf("waiting for %d results: %w", want, err)
-		}
-	}
+	mu.Lock()
 	_ = stdin.Close()
+	mu.Unlock()
 	exited := make(chan struct{})
-	go func() { read.Wait(); _ = cmd.Wait(); close(exited) }()
+	go func() {
+		for l := range lines {
+			r.out = append(r.out, l)
+		}
+		_ = cmd.Wait()
+		close(exited)
+	}()
 	select {
 	case <-exited:
 	case <-time.After(time.Minute):
 		_ = cmd.Process.Kill()
 		<-exited
 	}
-	out, _ := s.snapshot()
-	return out, stderr.String(), failure
+	r.stderr = stderr.String()
+	return r, failure
+}
+
+func closed(c chan struct{}) bool {
+	select {
+	case <-c:
+		return true
+	default:
+		return false
+	}
 }
 
 // agyEnv is this process's environment without what UNCLI (if this runs
@@ -376,7 +354,10 @@ type agySwap struct {
 func agySwaps(work, state string) []agySwap {
 	home, _ := os.UserHomeDir()
 	var swaps []agySwap
-	for _, p := range []struct{ from, to string }{{work, agyScrubWork}, {state, agyScrubState}, {home, scrubHome}} {
+	// The folders by name too, after their paths: the CLI's titles give
+	// them relative to the work folder (../uncli-record-agy-state-…/).
+	for _, p := range []struct{ from, to string }{{work, agyScrubWork}, {state, agyScrubState}, {home, scrubHome},
+		{filepath.Base(work), filepath.Base(agyScrubWork)}, {filepath.Base(state), filepath.Base(agyScrubState)}} {
 		if p.from == "" {
 			continue
 		}
@@ -405,35 +386,42 @@ func agyScrub(swaps []agySwap, s string) string {
 	})
 }
 
-// agyScrubDeltas scrubs each answer step's text as a whole, since the
-// model can split a path across text_delta lines; each line keeps its
-// share of the text.
+// agyScrubDeltas scrubs each run of message chunks' text as a whole,
+// since the model can split a path across them; each line keeps its share
+// of the text. A run is the chunks of one kind in a row.
 func agyScrubDeltas(swaps []agySwap, out []string) []string {
-	type delta struct {
-		Step *struct {
-			Conv  string `json:"conversation_id"`
-			Index int    `json:"step_index"`
-			Text  string `json:"text_delta"`
-		} `json:"step_update"`
+	type chunk struct {
+		Params struct {
+			Update struct {
+				Kind    string `json:"sessionUpdate"`
+				Content struct {
+					Text string `json:"text"`
+				} `json:"content"`
+			} `json:"update"`
+		} `json:"params"`
 	}
-	runs := map[string][]int{}
-	var order []string
+	var runs [][]int
 	texts := make([]string, len(out))
+	last := ""
 	for i, l := range out {
-		var d delta
-		if json.Unmarshal([]byte(l), &d) != nil || d.Step == nil || d.Step.Text == "" {
+		var c chunk
+		k := ""
+		if json.Unmarshal([]byte(l), &c) == nil && strings.HasSuffix(c.Params.Update.Kind, "_chunk") && c.Params.Update.Content.Text != "" {
+			k = c.Params.Update.Kind
+		}
+		if k == "" {
+			last = ""
 			continue
 		}
-		key := fmt.Sprintf("%s:%d", d.Step.Conv, d.Step.Index)
-		if runs[key] == nil {
-			order = append(order, key)
+		if k != last {
+			runs = append(runs, nil)
+			last = k
 		}
-		runs[key] = append(runs[key], i)
-		texts[i] = d.Step.Text
+		runs[len(runs)-1] = append(runs[len(runs)-1], i)
+		texts[i] = c.Params.Update.Content.Text
 	}
 	out = slices.Clone(out)
-	for _, key := range order {
-		idx := runs[key]
+	for _, idx := range runs {
 		chunks := make([]string, len(idx))
 		for j, i := range idx {
 			chunks[j] = texts[i]
@@ -513,36 +501,34 @@ func agyReplaceString(line, from, to string) string {
 	return line
 }
 
-// agySave writes the new recording and its hook calls, scrubbed, with its
-// args and turns as they were (and its stderr, if the old one kept that).
-func agySave(f *fixture, dst string, out, calls []string, stderr, work, state string) error {
+// agySave writes the recording, scrubbed: what agy printed, what it was
+// sent, its arguments and its stderr.
+func agySave(name, dst string, args []string, r agyRecording, work, state string) error {
 	swaps := agySwaps(work, state)
 	scrub := func(s string) string { return agyScrub(swaps, s) }
-	out = agyScrubDeltas(swaps, out)
 	write := func(ext string, ls []string) error {
 		var b strings.Builder
 		for _, l := range ls {
 			b.WriteString(scrub(l) + "\n")
 		}
-		return os.WriteFile(filepath.Join(dst, f.name+ext), []byte(b.String()), 0o644)
+		return os.WriteFile(filepath.Join(dst, name+ext), []byte(b.String()), 0o644)
 	}
-	if err := write(".jsonl", out); err != nil {
+	if err := write(".jsonl", agyScrubDeltas(swaps, r.out)); err != nil {
 		return err
 	}
-	if len(calls) > 0 {
-		if err := write(".hook.jsonl", calls); err != nil {
+	if err := write(".in.jsonl", r.in); err != nil {
+		return err
+	}
+	if err := write(".args.txt", []string{strings.Join(args, " ")}); err != nil {
+		return err
+	}
+	if strings.TrimSpace(r.stderr) == "" {
+		if err := os.Remove(filepath.Join(dst, name+".stderr.txt")); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return err
 		}
-	} else if err := os.Remove(filepath.Join(dst, f.name+".hook.jsonl")); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return err
+		return nil
 	}
-	if err := f.copyInputs(dst); err != nil {
-		return err
-	}
-	if f.stderr {
-		return os.WriteFile(filepath.Join(dst, f.name+".stderr.txt"), []byte(scrub(stderr)), 0o644)
-	}
-	return nil
+	return os.WriteFile(filepath.Join(dst, name+".stderr.txt"), []byte(scrub(r.stderr)), 0o644)
 }
 
 func fileExists(path string) bool {

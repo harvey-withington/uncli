@@ -241,6 +241,11 @@ type ACPExtras struct {
 		Cost       string  `yaml:"cost"`
 		CostScale  float64 `yaml:"costScale"`
 	} `yaml:"usage"`
+	// Instructions: where session/new and session/load take the session's
+	// instructions (its profile's system prompt and what's appended to
+	// it), a dotted path into their params, such as the Antigravity CLI's
+	// _meta.antigravity.systemPrompt.append. Without it they aren't sent.
+	Instructions string `yaml:"instructions"`
 }
 
 // Tools says what the CLI's tools do, in UNCLI's action kinds.

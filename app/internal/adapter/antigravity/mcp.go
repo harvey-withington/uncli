@@ -24,7 +24,7 @@ import (
 
 const (
 	mcpConfigFile = "mcp_config.json"
-	hooksFile     = "hooks.json"
+	hooksFile     = "hooks.json" // an older UNCLI's (1.5.23), removed
 	cliData       = "antigravity-cli"
 )
 

@@ -4,7 +4,6 @@ package integration
 
 import (
 	"context"
-	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -83,7 +82,6 @@ func waitFor(t *testing.T, svc *app.Service, id string, ok func(session.View) bo
 }
 
 func TestAntigravity(t *testing.T) {
-	hookCommand(t)
 	config := t.TempDir()
 	svc, _ := open(t, config)
 	installAgy(t, svc)
@@ -91,10 +89,8 @@ func TestAntigravity(t *testing.T) {
 	agyPath(t, svc, config, "antigravity")
 }
 
-// Files reach the Antigravity CLI too: its stream takes text only, so
-// they're saved and listed in the message, and it reads them itself.
+// Files reach the Antigravity CLI too, as ACP content.
 func TestAntigravityAttachments(t *testing.T) {
-	hookCommand(t)
 	svc, _ := open(t, t.TempDir())
 	t.Cleanup(func() { svc.Close() }) // before its folder goes: the CLI holds its files
 	installAgy(t, svc)
@@ -122,13 +118,26 @@ func TestAntigravityOverACP(t *testing.T) {
 	agyPath(t, svc, config, "antigravity-acp")
 }
 
-// Over ACP, a call waiting on UNCLI never runs without its answer: not
-// while the card waits, nor once UNCLI has quit with it unanswered.
+// A call waiting on UNCLI never runs without its answer (decision 0050):
+// not while the card waits, nor once UNCLI has quit with it unanswered.
+func TestAntigravityFailsClosed(t *testing.T) {
+	config := t.TempDir()
+	svc, _ := open(t, config)
+	installAgy(t, svc)
+	unansweredCall(t, svc, "antigravity")
+}
+
 func TestAntigravityOverACPFailsClosed(t *testing.T) {
 	config := t.TempDir()
 	svc := withPlugin(t, config, "antigravity-acp", "../../testdata/providers/antigravity-acp/provider.yaml")
+	unansweredCall(t, svc, "antigravity-acp")
+}
+
+// unansweredCall asks for a write, leaves its card unanswered and quits.
+func unansweredCall(t *testing.T, svc *app.Service, provider string) {
+	t.Helper()
 	work := t.TempDir()
-	v, _, err := svc.CreateSessionWith(session.NewSession{Profile: "code", Workdir: work, Model: "gemini-4-hydrogen-low", Provider: "antigravity-acp"})
+	v, _, err := svc.CreateSessionWith(session.NewSession{Profile: "code", Workdir: work, Model: "gemini-4-hydrogen-low", Provider: provider})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -262,53 +271,5 @@ func agyPath(t *testing.T, svc *app.Service, config, provider string) {
 	p = send(t, svc, v.ID, "What is the name of the file you created earlier? Reply with just the file name.")
 	if !strings.Contains(strings.ToLower(p.AnswerMD), "hello.txt") {
 		t.Errorf("after a restart: %q", p.AnswerMD)
-	}
-}
-
-// Every way UNCLI's hook can fail makes the CLI refuse the tool call, with
-// its own checks off (decision 0012): the reason it's safe to switch them off.
-func TestAntigravityHookFailsClosed(t *testing.T) {
-	if runtime.GOOS != "windows" {
-		t.Skip("the failing hooks are Windows scripts")
-	}
-	svc, _ := open(t, t.TempDir())
-	defer svc.Close()
-	installAgy(t, svc)
-	bin, ok := antigravity.NewInstaller(filepath.Join(svc.Paths.Cache, "cli", "antigravity")).Path(antigravity.PinnedVersion)
-	if !ok {
-		t.Fatal("no pinned binary")
-	}
-	failures := map[string]struct {
-		script  string
-		timeout int
-	}{
-		"crash":     {"@exit /b 1", 30},
-		"timeout":   {"@ping -n 20 127.0.0.1 >nul\r\n@echo {\"decision\":\"allow\"}", 3},
-		"not json":  {"@echo not json", 30},
-		"no answer": {"@echo {}", 30},
-	}
-	for name, f := range failures {
-		t.Run(name, func(t *testing.T) {
-			state, work := t.TempDir(), t.TempDir()
-			cfg := filepath.Join(state, "config")
-			_ = os.MkdirAll(cfg, 0o755)
-			_ = os.WriteFile(filepath.Join(cfg, "hook.cmd"), []byte(f.script+"\r\n"), 0o755)
-			hooks, _ := json.Marshal(map[string]any{"uncli": map[string]any{"PreToolUse": []any{map[string]any{
-				"matcher": "*", "hooks": []any{map[string]any{"type": "command", "command": "hook.cmd", "timeout": f.timeout}}}}}})
-			_ = os.WriteFile(filepath.Join(cfg, "hooks.json"), hooks, 0o644)
-			ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
-			defer cancel()
-			cmd := exec.CommandContext(ctx, bin, "--gemini_dir="+state, "--dangerously-skip-permissions", "--model", "gemini-4-hydrogen-low",
-				"-p", "Use your write_file tool to create made.txt in the current folder containing: x. Then reply DONE.", "--output-format", "json")
-			cmd.Dir = work
-			cmd.Env = append(os.Environ(), "AGY_CLI_DISABLE_AUTO_UPDATE=true")
-			out, _ := cmd.CombinedOutput()
-			if _, err := os.Stat(filepath.Join(work, "made.txt")); err == nil {
-				t.Errorf("the write ran past a failed hook; output: %s", out)
-			}
-			if !strings.Contains(string(out), "hook") {
-				t.Logf("output: %s", out)
-			}
-		})
 	}
 }

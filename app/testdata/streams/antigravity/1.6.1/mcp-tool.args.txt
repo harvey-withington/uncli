@@ -1,0 +1,1 @@
+--gemini_dir=C:\uncli-agy\sessions\mcp-tool --model gemini-4-hydrogen-low acp

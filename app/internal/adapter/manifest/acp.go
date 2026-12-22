@@ -30,6 +30,7 @@ import (
 //	session/cancel to stop a turn
 //	session/set_model or session/set_config_option to change the model,
 //	  when session/new offered a choice of them
+//	session/set_mode for plan mode, when the agent has one
 //
 // UNCLI offers the agent no files or terminal: it uses its own tools, and
 // UNCLI's approvals decide what runs. Any other request from the agent is
@@ -76,6 +77,28 @@ func (d *acp) setModel(model string) ([]byte, bool) {
 		return d.request(d.models.method, map[string]any{"sessionId": d.session, "modelId": model}), true
 	case d.models.method == "session/set_config_option":
 		return d.request(d.models.method, map[string]any{"sessionId": d.session, "configId": d.models.config, "value": model}), true
+	}
+	return nil, false
+}
+
+// acpModes are the agent's modes UNCLI may put a session in, by UNCLI's
+// permission mode (LaunchSpec.PermissionMode). Only plan: an agent's modes
+// that run edits or commands without asking (accept-edits, auto) would
+// leave UNCLI's approvals out.
+var acpModes = map[string]string{"plan": "plan"}
+
+// setMode is session/set_mode for the session's permission mode, when the
+// agent offers it (session/new's modes) and didn't start in it.
+func (d *acp) setMode(modes any) ([]byte, bool) {
+	want := acpModes[d.spec.PermissionMode]
+	if want == "" || d.session == "" || str(modes, "currentModeId") == want {
+		return nil, false
+	}
+	list, _ := get(modes, "availableModes").([]any)
+	for _, m := range list {
+		if str(m, "id") == want {
+			return d.request("session/set_mode", map[string]any{"sessionId": d.session, "modeId": want}), true
+		}
 	}
 	return nil, false
 }
@@ -193,6 +216,8 @@ func (d *acp) response(m rpc, raw []byte) ([]core.Event, [][]byte) {
 			return append(evs, core.NewEvent(core.EvTurnResult, core.TurnResult{IsError: true, Text: msg, DurationMS: d.elapsed()}, raw)), nil
 		case "session/set_model", "session/set_config_option":
 			return []core.Event{core.NewEvent(core.EvError, core.ErrorInfo{Message: d.a.M.Name + " didn't switch models: " + msg}, raw)}, nil
+		case "session/set_mode":
+			return []core.Event{core.NewEvent(core.EvError, core.ErrorInfo{Message: d.a.M.Name + " didn't switch to " + d.spec.PermissionMode + " mode: " + msg}, raw)}, nil
 		}
 		return nil, nil
 	}
@@ -219,6 +244,11 @@ func (d *acp) response(m rpc, raw []byte) ([]core.Event, [][]byte) {
 			evs = append(evs, core.NewEvent(core.EvError, core.ErrorInfo{Message: err.Error()}, nil))
 		}
 		params := map[string]any{"cwd": d.spec.Workdir, "mcpServers": servers}
+		if at := d.a.M.ACP.Instructions; at != "" {
+			if ins := strings.TrimSpace(d.spec.SystemPrompt + "\n\n" + d.spec.AppendPrompt); ins != "" {
+				setPath(params, at, ins)
+			}
+		}
 		if d.spec.ResumeID != "" {
 			d.loading = true
 			params["sessionId"] = d.spec.ResumeID
@@ -249,6 +279,9 @@ func (d *acp) response(m rpc, raw []byte) ([]core.Event, [][]byte) {
 			if b, ok := d.setModel(d.spec.Model); ok {
 				out = append(out, b)
 			}
+		}
+		if b, ok := d.setMode(get(res, "modes")); ok {
+			out = append(out, b)
 		}
 		if d.model == "" {
 			d.model = cur
@@ -372,9 +405,13 @@ func (d *acp) agentRequest(m rpc, raw []byte) ([]core.Event, [][]byte) {
 	t := d.tool(call)
 	req := "acp-" + idKey(m.ID)
 	d.perms[req] = acpPerm{id: m.ID, options: p.Options, toolCall: str(call, "toolCallId")}
+	// The card names the tool as the action does: an MCP tool by its
+	// server and name (mcp__<server>__<tool>), not the agent's one tool
+	// for calling them (Antigravity's call_mcp_tool).
+	act := d.a.acpAction(t)
 	return []core.Event{core.NewEvent(core.EvApprovalAsked, core.ApprovalAsked{
-		RequestID: req, Tool: t.identity(), Input: t.input, Description: firstLine(t.title), ToolUseID: str(call, "toolCallId"),
-		Action: d.a.acpAction(t),
+		RequestID: req, Tool: act.Tool, Input: t.input, Description: firstLine(t.title), ToolUseID: str(call, "toolCallId"),
+		Action: act,
 	}, raw)}, nil
 }
 
@@ -799,6 +836,20 @@ func (d *acp) mcpServers(caps any) ([]any, error) {
 		err = fmt.Errorf("%s can't be given the MCP servers %s: it doesn't take their transport", d.a.M.Name, strings.Join(skipped, ", "))
 	}
 	return out, err
+}
+
+// setPath puts v at a dotted path in m, making the objects on the way.
+func setPath(m map[string]any, path string, v any) {
+	keys := strings.Split(path, ".")
+	for _, k := range keys[:len(keys)-1] {
+		next, ok := m[k].(map[string]any)
+		if !ok {
+			next = map[string]any{}
+			m[k] = next
+		}
+		m = next
+	}
+	m[keys[len(keys)-1]] = v
 }
 
 // acpPairs is a map as ACP's [{name, value}], in name order.

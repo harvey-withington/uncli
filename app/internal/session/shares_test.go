@@ -73,7 +73,7 @@ func TestSharesOnlyWhereTheyApply(t *testing.T) {
 // on Claude Code does: its adapter can give an isolated session them.
 func TestAntigravityChatSharesTools(t *testing.T) {
 	h := newHarness(t, "single-turn")
-	caps := antigravity.New(nil, t.TempDir(), "uncli hook").Capabilities()
+	caps := antigravity.New(nil, t.TempDir()).Capabilities()
 	chat := store.Session{ProfileID: "chat"}
 	if got := h.m.shareable(chat, caps); !slices.Contains(got, profile.ShareTools) {
 		t.Errorf("shareable = %v", got)

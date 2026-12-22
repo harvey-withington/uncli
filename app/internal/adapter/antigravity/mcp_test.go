@@ -42,7 +42,7 @@ func readServers(t *testing.T, state string) map[string]map[string]any {
 // beside the user's, its hooks, and the shared conversations.
 func TestSessionMCPServers(t *testing.T) {
 	dir := t.TempDir()
-	a := New(nil, dir, "uncli hook")
+	a := New(nil, dir)
 	// The user's own server, as "agy mcp add" writes it.
 	if err := os.MkdirAll(filepath.Join(dir, "config", "projects"), 0o755); err != nil {
 		t.Fatal(err)
@@ -77,9 +77,10 @@ func TestSessionMCPServers(t *testing.T) {
 	if got["mine"]["command"] != "node" {
 		t.Errorf("the user's own server is missing: %v", got)
 	}
-	// The hooks are the session folder's, so every call still asks UNCLI.
-	if _, err := os.Stat(filepath.Join(state, "config", hooksFile)); err != nil {
-		t.Errorf("no hooks in the session's folder: %v", err)
+	// The ask rules are the shared folder's, which the session's links to,
+	// so every call still asks UNCLI.
+	if b, err := os.ReadFile(filepath.Join(state, cliData, "settings.json")); err != nil || !strings.Contains(string(b), "write_file(*)") {
+		t.Errorf("no ask rules for the session: %s %v", b, err)
 	}
 	// Conversations and the config's folders are the shared ones, so the
 	// session resumes as any other does.
@@ -148,51 +149,11 @@ func TestSessionMCPServers(t *testing.T) {
 	}
 }
 
-// MCP tool calls reach UNCLI's hook as call_mcp_tool, named by server and
-// tool as the safe list keys them, with the tool's own arguments; a
-// refusal blocks the call (recorded 1.5.23, fixture mcp-tool-hook).
-func TestMCPToolsThroughTheHook(t *testing.T) {
-	a := &Adapter{}
-	var mcp []core.ToolAction
-	for _, raw := range readHookCalls(t, "mcp-tool-hook") {
-		c, err := a.ReadHook(EventPreTool, raw)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if c.Approval.Action.Kind == core.ActMCP {
-			mcp = append(mcp, c.Approval.Action)
-			// The card names the tool, and shows what it's given, as for
-			// any CLI's MCP tool.
-			if c.Approval.Tool != c.Approval.Action.Tool || string(c.Approval.Input) != string(c.Approval.Action.Input) {
-				t.Errorf("approval = %+v", c.Approval)
-			}
-		}
-	}
-	if len(mcp) != 2 || mcp[0].Tool != "mcp__notes__read_note" || mcp[1].Tool != "mcp__notes__delete_note" {
-		t.Fatalf("mcp calls = %+v", mcp)
-	}
-	if string(mcp[0].Input) != `{"name":"groceries"}` {
-		t.Errorf("input = %s", mcp[0].Input)
-	}
-	fin := of[core.ToolFinished](t, parseFixture(t, "mcp-tool-hook"), core.EvToolFinished)
-	var outs []string
-	for _, f := range fin {
-		if f.Denied {
-			outs = append(outs, "denied")
-		} else if strings.HasPrefix(f.Output, "ok: ") {
-			outs = append(outs, f.Output)
-		}
-	}
-	if strings.Join(outs, ",") != "ok: read_note,denied" {
-		t.Errorf("finished = %v", outs)
-	}
-}
-
 // The user's servers a session is given are reported, and those a host's
 // server replaces are left out of its config; the rest stay.
 func TestReplacedMCPServers(t *testing.T) {
 	dir := t.TempDir()
-	a := New(nil, dir, "uncli hook")
+	a := New(nil, dir)
 	if err := os.MkdirAll(filepath.Join(dir, "config"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -233,7 +194,7 @@ func TestReplacedMCPServers(t *testing.T) {
 // (decision 0048).
 func TestSignedInMCPServers(t *testing.T) {
 	dir := t.TempDir()
-	a := New(nil, dir, "uncli hook")
+	a := New(nil, dir)
 	const board = "http://bruv:9870/repos/v/mcp"
 	user := `{"mcpServers":{
 		"bruv":{"serverUrl":"` + board + `"},

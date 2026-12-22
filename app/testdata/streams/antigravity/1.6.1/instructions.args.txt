@@ -1,0 +1,1 @@
+--gemini_dir=C:\uncli-agy --model gemini-4-hydrogen-low acp

@@ -92,7 +92,28 @@ never ran `git status`.
 
 The import transcript (`../transcripts/claude/2.1.352`) is a conversation as the CLI saved it: a write, a question, `/compact`, one more turn.
 
+## antigravity/1.6.1
+
+Recorded with the Antigravity CLI (`agy`) 1.6.1 on Windows on 2026-12-22, over ACP (`agy --gemini_dir=C:\uncli-agy --model gemini-4-hydrogen-low acp`, decision 0050), by `go run ./cmd/uncli-record -cli antigravity -version 1.6.1`. The recorder doesn't replay an older version's fixtures: it runs the fixtures `agyFixtures` in `cmd/uncli-record/agy.go` defines, through the built-in adapter (its command, state folders and the ask rules in `antigravity-cli/settings.json`) and UNCLI's own ACP driver, which sends each turn once the last one has ended and answers each `session/request_permission` (allowing all but the tools the fixture denies). Each `.jsonl` is everything agy printed; `.in.jsonl` is everything the driver wrote, which the adapter's tests check it still writes, line for line; `.args.txt` is agy's arguments. The work folder held a `note.txt` saying "The colour is teal."
+
+session/new reports the account's default model (`currentModelId: gemini-4-neon-high`) whatever `--model` says, so the driver's `session/set_model` is what picks the model (a `config_option_update` follows). Every tool call the ask rules cover (`read_file`, `write_file`, `run_command`, `call_mcp_tool`, and the URLs it reads) comes as `session/request_permission` with the call as a `tool_call` (`name`, `args`, `rawInput`, `kind`, `title`) and options `allow` (`allow_once`) and `deny` (`reject_once`); `list_dir`, `grep_search` and `search_web` don't ask.
+
+| Fixture | What it shows |
+| --- | --- |
+| `tools-allow` | `read_file` (`Path`), `write_file` and `run_command` (`CommandLine`, PowerShell), each asked about and allowed, as `tool_call` (`pending`, then `in_progress`) and `tool_call_update`s to `completed`; `usage_update`s, and the prompt's result with `usage` (`inputTokens`, `outputTokens`, `cachedReadTokens`, `cachedWriteTokens`, `thoughtTokens`) |
+| `tools-deny` | A refused `run_command`: its `tool_call_update` ends `failed`, and the agent says it was denied |
+| `mcp-tool` | The notes server (`../../claude/mcp-notes.mjs`) in the session's own state folder's `config/mcp_config.json` (decision 0045; session/new names no servers): the CLI reads each tool's schema (`read_file` of `antigravity-cli\mcp\<server>\<tool>.json`, asked about too), then calls it as `call_mcp_tool` (`ServerName`, `ToolName`, `Arguments`) with `kind: "execute"`; `delete_note` is refused |
+| `multi-turn` | Two prompts in one session |
+| `resume` | `session/load` of `multi-turn`'s session: the CLI replays it (`user_message_chunk`, `agent_message_chunk`) before its answer, then remembers the number |
+| `instructions` | The session's instructions in session/new's `_meta.antigravity.systemPrompt.append`; the answer ends with them |
+| `plan` | `session/set_mode` to `plan` (the CLI ignores `--mode` over ACP; session/new reports `default`), then `current_mode_update`; the CLI writes its plan as `implementation_plan.md` in its brain folder (`write_file` with `ArtifactMetadata`, asked about), not in the workspace |
+| `subagent` | `invoke_subagent` as a tool call of its own (`kind: "other"`, not asked about); the sub-agent's `read_file` asks as the session's own call, with nothing linking it to the sub-agent |
+| `cancel` | `session/cancel` after three chunks: the prompt's result has `stopReason: "cancelled"` |
+| `error-bad-model` | An unknown model: `session/set_model` fails (`-32602`, `Unknown model ID: no-such-model`), and the turn runs on the default |
+
 ## antigravity/1.5.23
+
+The hook protocol's fixtures: the built-in provider used it until it moved to ACP (decision 0050), and a provider plugin can still use it (`app/testdata/providers/antigravity`).
 
 Recorded with the Antigravity CLI (`agy`) 1.5.23 on Windows on 2026-12-03 (`mcp-tool-hook` on 2026-12-18), on Gemini 4 Hydrogen (Low) (`--model gemini-4-hydrogen-low`; the account's Gemini 3.8 models were gone that day, for 1.5.19 too), with `--gemini_dir=C:\uncli-agy` (decision 0012), by `go run ./cmd/uncli-record -cli antigravity`, which replays each fixture's `.args.txt` and `.in.jsonl` and answers the hook as UNCLI does. Turns are `{"event":"user","message":{"content":"…"}}` lines; each is sent after the previous turn's `result`. `<name>.hook.jsonl` holds what the `PreToolUse` hook was sent for each tool call, one JSON object a line. The work folder held a `note.txt` saying "The colour is teal."
 

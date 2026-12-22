@@ -207,7 +207,7 @@ func NewWith(paths Paths, emit Emitter, opts Options) (*Service, error) {
 	s := &Service{Paths: paths, Store: db, Profiles: set, Installer: inst, Adapter: claude.New(inst).WithSkills(filepath.Join(paths.Cache, "skills", "claude")).WithConfigDir(opts.CLIConfigDir), emit: emit, embedded: opts.Embedded}
 	s.life, s.endLife = context.WithCancel(context.Background())
 	agyInst := antigravity.NewInstaller(filepath.Join(paths.Cache, "cli", "antigravity"))
-	agy := antigravity.New(agyInst, filepath.Join(paths.Config, "agy"), hookCmd)
+	agy := antigravity.New(agyInst, filepath.Join(paths.Config, "agy"))
 	s.clis = []*cliProvider{
 		{adapter: s.Adapter, installer: inst, binEnv: "UNCLI_CLAUDE_BIN"},
 		{adapter: agy, installer: agyInst, binEnv: "UNCLI_AGY_BIN"},

@@ -1,0 +1,105 @@
+# The Antigravity CLI over ACP (decision 0050), as data for UNCLI's ACP
+# driver (internal/adapter/manifest/acp.go): its tools' kinds and fields and
+# where its usage is. The rest is this package's Go: the installer, the
+# state folders, the ask rules and the MCP servers. A copy of it as a
+# provider plugin is kept with the tests (testdata/providers/antigravity-acp),
+# and a test requires the two to read every fixture alike.
+id: antigravity-acp
+name: Antigravity CLI (ACP)
+agent: Antigravity
+account: Google
+signin: elsewhere
+protocol: acp
+
+install:
+  pinned: 1.6.1
+  binary: agy
+  builds:
+    1.6.1:
+      windows/amd64:
+        url: https://storage.googleapis.com/antigravity-public/antigravity-cli/1.6.1-5833254750781440/windows-x64/cli_windows_x64.exe
+        sha512: 1bc7d46da13a31c3520b108b31409274403a8dcb54266cd72e83e7415d5803d2542364e1880f0ddb51aa8de537a6e989bc4f0265a854c127e3ef2d5cfa31c410
+  latest:
+    url: https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/{platform}.json
+    platforms: {windows/amd64: windows_amd64, windows/arm64: windows_arm64, darwin/arm64: darwin_arm64, linux/amd64: linux_amd64}
+    version: version
+    binary: url
+    sha512: sha512
+
+# Every process: the pinned binary never updates itself.
+env:
+  AGY_CLI_DISABLE_AUTO_UPDATE: "true"
+
+state: true
+statePaths: ["{state}/antigravity-cli"]
+
+launch:
+  args: ["--gemini_dir={state}"]
+  model: ["--model", "{model}"]
+  tail: ["acp"]
+
+# Signed in when the model list comes back; the list is the account's models.
+status:
+  args: ["--gemini_dir={state}", "models"]
+  login: ["--gemini_dir={state}"]
+  method: Google
+models:
+  line: '^([^\s:]+)\t(.+)$'
+
+capabilities:
+  usageReporting: true
+  thinkingEvents: true
+
+tools:
+  shell: {dialect: {windows: powershell, other: bash}}
+  kinds:
+    run_command: shell
+    read_file: read
+    view_file: read
+    command_status: read
+    read_resource: read
+    list_dir: search
+    grep_search: search
+    find_by_name: search
+    list_resources: search
+    write_file: write
+    write_to_file: write
+    replace_file_content: edit
+    multi_replace_file_content: edit
+    edit_file: edit
+    sed_file: edit
+    notebook_edit: edit
+    read_url_content: web
+    search_web: web
+    call_mcp_tool: mcp
+    ask_question: question
+    ask_permission: question
+    ask_custom_permission: question
+    invoke_subagent: agent
+    define_subagent: agent
+    manage_subagents: agent
+    browser_subagent: agent
+    send_message: internal
+    wait: internal
+    wait_5_seconds: internal
+    finish: internal
+    manage_task: internal
+    manage_inbox: internal
+    list_permissions: internal
+    update_steps: internal
+  command: [CommandLine]
+  path: [AbsolutePath, TargetFile, File, FilePath, Path, DirectoryPath, SearchPath, SearchDirectory]
+  mcp: {server: [ServerName, Server], tool: [ToolName, Tool, Name], args: [Arguments]}
+  summary: [toolSummary, CommandLine, AbsolutePath, TargetFile, Path, Url, query]
+  touched: {write_file: write, replace_file_content: edit, multi_replace_file_content: edit, edit_file: edit}
+
+# Each turn's usage comes in its prompt's result.
+acp:
+  usage:
+    input: usage.inputTokens
+    output: usage.outputTokens
+    cacheRead: usage.cachedReadTokens
+    cacheWrite: usage.cachedWriteTokens
+  # The session's instructions, appended to the CLI's own system prompt
+  # (initialize's _meta.antigravity.systemPrompt.append: true, 1.6.1).
+  instructions: _meta.antigravity.systemPrompt.append

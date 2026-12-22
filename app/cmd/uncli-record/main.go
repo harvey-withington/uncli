@@ -1,6 +1,7 @@
 // Command uncli-record records a CLI's stream fixtures again for another
 // version, from the fixtures of the version pinned now (Claude Code here;
-// Antigravity, with -cli antigravity, in agy.go): each
+// Antigravity, with -cli antigravity, records the fixtures agy.go defines,
+// over ACP): each
 // fixture's arguments (<name>.args.txt) and what UNCLI wrote to it
 // (<name>.in.jsonl) are replayed against the new CLI, and what it prints
 // becomes the new <name>.jsonl. Moving to a new CLI version records with
@@ -72,7 +73,10 @@ func main() {
 	if *from == "" {
 		*from = pinned
 	}
-	if *version == "" || *version == *from {
+	// Antigravity's fixtures are defined in agy.go, not replayed from a
+	// version's (ACP, decision 0050), so its pinned version can be
+	// recorded again.
+	if *version == "" || *version == *from && *cli != "antigravity" {
 		fmt.Fprintln(os.Stderr, "give -version, a version other than the one recorded already")
 		os.Exit(2)
 	}

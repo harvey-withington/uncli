@@ -16,6 +16,19 @@ import (
 	"github.com/harvey-withington/uncli/app/internal/core"
 )
 
+// The Antigravity CLI 1.5.23 as a hook-gated plugin: the manifest the
+// lines engine is checked with (decision 0013).
+const agyManifest = "../../../testdata/providers/antigravity"
+
+func agyPlugin(t *testing.T) *Adapter {
+	t.Helper()
+	m, _, err := Load(agyManifest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return New(m, nil, t.TempDir(), `"C:\Program Files\UNCLI\uncli.exe" hook`)
+}
+
 func agyText(t *testing.T) string {
 	t.Helper()
 	b, err := os.ReadFile(filepath.Join(agyManifest, File))
@@ -70,7 +83,7 @@ func TestManifestChecks(t *testing.T) {
 
 // A plugin the user hasn't enabled (as it is now) never starts its CLI.
 func TestNotAllowedNeverStarts(t *testing.T) {
-	_, man := pair(t)
+	man := agyPlugin(t)
 	man.Allowed = func() error { return os.ErrPermission }
 	if _, err := man.BuildCommand("agy.exe", core.LaunchSpec{Approvals: true}); err == nil {
 		t.Fatal("started while not allowed")

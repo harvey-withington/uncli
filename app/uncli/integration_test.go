@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/harvey-withington/uncli/app/internal/adapter/antigravity"
 	"github.com/harvey-withington/uncli/app/internal/app"
 	"github.com/harvey-withington/uncli/app/internal/session"
 )
@@ -238,7 +239,11 @@ func turn(t *testing.T, c *Core, id, text string) (string, []session.Approval) {
 	if err != nil || len(pages) == 0 {
 		t.Fatalf("pages: %v", err)
 	}
-	return pages[len(pages)-1].AnswerMD, asked
+	last := pages[len(pages)-1]
+	if last.AnswerMD == "" {
+		t.Logf("no answer: page %s, error %q, trace %+v", last.Status, last.Error, last.Trace)
+	}
+	return last.AnswerMD, asked
 }
 
 // The host decides approvals for its own tools (HostToolPolicy), seeing
@@ -429,18 +434,18 @@ func TestHostToolsLoadedUpFront(t *testing.T) {
 // own (the CLI reads them from its state folder, so each such session runs
 // with a folder of its own): two sessions call the host's tool, each with
 // its own token, and the host's refusal of a write keeps it from running
-// (the call goes through UNCLI's hook). Against the real CLI, with the
+// (the CLI asks UNCLI about the call, decision 0050). Against the real CLI, with the
 // machine's Google sign-in; three short turns.
 func TestHostMCPServersReachAntigravity(t *testing.T) {
 	def, err := app.DefaultPaths()
 	if err != nil {
 		t.Fatal(err)
 	}
-	bins, _ := filepath.Glob(filepath.Join(def.Cache, "cli", "antigravity", "*", "agy.exe"))
-	if len(bins) == 0 {
-		t.Skip("no downloaded Antigravity CLI in the app's cache")
+	bin := filepath.Join(def.Cache, "cli", "antigravity", antigravity.PinnedVersion, "agy.exe")
+	if _, err := os.Stat(bin); err != nil {
+		t.Skip("no downloaded Antigravity CLI " + antigravity.PinnedVersion + " in the app's cache")
 	}
-	t.Setenv("UNCLI_AGY_BIN", bins[len(bins)-1])
+	t.Setenv("UNCLI_AGY_BIN", bin)
 
 	b := &board{}
 	srv := httptest.NewServer(b)

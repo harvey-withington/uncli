@@ -1,0 +1,4 @@
+{"id":1,"jsonrpc":"2.0","method":"initialize","params":{"clientCapabilities":{"fs":{"readTextFile":false,"writeTextFile":false},"terminal":false},"clientInfo":{"name":"uncli","version":"1"},"protocolVersion":1}}
+{"id":2,"jsonrpc":"2.0","method":"session/new","params":{"cwd":"C:\\uncli-spike","mcpServers":[]}}
+{"id":3,"jsonrpc":"2.0","method":"session/set_model","params":{"modelId":"no-such-model","sessionId":"40788a4e-e0a7-4565-b366-5ec90defaadc"}}
+{"id":4,"jsonrpc":"2.0","method":"session/prompt","params":{"prompt":[{"text":"Reply OK.","type":"text"}],"sessionId":"40788a4e-e0a7-4565-b366-5ec90defaadc"}}

@@ -16,13 +16,21 @@ import (
 	"github.com/harvey-withington/uncli/app/config"
 	"github.com/harvey-withington/uncli/app/internal/adapter/antigravity"
 	"github.com/harvey-withington/uncli/app/internal/adapter/claude"
+	"github.com/harvey-withington/uncli/app/internal/adapter/manifest"
 	"github.com/harvey-withington/uncli/app/internal/core"
 	"github.com/harvey-withington/uncli/app/internal/hook"
 	"github.com/harvey-withington/uncli/app/internal/profile"
 	"github.com/harvey-withington/uncli/app/internal/store"
 )
 
-const agyFixtures = "../../testdata/streams/antigravity/" + antigravity.PinnedVersion
+// The hook path, through the Antigravity CLI 1.5.23 as a hook-gated
+// provider plugin (decision 0013): UNCLI's own Antigravity adapter speaks
+// ACP since 1.6.1 (decision 0050), and plugins still ask through hooks.
+const (
+	agyFixtures = "../../testdata/streams/antigravity/1.5.23"
+	agyManifest = "../../testdata/providers/antigravity"
+	agyPlugin   = "antigravity-manifest"
+)
 
 // agyHarness runs an Antigravity session on the fake runtime with the real
 // hook server. Its one turn is the recorded tools-hook-allow stream cut
@@ -36,6 +44,18 @@ type agyHarness struct {
 }
 
 func newAgyHarness(t *testing.T, profileID string) *agyHarness {
+	t.Helper()
+	return agyHarnessOf(t, profileID, false)
+}
+
+// newBuiltinAgyHarness is the same session on UNCLI's own Antigravity
+// adapter (ACP), for what's its own: UNCLI signing in to its MCP servers.
+func newBuiltinAgyHarness(t *testing.T, profileID string) *agyHarness {
+	t.Helper()
+	return agyHarnessOf(t, profileID, true)
+}
+
+func agyHarnessOf(t *testing.T, profileID string, builtin bool) *agyHarness {
 	t.Helper()
 	dir := t.TempDir()
 	db, err := store.Open(filepath.Join(dir, "uncli.db"))
@@ -67,7 +87,15 @@ func newAgyHarness(t *testing.T, profileID string) *agyHarness {
 	t.Cleanup(func() { hooks.Close() })
 	rt := &fakeRuntime{turns: [][]byte{turn.Bytes()}}
 	sink := &recSink{}
-	agy := antigravity.New(nil, filepath.Join(dir, "agy"), "uncli hook")
+	man, _, err := manifest.Load(agyManifest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var agy core.Adapter = manifest.New(man, nil, filepath.Join(dir, "agy"), "uncli hook")
+	provider := agyPlugin
+	if builtin {
+		agy, provider = antigravity.New(nil, filepath.Join(dir, "agy")), "antigravity"
+	}
 	m, err := NewManager(Deps{
 		Store: db, Adapter: claude.New(nil), Others: []core.Adapter{agy}, Hooks: hooks, Runtime: rt, Profiles: set, Sink: sink,
 		ScratchDir: filepath.Join(dir, "scratch"),
@@ -82,7 +110,7 @@ func newAgyHarness(t *testing.T, profileID string) *agyHarness {
 	for _, l := range strings.Split(strings.TrimSpace(string(raw)), "\n") {
 		h.calls = append(h.calls, json.RawMessage(l))
 	}
-	v, err := m.CreateWith(NewSession{Profile: profileID, Workdir: `C:\uncli-spike`, Provider: "antigravity"})
+	v, err := m.CreateWith(NewSession{Profile: profileID, Workdir: `C:\uncli-spike`, Provider: provider})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -184,7 +212,7 @@ func TestHookStartsTheCLIGated(t *testing.T) {
 	h := newAgyHarness(t, "code")
 	h.start()
 	cmd := h.rt.starts[0]
-	if cmd.Path != "antigravity.exe" || !slices.Contains(cmd.Args, "--dangerously-skip-permissions") {
+	if cmd.Path != agyPlugin+".exe" || !slices.Contains(cmd.Args, "--dangerously-skip-permissions") {
 		t.Errorf("command = %+v", cmd)
 	}
 	if cmd.Env[hook.AddrEnv] == "" || cmd.Env[hook.TokenEnv] == "" {
@@ -202,7 +230,7 @@ func TestRetiredModelIsDropped(t *testing.T) {
 	h := newAgyHarness(t, "code")
 	listed := []core.ModelInfo{{Value: "gemini-4-neon-low", DisplayName: "Gemini 4 Neon (Low)"}}
 	h.m.d.ListedModels = func(p string) []core.ModelInfo {
-		if p != "antigravity" {
+		if p != agyPlugin {
 			t.Errorf("listed models of %q", p)
 		}
 		return listed
@@ -237,7 +265,7 @@ func TestHookAskedOnACard(t *testing.T) {
 		t.Fatal(err)
 	}
 	h.start()
-	res := h.ask(0, antigravity.EventPreTool, h.call("write_file"))
+	res := h.ask(0, "pre-tool", h.call("write_file"))
 	v := h.until(func(v View) bool { return len(v.Approvals) == 1 }, "no card")
 	a := v.Approvals[0]
 	if a.Tool != "write_file" || a.Action.Path != `C:\uncli-spike\colour.txt` || !strings.HasSuffix(a.ToolUseID, ":"+h.step("write_file")) {
@@ -268,7 +296,7 @@ func TestHookDeniedOnACard(t *testing.T) {
 		t.Fatal(err)
 	}
 	h.start()
-	res := h.ask(0, antigravity.EventPreTool, h.call("write_file"))
+	res := h.ask(0, "pre-tool", h.call("write_file"))
 	v := h.until(func(v View) bool { return len(v.Approvals) == 1 }, "no card")
 	if err := h.m.Answer(h.id, v.Approvals[0].RequestID, Deny, ""); err != nil {
 		t.Fatal(err)
@@ -288,7 +316,7 @@ func TestHookSafeRunsUnasked(t *testing.T) {
 	}
 	h.start()
 	for _, call := range []json.RawMessage{h.call("read_file"), h.call("run_command"), h.stepsCall()} {
-		out, code := wait(t, h.ask(0, antigravity.EventPreTool, call))
+		out, code := wait(t, h.ask(0, "pre-tool", call))
 		if code != "0" || out != `{"decision":"allow"}` {
 			t.Errorf("hook printed %q, exit %s", out, code)
 		}
@@ -306,7 +334,7 @@ func TestHookReleasedWhenStopped(t *testing.T) {
 		t.Fatal(err)
 	}
 	h.start()
-	res := h.ask(0, antigravity.EventPreTool, h.call("write_file"))
+	res := h.ask(0, "pre-tool", h.call("write_file"))
 	h.until(func(v View) bool { return len(v.Approvals) == 1 }, "no card")
 	if err := h.m.Interrupt(h.id); err != nil {
 		t.Fatal(err)
@@ -314,7 +342,7 @@ func TestHookReleasedWhenStopped(t *testing.T) {
 	if out, _ := wait(t, res); !strings.Contains(out, `"decision":"deny"`) {
 		t.Errorf("hook printed %q", out)
 	}
-	if out, code := wait(t, h.ask(0, antigravity.EventPreTool, h.call("read_file"))); code != "1" || out != "" {
+	if out, code := wait(t, h.ask(0, "pre-tool", h.call("read_file"))); code != "1" || out != "" {
 		t.Errorf("after stopping: %q, exit %s", out, code)
 	}
 }
@@ -325,7 +353,7 @@ func TestHookGivesInstructions(t *testing.T) {
 	h := newAgyHarness(t, "chat")
 	h.start()
 	p, _ := h.m.d.Profiles.Profile("chat")
-	out, code := wait(t, h.ask(0, antigravity.EventPreInvocation, []byte(`{"conversationId":"x","invocationNum":0}`)))
+	out, code := wait(t, h.ask(0, "pre-invocation", []byte(`{"conversationId":"x","invocationNum":0}`)))
 	if code != "0" {
 		t.Fatalf("exit %s", code)
 	}

@@ -454,3 +454,36 @@ func TestACPModelSwitch(t *testing.T) {
 		t.Error("switch sent to an agent that offered no models")
 	}
 }
+
+// A manifest's acp.instructions puts the session's instructions (the
+// profile's prompt, then UNCLI's) at its path in session/new; without one,
+// or with no instructions, nothing is added.
+func TestACPInstructions(t *testing.T) {
+	newSession := func(at string, spec core.LaunchSpec) map[string]any {
+		a := grokAdapter(t)
+		a.M.ACP.Instructions = at
+		spec.Workdir = `C:\uncli-spike`
+		d := a.NewDriver(spec)
+		d.Start()
+		_, out := d.Feed([]byte(readLines(t, filepath.Join(grokStreams, "tools-allow.jsonl"))[0]))
+		for _, l := range out {
+			var m map[string]any
+			_ = json.Unmarshal(l, &m)
+			if m["method"] == "session/new" {
+				return m["params"].(map[string]any)
+			}
+		}
+		t.Fatal("no session/new")
+		return nil
+	}
+	p := newSession("_meta.agent.systemPrompt.append", core.LaunchSpec{SystemPrompt: "Be brief.", AppendPrompt: "UNCLI's own."})
+	if got := get(p, "_meta.agent.systemPrompt.append"); got != "Be brief.\n\nUNCLI's own." {
+		t.Errorf("instructions = %v (params %v)", got, p)
+	}
+	if p := newSession("_meta.agent.systemPrompt.append", core.LaunchSpec{}); p["_meta"] != nil {
+		t.Errorf("no instructions, yet _meta = %v", p["_meta"])
+	}
+	if p := newSession("", core.LaunchSpec{AppendPrompt: "x"}); p["_meta"] != nil {
+		t.Errorf("no path, yet _meta = %v", p["_meta"])
+	}
+}

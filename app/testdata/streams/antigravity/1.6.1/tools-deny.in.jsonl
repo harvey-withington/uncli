@@ -1,0 +1,5 @@
+{"id":1,"jsonrpc":"2.0","method":"initialize","params":{"clientCapabilities":{"fs":{"readTextFile":false,"writeTextFile":false},"terminal":false},"clientInfo":{"name":"uncli","version":"1"},"protocolVersion":1}}
+{"id":2,"jsonrpc":"2.0","method":"session/new","params":{"cwd":"C:\\uncli-spike","mcpServers":[]}}
+{"id":3,"jsonrpc":"2.0","method":"session/set_model","params":{"modelId":"gemini-4-hydrogen-low","sessionId":"a0971189-a3cb-4319-867e-9b27a2fcb9fe"}}
+{"id":4,"jsonrpc":"2.0","method":"session/prompt","params":{"prompt":[{"text":"Run the shell command: Get-Date . Reply with its output.","type":"text"}],"sessionId":"a0971189-a3cb-4319-867e-9b27a2fcb9fe"}}
+{"id":"1","jsonrpc":"2.0","result":{"outcome":{"optionId":"deny","outcome":"selected"}}}

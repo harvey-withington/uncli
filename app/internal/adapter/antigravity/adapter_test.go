@@ -18,76 +18,57 @@ import (
 
 func TestBuildCommand(t *testing.T) {
 	dir := t.TempDir()
-	a := New(nil, dir, `C:\Program Files\UNCLI\uncli.exe --hook`)
-	cmd, err := a.BuildCommand("agy.exe", core.LaunchSpec{Approvals: true, ResumeID: "abc", Model: "gemini-3.8-flash-low",
-		Env: map[string]string{"UNCLI_HOOK_TOKEN": "t"}})
+	a := New(nil, dir)
+	cmd, err := a.BuildCommand("agy.exe", core.LaunchSpec{Approvals: true, ResumeID: "abc", Model: "gemini-4-hydrogen-low", Effort: "high",
+		Env: map[string]string{"X": "1"}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"--gemini_dir=" + dir, "--input-format", "stream-json", "--output-format", "stream-json",
-		"--dangerously-skip-permissions", "--conversation", "abc", "--model", "gemini-3.8-flash-low"}
+	// Options before the subcommand; nothing that approves by itself.
+	want := []string{"--gemini_dir=" + dir, "--model", "gemini-4-hydrogen-low", "--effort", "high", "acp"}
 	if !slices.Equal(cmd.Args, want) {
 		t.Errorf("args = %q", cmd.Args)
 	}
-	if cmd.Env["AGY_CLI_DISABLE_AUTO_UPDATE"] != "true" || cmd.Env["UNCLI_HOOK_TOKEN"] != "t" {
+	if cmd.Env["AGY_CLI_DISABLE_AUTO_UPDATE"] != "true" || cmd.Env["X"] != "1" {
 		t.Errorf("env = %v", cmd.Env)
 	}
-
-	// The hook is in place before the CLI's own checks are switched off.
-	hooks, err := os.ReadFile(filepath.Join(dir, "config", "hooks.json"))
-	if err != nil {
+	// An older UNCLI's hooks are gone: their command is, and a failing
+	// hook lets a call through.
+	old := filepath.Join(dir, "config", hooksFile)
+	_ = os.MkdirAll(filepath.Dir(old), 0o755)
+	_ = os.WriteFile(old, []byte(`{"uncli":{}}`), 0o644)
+	if _, err := a.BuildCommand("agy.exe", core.LaunchSpec{}); err != nil {
 		t.Fatal(err)
 	}
-	var h map[string]map[string]json.RawMessage
-	if err := json.Unmarshal(hooks, &h); err != nil || h["uncli"]["PreToolUse"] == nil || h["uncli"]["PreInvocation"] == nil {
-		t.Fatalf("hooks.json = %s (%v)", hooks, err)
+	if _, err := os.Stat(old); err == nil {
+		t.Error("the old hooks.json is still there")
 	}
-	var pre []struct {
-		Matcher string `json:"matcher"`
-		Hooks   []struct {
-			Command string `json:"command"`
-			Timeout int    `json:"timeout"`
-		} `json:"hooks"`
+	// The ask rules are in place before the CLI starts, beside what the
+	// CLI keeps there itself.
+	path := filepath.Join(dir, cliData, "settings.json")
+	if err := os.WriteFile(path, []byte(`{"theme":"dark","permissions":{"allow":["command(git status)"],"ask":[]}}`), 0o644); err != nil {
+		t.Fatal(err)
 	}
-	_ = json.Unmarshal(h["uncli"]["PreToolUse"], &pre)
-	if len(pre) != 1 || pre[0].Matcher != "*" || len(pre[0].Hooks) != 1 || pre[0].Hooks[0].Timeout != HookTimeout {
-		t.Errorf("the tool hook doesn't match every tool: %s", h["uncli"]["PreToolUse"])
+	if _, err := a.BuildCommand("agy.exe", core.LaunchSpec{}); err != nil {
+		t.Fatal(err)
 	}
-	// The command line reaches the hook through the environment, so a path
-	// with spaces survives the CLI's quoting (recorded 1.3.1).
-	if cmd.Env[HookCmdEnv] != `C:\Program Files\UNCLI\uncli.exe --hook` || !strings.Contains(pre[0].Hooks[0].Command, HookCmdEnv) {
-		t.Errorf("hook command = %q, env %q", pre[0].Hooks[0].Command, cmd.Env[HookCmdEnv])
+	var settings struct {
+		Theme       string
+		Permissions struct{ Allow, Ask []string }
 	}
-
-	// Without approvals the CLI keeps its own checks, which deny headless.
-	cmd, _ = a.BuildCommand("agy.exe", core.LaunchSpec{})
-	if slices.Contains(cmd.Args, "--dangerously-skip-permissions") {
-		t.Errorf("args = %q", cmd.Args)
+	b, _ := os.ReadFile(path)
+	if err := json.Unmarshal(b, &settings); err != nil {
+		t.Fatal(err)
 	}
-	// Approvals without a hook to give them is refused.
-	if _, err := New(nil, t.TempDir(), "").BuildCommand("agy.exe", core.LaunchSpec{Approvals: true}); err == nil {
-		t.Error("approvals with no hook were allowed")
+	if settings.Theme != "dark" || !slices.Equal(settings.Permissions.Ask, askRules) || len(settings.Permissions.Allow) != 1 {
+		t.Errorf("settings.json = %s", b)
 	}
-}
-
-func TestAnswerHook(t *testing.T) {
-	a := &Adapter{}
-	tool := core.HookCall{Kind: core.HookTool}
-	if b, _ := a.AnswerHook(tool, core.HookAnswer{Allow: true}); string(b) != `{"decision":"allow"}` {
-		t.Errorf("allow = %s", b)
+	c := a.Capabilities()
+	if !c.Approvals || c.HookApprovals || !c.Interrupt || !c.Resume || !c.MCPOwnAuth || !c.SharedTools || !c.HostTools {
+		t.Errorf("capabilities = %+v", c)
 	}
-	if b, _ := a.AnswerHook(tool, core.HookAnswer{Reason: "no"}); string(b) != `{"decision":"deny","reason":"no"}` {
-		t.Errorf("deny = %s", b)
-	}
-	ins := core.HookCall{Kind: core.HookInstructions}
-	if b, _ := a.AnswerHook(ins, core.HookAnswer{Instructions: "Be brief."}); string(b) != `{"injectSteps":[{"ephemeralMessage":"Be brief."}]}` {
-		t.Errorf("instructions = %s", b)
-	}
-	if b, _ := a.AnswerHook(ins, core.HookAnswer{}); string(b) != `{}` {
-		t.Errorf("no instructions = %s", b)
-	}
-	if _, err := a.ReadHook(EventPreTool, []byte(`{"toolCall":{}}`)); err == nil {
-		t.Error("a call naming no tool was read")
+	if a.NewDriver(core.LaunchSpec{}) == nil {
+		t.Error("no ACP driver")
 	}
 }
 
@@ -99,39 +80,6 @@ func TestParseModels(t *testing.T) {
 	}
 	if info, _ := (&Adapter{}).ParseAuthStatus([]byte("error: not signed in")); info.LoggedIn {
 		t.Error("signed in without models")
-	}
-}
-
-func TestEncodeTurn(t *testing.T) {
-	b, err := (&Adapter{}).EncodeTurn(core.UserTurn{Text: "hi", Directives: "Be brief."})
-	if err != nil || string(b) != `{"event":"user","message":{"content":"Be brief.\n\nhi"}}`+"\n" {
-		t.Errorf("turn = %s (%v)", b, err)
-	}
-	// Files are saved in the state folder and listed after the question,
-	// for the model to read with its own tool (recorded 1.5.23).
-	dir := t.TempDir()
-	a := &Adapter{StateDir: dir}
-	img := core.Attachment{Name: `C:\pics\red pic.png`, MediaType: "image/png", Data: []byte("png")}
-	b, err = a.EncodeTurn(core.UserTurn{Text: "What colour?", Attachments: []core.Attachment{img, img}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	var line struct {
-		Message struct {
-			Content string `json:"content"`
-		} `json:"message"`
-	}
-	_ = json.Unmarshal(b, &line)
-	saved, _ := filepath.Glob(filepath.Join(dir, "attachments", "*-red pic.png"))
-	if len(saved) != 1 {
-		t.Fatalf("saved %v", saved)
-	}
-	if got, _ := os.ReadFile(saved[0]); string(got) != "png" {
-		t.Errorf("saved %q", got)
-	}
-	want := "What colour?\n\n[Attached files, on this computer: read each one before you answer.]\n- " + saved[0] + "\n- " + saved[0]
-	if line.Message.Content != want {
-		t.Errorf("content = %q", line.Message.Content)
 	}
 }
 

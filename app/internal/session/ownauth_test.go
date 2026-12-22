@@ -19,7 +19,7 @@ import (
 // the token; the CLI is then launched with it, so the next message starts
 // it again; Sign out forgets it, everywhere.
 func TestUNCLISignsInForTheCLI(t *testing.T) {
-	h := newAgyHarness(t, "code")
+	h := newBuiltinAgyHarness(t, "code")
 	srv := mcpauthtest.New(t)
 	state := filepath.Join(h.dir, "agy")
 	if err := os.MkdirAll(filepath.Join(state, "config"), 0o755); err != nil {
@@ -104,7 +104,7 @@ func TestUNCLISignsInForTheCLI(t *testing.T) {
 
 // Turned off, a server is left out of the CLI's next launch and shown off.
 func TestUNCLIKeepsServersOff(t *testing.T) {
-	h := newAgyHarness(t, "code")
+	h := newBuiltinAgyHarness(t, "code")
 	state := filepath.Join(h.dir, "agy")
 	if err := os.MkdirAll(filepath.Join(state, "config"), 0o755); err != nil {
 		t.Fatal(err)
@@ -138,7 +138,7 @@ func TestUNCLIKeepsServersOff(t *testing.T) {
 
 // Shown, a session lists its servers before its CLI has started.
 func TestUNCLIListsBeforeTheCLIStarts(t *testing.T) {
-	h := newAgyHarness(t, "code")
+	h := newBuiltinAgyHarness(t, "code")
 	srv := mcpauthtest.New(t)
 	state := filepath.Join(h.dir, "agy")
 	if err := os.MkdirAll(filepath.Join(state, "config"), 0o755); err != nil {

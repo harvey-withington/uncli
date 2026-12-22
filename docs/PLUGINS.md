@@ -323,6 +323,10 @@ acp:
     output: _meta.usage.outputTokens
     cost: _meta.usage.costUsdTicks
     costScale: 0.0000000001
+  # where session/new and session/load take the session's instructions
+  # (the profile's system prompt and UNCLI's own), if the agent takes any;
+  # the Antigravity CLI's is _meta.antigravity.systemPrompt.append
+  instructions: _meta.myagent.instructions
 ```
 
 `app/testdata/providers/grok/provider.yaml` is the complete Grok Build

@@ -1,6 +1,6 @@
 # 0012. Antigravity: approvals through a hook, with the CLI's own checks off
 
-Status: accepted
+Status: accepted; superseded for the built-in provider by 0050 (ACP), kept for plugins that use the hook protocol
 Date: 2026-10-09
 
 ## Context
