@@ -91,6 +91,7 @@ type Session struct {
 	interrupting *time.Timer
 	lastMods     []string // modifiers sent with the previous turn
 	lastSeq      int
+	lastAt       int64         // when the newest page started: the last message (View.LastMessageAt)
 	pending      []Approval    // tool uses waiting for the user's answer
 	elicits      []Elicitation // MCP servers' requests waiting for the user (elicitation.go)
 	files        *turnFiles    // what the open page's turn needs to find the files it changed (files.go)
@@ -136,7 +137,7 @@ func newSession(m *Manager, rec store.Session) *Session {
 	s.toldLocked()
 	if pages, err := m.d.Store.ListPages(rec.ID); err == nil && len(pages) > 0 {
 		last := pages[len(pages)-1]
-		s.lastMods, s.lastSeq = last.Modifiers, last.Seq
+		s.lastMods, s.lastSeq, s.lastAt = last.Modifiers, last.Seq, last.StartedAt
 		// A restored conversation may hold notices from older versions (the
 		// read-only mode) or an earlier level: restate the level once.
 		s.toldMode = ""
@@ -153,7 +154,7 @@ func (s *Session) View() View {
 func (s *Session) viewLocked() View {
 	v := View{Session: s.rec, State: s.state, Running: s.proc != nil, Busy: s.page != nil, Error: s.err,
 		Approvals: append([]Approval{}, s.pending...), Elicitations: append([]Elicitation{}, s.elicits...), Unattended: s.unattended, Background: append([]core.BackgroundTask{}, s.background...),
-		Shares: s.sharesLocked(), Shareable: s.m.shareable(s.rec, s.ad().Capabilities()), MCP: s.mcpViewLocked(), Queued: s.queuedViewLocked()}
+		Shares: s.sharesLocked(), Shareable: s.m.shareable(s.rec, s.ad().Capabilities()), MCP: s.mcpViewLocked(), Queued: s.queuedViewLocked(), LastMessageAt: s.lastAt}
 	if h, ok := s.m.git.Head(s.rec.Workdir); ok {
 		v.Git = &h
 	}
@@ -192,6 +193,7 @@ func (s *Session) savePage() {
 	if s.page.Artifacts == nil {
 		s.page.Artifacts = []store.ArtifactVersion{}
 	}
+	s.lastAt = max(s.lastAt, s.page.StartedAt)
 	if err := s.m.d.Store.SavePage(s.page); err != nil {
 		s.err = "Could not save the page: " + err.Error()
 	}

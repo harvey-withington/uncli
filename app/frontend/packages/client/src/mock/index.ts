@@ -351,6 +351,11 @@ export function mockBackend(opts: { cli?: Partial<CLIStatus>; signInFailed?: boo
       page('s-cowork', 3, 'Draft a two-line update for the team.', 'We\'re shipping desktop first, keeping pricing flat for a year, and hiring a designer before the beta. Owners are in the planning doc.', { modifiers: ['efficiency'] }),
     ],
   }
+  // A session's last message is its newest page's start.
+  for (const s of sessions) {
+    const last = pages[s.id]?.at(-1)
+    if (last) s.lastMessageAt = last.startedAt
+  }
   let cli: CLIStatus = { installed: true, version: '2.1.352', pinned: '2.1.352', custom: false, loggedIn: true, email: 'you@example.com', subscription: 'max', ...opts.cli }
   // The second provider: ?agy=none (not installed), ?agy=signedout;
   // otherwise installed and signed in.
@@ -461,6 +466,7 @@ export function mockBackend(opts: { cli?: Partial<CLIStatus>; signInFailed?: boo
     // Opened first (so the app shows it, as for a turn the user sent), then done.
     const p = page(s.id, list.length + 1, '', '', { origin: 'cli', model: s.model, status: 'open' })
     list.push(p)
+    s.lastMessageAt = Date.now()
     s.busy = true
     h?.pageChanged(structuredClone(p))
     setState(s, 'thinking')
@@ -644,6 +650,7 @@ export function mockBackend(opts: { cli?: Partial<CLIStatus>; signInFailed?: boo
       })
       list.push(p)
       if (!s.title) s.title = (text || attached[0]?.name || '').slice(0, 60)
+      s.lastMessageAt = Date.now()
       s.busy = true
       s.running = true
       h?.pageChanged(structuredClone(p))

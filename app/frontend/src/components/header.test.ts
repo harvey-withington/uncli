@@ -80,6 +80,20 @@ describe('Background tasks in the header', () => {
   })
 })
 
+describe('Last message', () => {
+  it('shows when each session was last messaged, in the list and the header, in full on hover', async () => {
+    localStorage.clear()
+    render(App, { props: { backend: mockBackend() } })
+    await screen.findByRole('heading', { name: 'Fix the flaky parser test' })
+    const header = document.querySelector('header.top') as HTMLElement
+    const stamp = header.querySelector('time.stamp') as HTMLElement
+    expect(stamp).not.toBeNull()
+    expect(stamp.title).toMatch(/^Last message: /)
+    const row = screen.getByRole('button', { name: /Plan a weekend in Lisbon/ })
+    expect(row.querySelector('time.stamp')).not.toBeNull()
+  })
+})
+
 describe('Notes strip', () => {
   async function store() {
     localStorage.clear()

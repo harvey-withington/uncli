@@ -46,6 +46,10 @@ type View struct {
 	MCP []MCPServerView `json:"mcp"`
 	// Queued is a message waiting for the answer to end (queue.go).
 	Queued *QueuedView `json:"queued,omitempty"`
+	// LastMessageAt is when its newest page started (Unix ms): the last
+	// message, the user's or one the CLI carried on with by itself; 0 for a
+	// session with none yet.
+	LastMessageAt int64 `json:"lastMessageAt,omitempty"`
 	// Git is the branch (or detached commit) the session's folder is on,
 	// when the folder is in a git repository.
 	Git *gitinfo.Head `json:"git,omitempty"`

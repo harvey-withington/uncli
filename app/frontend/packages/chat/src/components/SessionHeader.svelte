@@ -13,6 +13,7 @@
   import GitBranch from './GitBranch.svelte'
   import Icon from './Icon.svelte'
   import McpServers from './McpServers.svelte'
+  import MessageStamp from './MessageStamp.svelte'
   import ModeSwitch from './ModeSwitch.svelte'
   import RemoteButton from './RemoteButton.svelte'
   import SessionStatus from './SessionStatus.svelte'
@@ -175,6 +176,7 @@
         <h1><SessionTitle {session} /></h1>
         <ActivityBadge state={session.state} />
         {#if quiet}<BackgroundBadge {session} />{/if}
+        <MessageStamp at={session.lastMessageAt} />
       </div>
       {#if options}
         <!-- Open, Options shows every icon the desktop's title line has, each
@@ -217,6 +219,7 @@
       <h1><SessionTitle {session} /></h1>
       <ActivityBadge state={session.state} />
       {#if quiet}<BackgroundBadge {session} />{/if}
+      <MessageStamp at={session.lastMessageAt} />
       {#if chat.headerCompact}
         <!-- Collapsed: the folder follows the title on its line. -->
         <span class="path" title={paths}>{profile?.label} · {session.workdir}{tree}{place}{more}</span>
