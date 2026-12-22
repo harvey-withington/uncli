@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/harvey-withington/uncli/app/internal/adapter/antigravity"
 	"github.com/harvey-withington/uncli/app/internal/profile"
 	"github.com/harvey-withington/uncli/app/internal/store"
 )
@@ -65,5 +66,20 @@ func TestSharesOnlyWhereTheyApply(t *testing.T) {
 	inContainer := store.Session{ProfileID: "chat", Runtime: RuntimeWSL}
 	if got := h.m.shareable(inContainer, h.m.d.Adapter.Capabilities()); len(got) != 0 {
 		t.Errorf("in a container: %v", got)
+	}
+}
+
+// A Chat on the Antigravity CLI shares the user's own MCP servers as one
+// on Claude Code does: its adapter can give an isolated session them.
+func TestAntigravityChatSharesTools(t *testing.T) {
+	h := newHarness(t, "single-turn")
+	caps := antigravity.New(nil, t.TempDir(), "uncli hook").Capabilities()
+	chat := store.Session{ProfileID: "chat"}
+	if got := h.m.shareable(chat, caps); !slices.Contains(got, profile.ShareTools) {
+		t.Errorf("shareable = %v", got)
+	}
+	p, _ := h.m.d.Profiles.Profile("chat")
+	if !slices.Contains(p.DefaultShares(), profile.ShareTools) {
+		t.Errorf("Chat doesn't share tools by default: %v", p.DefaultShares())
 	}
 }

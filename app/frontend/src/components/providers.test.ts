@@ -27,7 +27,7 @@ describe('A second AI provider', () => {
     expect(dialog.queryByRole('combobox', { name: 'Run in' })).not.toBeInTheDocument()
     await fireEvent.change(model, { target: { value: 'gemini-4-hydrogen-low' } })
     await fireEvent.click(dialog.getByRole('button', { name: /Start/ }))
-    await waitFor(() => expect(create).toHaveBeenCalledWith('chat', '', 'gemini-4-hydrogen-low', '', 'antigravity', null))
+    await waitFor(() => expect(create).toHaveBeenCalledWith('chat', '', 'gemini-4-hydrogen-low', '', 'antigravity', ['tools'])) // a Chat shares the user's MCP servers, as on Claude Code
 
     // Its session's model picker offers its models, and its text names it.
     const picker = await screen.findByRole('combobox', { name: /Model/ })

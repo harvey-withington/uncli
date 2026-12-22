@@ -1,7 +1,11 @@
 package local
 
 import (
+	"context"
+	"os"
+	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/harvey-withington/uncli/app/internal/core"
@@ -18,5 +22,13 @@ func TestEnvDropsAndOverrides(t *testing.T) {
 	want := []string{"CLAUDE_CONFIG_DIR=/cfg", "DISABLE_AUTOUPDATER=1", "HOME=/h", "PATH=/bin"}
 	if !slices.Equal(got, want) {
 		t.Errorf("env = %v, want %v", got, want)
+	}
+}
+
+func TestStartNamesAMissingFolder(t *testing.T) {
+	gone := filepath.Join(t.TempDir(), "gone")
+	_, err := (&Runtime{}).Start(context.Background(), core.Command{Path: os.Args[0]}, gone)
+	if err == nil || !strings.Contains(err.Error(), gone) || !strings.Contains(err.Error(), "isn't there") {
+		t.Fatalf("err = %v, want one naming the missing folder", err)
 	}
 }

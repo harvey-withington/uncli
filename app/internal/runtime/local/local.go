@@ -47,6 +47,14 @@ func Env(base []string, cmd core.Command) []string {
 }
 
 func (r *Runtime) Start(ctx context.Context, cmd core.Command, workdir string) (core.Proc, error) {
+	// A folder that has gone would otherwise fail as the CLI's own start
+	// ("fork/exec …: The directory name is invalid" on Windows), naming the
+	// CLI rather than the folder.
+	if workdir != "" {
+		if st, err := os.Stat(workdir); err != nil || !st.IsDir() {
+			return nil, fmt.Errorf("this session's folder %s isn't there: it may have been moved, renamed or deleted, or be on another PC", workdir)
+		}
+	}
 	c := exec.Command(cmd.Path, cmd.Args...)
 	c.Dir = workdir
 	c.Env = Env(os.Environ(), cmd)
