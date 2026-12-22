@@ -151,6 +151,12 @@ export class ChatClient {
     void this.loadServers()
     void this.backend.updateStatus().then(u => { if (!this.s.update) this.set({ update: u }) }, () => {})
     this.set({ ready: true })
+    // A resync asked for while this was loading (a paired server coming
+    // online meanwhile) runs now: the state just loaded may not have it.
+    if (this.resyncAgain) {
+      this.resyncAgain = false
+      void this.resync()
+    }
   }
 
   // loadServers fetches the servers this PC is paired with.
@@ -367,9 +373,8 @@ export class ChatClient {
   // after the snapshot. One that fails (a phone's network not back yet as
   // it wakes) is tried again after a pause, then when the connection is.
   async resync() {
-    if (!this.s.ready) return
-    if (this.held) {
-      this.resyncAgain = true // asked again while fetching: fetch once more after
+    if (this.held || !this.s.ready) {
+      this.resyncAgain = true // asked while loading or fetching: fetch once more after
       return
     }
     clearTimeout(this.resyncTimer)

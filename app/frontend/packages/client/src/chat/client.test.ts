@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { mockBackend } from '../mock/index.js'
-import type { Backend, Handlers, Page, SessionView } from '../types.js'
+import type { Backend, Bootstrap, Handlers, Page, SessionView } from '../types.js'
 import { ChatClient, chatClient } from './client.js'
 import type { Notice } from './state.js'
 
@@ -138,6 +138,28 @@ describe('ChatClient', () => {
     expect(code.snapshot().index).toBe(code.snapshot().pages!.length - 1)
     expect(c.viewOf('s-chat')?.title).toBe('Renamed meanwhile')
     expect(notices).toContainEqual({ kind: 'resynced' })
+  })
+
+  it('resyncs after loading when asked while it was loading', async () => {
+    const backend = mockBackend()
+    let h: Handlers | null = null
+    const sub = backend.subscribe.bind(backend)
+    backend.subscribe = x => { h = x; return sub(x) }
+    let release: (() => void) | null = null
+    const boot = backend.bootstrap.bind(backend)
+    const first = vi.fn(() => new Promise<Bootstrap>(r => { release = () => r(boot()) }))
+    backend.bootstrap = first
+    const c = new ChatClient(backend)
+    const notices: Notice[] = []
+    c.onNotice(n => notices.push(n))
+    const init = c.init()
+    await vi.waitFor(() => expect(release).not.toBeNull())
+    // A paired server's hello, before the first state is in.
+    h!.resync?.()
+    backend.bootstrap = boot
+    release!()
+    await init
+    await vi.waitFor(() => expect(notices).toContainEqual({ kind: 'resynced' }))
   })
 
   it('tries a failed resync again, then gives up with a notice and waits for the connection', async () => {

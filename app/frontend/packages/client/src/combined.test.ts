@@ -12,8 +12,8 @@ const peerState = (key: string, state: PeerState['state']): PeerState =>
 
 // rig: this PC (the mock) paired with workshop (online, its own sessions)
 // and studio (offline); each server's raw handlers are kept to play its
-// events.
-function rig(servers = [peerState(WORKSHOP, 'online'), peerState(STUDIO, 'offline')]) {
+// events. slow delays a server's session list by that many ms.
+function rig(servers = [peerState(WORKSHOP, 'online'), peerState(STUDIO, 'offline')], slow: Record<string, number> = {}) {
   const local = mockBackend()
   const raw: Record<string, Handlers> = {}
   let localH: Handlers | null = null
@@ -22,6 +22,11 @@ function rig(servers = [peerState(WORKSHOP, 'online'), peerState(STUDIO, 'offlin
   const peerOf = (key: string) => {
     const b = (inner[key] ??= mockBackend({ server: key }))
     b.subscribe = h => { raw[key] = h; return () => { delete raw[key] } }
+    const ms = slow[key]
+    if (ms) {
+      const boot = b.bootstrap
+      b.bootstrap = () => new Promise(resolve => setTimeout(() => resolve(boot()), ms))
+    }
     return (peers[key] ??= withServer({ ...b, kind: 'http' }, key))
   }
   const base: Backend = {
@@ -100,5 +105,55 @@ describe('combinedBackend', () => {
     expect(raw[WORKSHOP]).toBeUndefined()
     expect(resync).toHaveBeenCalledTimes(1) // workshop's sessions leave the list
     expect(changed).toHaveBeenCalledTimes(2)
+  })
+
+  it('fetches the list again for a server that came online while it was being fetched', async () => {
+    const list = [peerState(WORKSHOP, 'connecting')]
+    const { b, base, local } = rig(list)
+    const resync = vi.fn()
+    b.subscribe(handlers({ resync }))
+    let release: (() => void) | null = null
+    const own = base.bootstrap
+    base.bootstrap = () => new Promise(resolve => { release = () => resolve(own()) })
+    const boot = b.bootstrap()
+    await vi.waitFor(() => expect(release).not.toBeNull())
+    // Its hello came before the window was ready to hear it.
+    list[0] = peerState(WORKSHOP, 'online')
+    local().peersChanged?.(list)
+    base.bootstrap = own
+    release!()
+    expect((await boot).sessions.some(s => s.id.startsWith(WORKSHOP))).toBe(false)
+    expect(resync).toHaveBeenCalledTimes(1)
+    // The list fetched again has it, and asks no more.
+    expect((await b.bootstrap()).sessions.some(s => s.id.startsWith(WORKSHOP))).toBe(true)
+    expect(resync).toHaveBeenCalledTimes(1)
+  })
+
+  it('fetches the list again when a slow server answers, once while it stays online', async () => {
+    vi.useFakeTimers()
+    try {
+      const { b, local } = rig([peerState(WORKSHOP, 'online')], { [WORKSHOP]: 6000 })
+      const resync = vi.fn()
+      b.subscribe(handlers({ resync }))
+      const boot = b.bootstrap()
+      await vi.advanceTimersByTimeAsync(5000)
+      expect((await boot).sessions.some(s => s.id.startsWith(WORKSHOP))).toBe(false)
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(resync).toHaveBeenCalledTimes(1)
+      // Still too slow: left out, and not fetched again and again.
+      const again = b.bootstrap()
+      await vi.advanceTimersByTimeAsync(6000)
+      await again
+      expect(resync).toHaveBeenCalledTimes(1)
+      // Back online after a drop, it's tried once more.
+      local().peersChanged?.([peerState(WORKSHOP, 'offline')])
+      local().peersChanged?.([peerState(WORKSHOP, 'online')])
+      const third = b.bootstrap()
+      await vi.advanceTimersByTimeAsync(6000)
+      await third
+      expect(resync).toHaveBeenCalledTimes(2)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

@@ -19,6 +19,21 @@ function within<T>(p: Promise<T>, ms: number): Promise<T | null> {
 export function combinedBackend(local: Backend): Backend {
   let servers: PeerState[] = []
   const reachable = () => servers.filter(s => s.state === 'online')
+  // A server's hello fetches the session list again (peer.ts), but one
+  // can miss it: the server came online while the list was being fetched,
+  // or answered too slowly to be in it. shown is the servers the last list
+  // has; one online but missing from it fetches the list again, once each
+  // time it comes online (retried), so a server that's always slow can't
+  // keep the list fetching.
+  let shown = new Set<string>()
+  const retried = new Set<string>()
+  let resync: (() => void) | undefined
+  const fetchAgainFor = (keys: string[]) => {
+    const fresh = keys.filter(k => !shown.has(k) && !retried.has(k))
+    if (!fresh.length) return
+    fresh.forEach(k => retried.add(k))
+    resync?.()
+  }
   const route = (key: string): Backend => {
     const { server } = parseRef(key)
     return server === LOCAL ? local : local.peer(server)
@@ -44,7 +59,18 @@ export function combinedBackend(local: Backend): Backend {
     },
     async bootstrap(): Promise<Bootstrap> {
       servers = await local.remoteServers()
-      const [boot, others] = await fromAll(b => b.bootstrap())
+      const asked = reachable()
+      const [boot, answers] = await Promise.all([local.bootstrap(), Promise.all(asked.map(s => {
+        const answer = local.peer(s.key).bootstrap()
+        return within(answer, PEER_WAIT_MS).then(b => {
+          // Too slow for this list: the next one has it.
+          if (!b) answer.then(() => fetchAgainFor([s.key]), () => {})
+          return b
+        })
+      }))])
+      shown = new Set(asked.filter((_, i) => answers[i]).map(s => s.key))
+      fetchAgainFor(reachable().map(s => s.key))
+      const others = answers.filter((b): b is Bootstrap => b !== null)
       return { ...boot, sessions: [...boot.sessions, ...others.flatMap(b => b.sessions)] }
     },
     async pinned(): Promise<PinnedPage[]> {
@@ -63,11 +89,13 @@ export function combinedBackend(local: Backend): Backend {
         sessionEvent: h.sessionEvent, sessionChanged: h.sessionChanged, pageChanged: h.pageChanged,
         cliProgress: () => {}, cliStatus: () => {}, resync: h.resync,
       }
+      resync = h.resync
       const subs = new Map<string, () => void>()
       let stopped = false
       const follow = (list: PeerState[]) => {
         if (stopped) return
         servers = list
+        for (const s of list) if (s.state !== 'online') retried.delete(s.key)
         const keys = new Set(list.filter(s => s.state !== 'unpaired').map(s => s.key))
         let gone = false
         for (const [key, off] of subs) {
