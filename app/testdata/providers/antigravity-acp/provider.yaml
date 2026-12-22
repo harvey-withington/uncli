@@ -1,0 +1,90 @@
+# The Antigravity CLI over ACP (exploratory, 2026-12-22). From 1.5.30 the
+# CLI lets a tool call through when UNCLI's PreToolUse hook fails (crashes,
+# times out, answers nonsense), so UNCLI's own adapter stays on 1.5.23.
+# Over ACP there's no hook process to fail: the CLI asks UNCLI with
+# session/request_permission and waits for the answer. Unanswered, or with
+# UNCLI gone, nothing runs (checked on 1.6.1). Its default mode asks only
+# for some calls, so the ask rules below, in the settings.json it reads from
+# its state folder, make it ask for every kind of call that has a
+# permission resource.
+id: antigravity-acp
+name: Antigravity CLI (ACP)
+agent: Antigravity
+account: Google
+signin: elsewhere
+protocol: acp
+
+install:
+  pinned: 1.6.1
+  binary: agy
+  builds:
+    1.6.1:
+      windows/amd64:
+        url: https://storage.googleapis.com/antigravity-public/antigravity-cli/1.6.1-5833254750781440/windows-x64/cli_windows_x64.exe
+        sha512: 1bc7d46da13a31c3520b108b31409274403a8dcb54266cd72e83e7415d5803d2542364e1880f0ddb51aa8de537a6e989bc4f0265a854c127e3ef2d5cfa31c410
+  latest:
+    url: https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/{platform}.json
+    platforms: {windows/amd64: windows_amd64, windows/arm64: windows_arm64, darwin/arm64: darwin_arm64, linux/amd64: linux_amd64}
+    version: version
+    binary: url
+    sha512: sha512
+
+# Every process: the pinned binary never updates itself.
+env:
+  AGY_CLI_DISABLE_AUTO_UPDATE: "true"
+
+state: true
+statePaths: ["{state}/antigravity-cli"]
+files:
+  # Ask for every call with a permission resource. A bare "*" doesn't
+  # match a write in the workspace (1.6.1), so each kind is named.
+  "{state}/antigravity-cli/settings.json":
+    permissions:
+      ask: ["read_file(*)", "write_file(*)", "command(*)", "mcp(*)", "url(*)"]
+
+launch:
+  args: ["--gemini_dir={state}"]
+  model: ["--model", "{model}"]
+  tail: ["acp"]
+
+# Signed in when the model list comes back; the list is the account's models.
+status:
+  args: ["--gemini_dir={state}", "models"]
+  login: ["--gemini_dir={state}"]
+  method: Google
+models:
+  line: '^([^\s:]+)\t(.+)$'
+
+capabilities:
+  usageReporting: true
+  thinkingEvents: true
+
+tools:
+  shell: {dialect: {windows: powershell, other: bash}}
+  kinds:
+    run_command: shell
+    read_file: read
+    command_status: read
+    list_dir: search
+    grep_search: search
+    find_by_name: search
+    write_file: write
+    replace_file_content: edit
+    multi_replace_file_content: edit
+    edit_file: edit
+    read_url_content: web
+    search_web: web
+    call_mcp_tool: mcp
+  command: [CommandLine]
+  path: [AbsolutePath, TargetFile, File, FilePath, Path, DirectoryPath, SearchPath, SearchDirectory]
+  mcp: {server: [ServerName, Server], tool: [ToolName, Tool, Name], args: [Arguments]}
+  summary: [toolSummary, CommandLine, AbsolutePath, TargetFile, Path, Url, query]
+  touched: {write_file: write, replace_file_content: edit, multi_replace_file_content: edit, edit_file: edit}
+
+# Each turn's usage comes in its prompt's result.
+acp:
+  usage:
+    input: usage.inputTokens
+    output: usage.outputTokens
+    cacheRead: usage.cachedReadTokens
+    cacheWrite: usage.cachedWriteTokens

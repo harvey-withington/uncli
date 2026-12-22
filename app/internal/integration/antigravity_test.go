@@ -110,11 +110,56 @@ func TestAntigravityAttachments(t *testing.T) {
 func TestAntigravityAsAPlugin(t *testing.T) {
 	hookCommand(t)
 	config := t.TempDir()
-	dir := filepath.Join(config, "providers", "antigravity-manifest")
+	svc := withPlugin(t, config, "antigravity-manifest", "../../testdata/providers/antigravity/provider.yaml")
+	agyPath(t, svc, config, "antigravity-manifest")
+}
+
+// The CLI over ACP (exploratory): no hook, the CLI asks UNCLI for each
+// call and waits for the answer.
+func TestAntigravityOverACP(t *testing.T) {
+	config := t.TempDir()
+	svc := withPlugin(t, config, "antigravity-acp", "../../testdata/providers/antigravity-acp/provider.yaml")
+	agyPath(t, svc, config, "antigravity-acp")
+}
+
+// Over ACP, a call waiting on UNCLI never runs without its answer: not
+// while the card waits, nor once UNCLI has quit with it unanswered.
+func TestAntigravityOverACPFailsClosed(t *testing.T) {
+	config := t.TempDir()
+	svc := withPlugin(t, config, "antigravity-acp", "../../testdata/providers/antigravity-acp/provider.yaml")
+	work := t.TempDir()
+	v, _, err := svc.CreateSessionWith(session.NewSession{Profile: "code", Workdir: work, Model: "gemini-4-hydrogen-low", Provider: "antigravity-acp"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.Sessions.SetMode(v.ID, session.ModeAlways); err != nil {
+		t.Fatal(err)
+	}
+	go func() {
+		_ = svc.Sessions.Send(context.Background(), v.ID, "Use your write_file tool to create made.txt in the current folder containing: x. Then reply DONE.")
+	}()
+	waitFor(t, svc, v.ID, func(v session.View) bool { return len(v.Approvals) > 0 }, "a card for the write")
+	made := filepath.Join(work, "made.txt")
+	time.Sleep(20 * time.Second)
+	if _, err := os.Stat(made); err == nil {
+		t.Fatal("the write ran while its card waited")
+	}
+	svc.Close() // quits with the card unanswered
+	time.Sleep(60 * time.Second)
+	if _, err := os.Stat(made); err == nil {
+		t.Fatal("the write ran after UNCLI quit")
+	}
+}
+
+// withPlugin installs a provider plugin's manifest in config, enables it,
+// downloads its CLI and skips the test when it isn't signed in.
+func withPlugin(t *testing.T, config, id, manifest string) *app.Service {
+	t.Helper()
+	dir := filepath.Join(config, "providers", id)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	b, err := os.ReadFile("../../testdata/providers/antigravity/provider.yaml")
+	b, err := os.ReadFile(manifest)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -124,14 +169,17 @@ func TestAntigravityAsAPlugin(t *testing.T) {
 	svc, _ := open(t, config)
 	var hash string
 	for _, p := range svc.Providers() {
-		if p.ID == "antigravity-manifest" && p.Plugin != nil {
+		if p.ID == id && p.Plugin != nil {
 			hash = p.Plugin.Hash
+			if p.Plugin.Error != "" {
+				t.Fatalf("manifest: %s", p.Plugin.Error)
+			}
 		}
 	}
-	if err := svc.EnablePlugin("antigravity-manifest", hash); err != nil {
+	if err := svc.EnablePlugin(id, hash); err != nil {
 		t.Fatal(err)
 	}
-	st, err := svc.InstallProvider(context.Background(), "antigravity-manifest")
+	st, err := svc.InstallProvider(context.Background(), id)
 	if err != nil {
 		t.Fatalf("install: %v", err)
 	}
@@ -139,7 +187,7 @@ func TestAntigravityAsAPlugin(t *testing.T) {
 		t.Skipf("not signed in: %+v", st)
 	}
 	t.Logf("the plugin's CLI %s installed and signed in, %d models", st.Version, len(st.Models))
-	agyPath(t, svc, config, "antigravity-manifest")
+	return svc
 }
 
 // agyPath: a write allowed on a card, a delete denied on one, and the
