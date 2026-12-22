@@ -11,6 +11,7 @@ publishes a version's section as its release notes, so each heading is
 - **A session whose folder has gone says so.** Starting one whose folder was moved, renamed or deleted (or is on another PC) failed with "fork/exec …: The directory name is invalid", which named the CLI; it now names the folder.
 - **Each background task says what it's doing.** With more than one task running in the background (sub-agents, shells), the session only said how many. Its header now lists each by what it's doing, and the badge in the session list says how many, with the list on hover.
 - **Every note can be closed.** A note holding a long path or link, such as that one, pushed its close button off the window; the text now wraps.
+- **When each session was last messaged.** The session list and the session's header show the time of its last message: the time today, the weekday this week, then the date, with the full date and time on hover.
 
 ## 0.26.0-alpha
 

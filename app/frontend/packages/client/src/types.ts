@@ -57,6 +57,7 @@ export interface SessionView {
   archived: boolean
   createdAt: number
   updatedAt: number
+  lastMessageAt?: number // when its newest page started (Unix ms): the last message; none yet when left out
   state: ActivityState
   running: boolean
   busy: boolean

@@ -7,6 +7,7 @@
   import ActivityBadge from './ActivityBadge.svelte'
   import BackgroundBadge from './BackgroundBadge.svelte'
   import Icon from './Icon.svelte'
+  import MessageStamp from './MessageStamp.svelte'
   import { useShell } from '../lib/shell.svelte'
   import { confirmDelete } from '../lib/deletesession'
   import { rootOf } from '../lib/actions'
@@ -116,6 +117,7 @@
           <ActivityBadge state={session.state} />
           <BackgroundBadge {session} />
           {#if session.state === 'idle'}<span class="model">{session.model}</span>{/if}
+          <span class="end"><MessageStamp at={session.lastMessageAt} /></span>
         </span>
       </span>
     </button>
@@ -169,6 +171,7 @@
   }
   .text {
     display: flex;
+    flex: 1;
     flex-direction: column;
     min-width: 0;
     gap: 1px;
@@ -189,6 +192,10 @@
     gap: var(--space-2);
     min-height: 18px;
     align-items: center;
+  }
+  /* The last message's time, at the row's right. */
+  .end {
+    margin-left: auto;
   }
   .model {
     font-size: var(--text-xs);

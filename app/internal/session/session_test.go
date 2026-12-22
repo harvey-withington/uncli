@@ -287,6 +287,9 @@ func TestMultiTurnPages(t *testing.T) {
 	if view.ProviderSID != rec[0].SID || view.Title == "" || view.State != Idle {
 		t.Errorf("view = %+v", view)
 	}
+	if last := pages[len(pages)-1]; view.LastMessageAt == 0 || view.LastMessageAt != last.StartedAt {
+		t.Errorf("last message at %d, want the newest page's start %d", view.LastMessageAt, last.StartedAt)
+	}
 	if len(h.rt.starts) != 1 {
 		t.Errorf("one process should serve all turns, started %d", len(h.rt.starts))
 	}
