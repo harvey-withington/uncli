@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"errors"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -30,6 +32,11 @@ func TestDescribeKinds(t *testing.T) {
 		{write(t, dir, "notes.md", []byte("# Notes\nCafé ✓\n")), Text, "text/plain"},
 		{write(t, dir, "main.go", []byte("package main\n")), Text, "text/plain"},
 		{write(t, dir, "Makefile", []byte("all:\n\tgo build\n")), Text, "text/plain"},
+		{write(t, dir, "song.MP3", []byte("ID3\x04\x00")), Audio, "audio/mpeg"},
+		{write(t, dir, "talk.m4a", []byte{0, 0, 0, 0x1c}), Audio, "audio/mp4"},
+		{write(t, dir, "clip.webm", []byte{0x1a, 0x45, 0xdf, 0xa3, 0}), Video, "video/webm"},
+		{write(t, dir, "app.ts", []byte("export {}\n")), Text, "text/plain"}, // not an MPEG stream
+		{write(t, dir, "raw.aac", []byte{0xff, 0xf1, 0}), Unsupported, ""},
 		{write(t, dir, "tool.exe", []byte("MZ\x90\x00\x03")), Unsupported, ""},
 		{write(t, dir, "latin1.txt", []byte("caf\xe9 au lait")), Unsupported, ""},
 		{dir, Folder, ""},
@@ -43,6 +50,29 @@ func TestDescribeKinds(t *testing.T) {
 		if got.Attachable() == (got.Reason != "") {
 			t.Errorf("%s: attachable %v with reason %q", filepath.Base(c.path), got.Attachable(), got.Reason)
 		}
+	}
+}
+
+// The frontend judges a file by its name before sending it (lib/attachments
+// TYPES), so its table has to be this one.
+func TestFrontendKnowsTheSameTypes(t *testing.T) {
+	b, err := os.ReadFile(filepath.Join("..", "..", "frontend", "packages", "chat", "src", "lib", "attachments.ts"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, table, _ := strings.Cut(string(b), "const TYPES")
+	table, _, _ = strings.Cut(table, "\n}")
+	got := map[string]string{}
+	for _, m := range regexp.MustCompile(`'([a-z]+/[a-z0-9]+)': \[([^\]]+)\]`).FindAllStringSubmatch(table, -1) {
+		for _, ext := range strings.Split(m[2], ",") {
+			got["."+strings.Trim(ext, " '")] = m[1]
+		}
+	}
+	want := map[string]string{".pdf": "application/pdf"}
+	maps.Copy(want, imageTypes)
+	maps.Copy(want, mediaTypes)
+	if !maps.Equal(got, want) {
+		t.Errorf("the frontend's types are %v, want %v", got, want)
 	}
 }
 

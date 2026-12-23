@@ -11,9 +11,12 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 
 	"gopkg.in/yaml.v3"
+
+	"github.com/harvey-withington/uncli/app/internal/attach"
 )
 
 // File is a plugin's manifest, in its folder.
@@ -46,8 +49,12 @@ type Manifest struct {
 	Launch       Launch          `yaml:"launch"`
 	Turn         Turn            `yaml:"turn"`
 	Capabilities map[string]bool `yaml:"capabilities"`
-	Status       Status          `yaml:"status"`
-	Models       Models          `yaml:"models"`
+	// Attachments are the media types of the files the CLI takes, exactly
+	// (attach.Types). Without it, capabilities' images and documents stand
+	// for UNCLI's image types, and for PDF and text.
+	Attachments []string `yaml:"attachments"`
+	Status      Status   `yaml:"status"`
+	Models      Models   `yaml:"models"`
 	// LostConversation: words on stderr that mean the CLI no longer has the
 	// conversation it was asked to resume (case doesn't matter).
 	LostConversation []string `yaml:"lostConversation"`
@@ -358,6 +365,11 @@ func (m *Manifest) check() error {
 	acp := m.Protocol == "acp"
 	if m.Protocol != "" && m.Protocol != "lines" && !acp {
 		bad("protocol is lines or acp, not %q", m.Protocol)
+	}
+	for _, mediaType := range m.Attachments {
+		if !slices.Contains(attach.Types(), mediaType) {
+			bad("attachments %q isn't a type UNCLI attaches (%s)", mediaType, strings.Join(attach.Types(), ", "))
+		}
 	}
 	for path := range m.Files {
 		if !strings.HasPrefix(path, "{state}/") || strings.Contains(path, "..") {

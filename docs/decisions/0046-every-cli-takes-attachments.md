@@ -24,6 +24,17 @@ always.
   file tool; a read is safe to UNCLI's approvals, so this asks the user
   nothing. Recorded with the Antigravity CLI 1.5.23: an image, a PDF and
   a path with spaces were all read and described.
+- **Each CLI says which types it takes, exactly** (`attachments`, a list of
+  media types, added 2026-12-23; it replaces `images` and `documents`,
+  which stay as a manifest's shorthand). The picker, a drop, a paste and
+  the check at Send all go by it. Flags for whole kinds would have offered
+  every CLI that plays an mp3 the eight other formats too.
+- **Audio and video go to the Antigravity CLI.** Its file tool plays them
+  to the model: mp3 (29 MB, 12 minutes, heard to the end), wav, m4a, ogg,
+  opus, flac, mp4, mov and webm were each quoted back, and raw .aac was
+  refused (1.5.19). It depends on the model too: its Claude models are told
+  the type isn't supported, and say so. The CLI doesn't report that, so
+  it's left to them rather than kept as a list of models.
 - **An ACP agent gets ACP's own blocks** where it takes them: an image
   block for an image, an embedded resource for any other file. Otherwise
   the file is saved as above and sent as a `resource_link`.

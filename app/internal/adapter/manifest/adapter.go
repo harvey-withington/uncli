@@ -77,17 +77,31 @@ func (a *Adapter) Capabilities() core.Capabilities {
 			c.HostTools = true
 		}
 	}
-	// A CLI whose turn line takes text only is sent its files as paths to
-	// read, when its manifest says it reads images or documents (attach);
-	// an ACP agent is sent them as ACP's content blocks, or as links to
-	// saved files when it doesn't take those (acp.go).
-	if a.ACP() {
-		c.Images, c.Documents = true, true
-	}
+	c.Attachments = a.attachments()
 	c.SlashPassthrough, c.Import = false, false
 	// ACP agents take slash commands in the prompt, and say which.
 	c.SlashPassthrough = a.ACP()
 	return c
+}
+
+// attachments are the media types the CLI takes: the manifest's list, or
+// what its images and documents capabilities stand for. A CLI whose turn
+// line takes text only is sent its files as paths to read (attach); an ACP
+// agent is sent them as ACP's content blocks, or as links to saved files
+// when it doesn't take those (acp.go), so it takes both unless its manifest
+// lists its own.
+func (a *Adapter) attachments() []string {
+	if a.M.Attachments != nil {
+		return a.M.Attachments
+	}
+	types := []string{}
+	if a.ACP() || a.M.Capabilities["images"] {
+		types = append(types, attach.ImageTypes()...)
+	}
+	if a.ACP() || a.M.Capabilities["documents"] {
+		types = append(types, attach.DocumentTypes()...)
+	}
+	return types
 }
 
 // expand fills {state} and the given names.

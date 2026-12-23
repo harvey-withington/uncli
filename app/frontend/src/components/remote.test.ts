@@ -223,6 +223,62 @@ describe('a remote client', () => {
     expect(await screen.findByRole('list', { name: 'Attached files' })).toHaveTextContent('notes.txt')
   })
 
+  describe('a file dropped on the chat', () => {
+    function drag(type: 'dragover' | 'drop', files: File[], items: unknown[] = []) {
+      const e = new Event(type, { bubbles: true, cancelable: true })
+      Object.defineProperty(e, 'dataTransfer', { value: { types: ['Files'], files, items, dropEffect: 'none' } })
+      return e as DragEvent
+    }
+    async function pane(adapter: string, kind: 'http' | 'mock' = 'http') {
+      const backend = { ...mockBackend(), ...(kind === 'http' ? { kind } : {}) }
+      const upload = vi.spyOn(backend, 'upload')
+      const s = new AppStore(backend)
+      await s.init()
+      const session = { ...s.activeSessions[0]!, adapter }
+      const { container } = render(SessionPane, { props: { session }, context: new Map([[APP_CONTEXT, s]]) })
+      return { s, upload, el: container.querySelector<HTMLElement>('.pane')!, page: container.querySelector<HTMLElement>('.scroll')! }
+    }
+    const song = () => new File(['ID3'], 'song.mp3', { type: 'audio/mpeg' })
+
+    it('attaches wherever on the pane it lands, a recording too on a CLI that reads them', async () => {
+      const { upload, page } = await pane('antigravity')
+      const over = drag('dragover', [])
+      await fireEvent(page, over)
+      expect(over.dataTransfer?.dropEffect).toBe('copy')
+      expect(await screen.findByText('Drop files to attach them')).toBeInTheDocument()
+      const drop = drag('drop', [song()])
+      await fireEvent(page, drop)
+      expect(drop.defaultPrevented).toBe(true)
+      expect(await screen.findByRole('list', { name: 'Attached files' })).toHaveTextContent('song.mp3')
+      expect(upload).toHaveBeenCalledOnce()
+      expect(screen.queryByText('Drop files to attach them')).toBeNull()
+      expect(document.querySelector<HTMLInputElement>('input[type=file]')!.accept).toContain('.mp3')
+    })
+
+    it('refuses a recording before sending it to a CLI that can’t read it', async () => {
+      const { s, upload, page } = await pane('claude')
+      await fireEvent(page, drag('drop', [song(), new File(['export {}'], 'app.ts', { type: 'video/mp2t' })]))
+      expect(await screen.findByRole('list', { name: 'Attached files' })).toHaveTextContent('app.ts')
+      expect(upload).toHaveBeenCalledOnce()
+      expect(s.shell.toasts.map(x => x.message)).toEqual([expect.stringMatching(/^song\.mp3 wasn't attached: .+ can't take this type of file\.$/)])
+      expect(document.querySelector<HTMLInputElement>('input[type=file]')!.accept).not.toContain('.mp3')
+    })
+
+    it('says a folder can’t be attached', async () => {
+      const { s, upload, page } = await pane('antigravity')
+      await fireEvent(page, drag('drop', [new File([], 'photos')], [{ webkitGetAsEntry: () => ({ isDirectory: true, name: 'photos' }) }]))
+      expect(s.shell.toasts.map(x => x.message)).toEqual(["Folders can't be attached, only files."])
+      expect(upload).not.toHaveBeenCalled()
+    })
+
+    it('is left to the window on the server itself', async () => {
+      const { page } = await pane('antigravity', 'mock')
+      const over = drag('dragover', [])
+      await fireEvent(page, over)
+      expect(over.defaultPrevented).toBe(false)
+    })
+  })
+
   it('knows what only works at the server', () => {
     expect(atServer({ kind: 'wails' })).toBe(true)
     expect(atServer({ kind: 'http' })).toBe(false)

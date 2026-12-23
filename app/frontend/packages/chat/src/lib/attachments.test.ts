@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import { fitSize, fromRefs, toRefs } from './attachments'
+import { acceptFor, fitSize, fromRefs, mediaTypeOf, taken, toRefs } from './attachments'
 
 describe('attachments', () => {
+  it('offers and takes exactly the types a CLI lists, and text always', () => {
+    const accepts = ['image/png', 'audio/mpeg']
+    expect(acceptFor(accepts)).toBe('text/*,.md,.json,.txt,.png,.mp3')
+    expect(acceptFor(['image/jpeg', 'application/pdf'])).toBe('image/*,text/*,.md,.json,.txt,.pdf') // a photo is redrawn as a JPEG
+    const takes = (name: string) => taken(accepts, mediaTypeOf(name))
+    expect(['a.PNG', 'song.mp3', 'notes.md', 'app.ts', 'Makefile'].every(takes)).toBe(true)
+    expect(['a.jpg', 'talk.flac', 'clip.mp4', 'brief.pdf'].some(takes)).toBe(false)
+  })
+
   it('sends each file the way it can travel', () => {
     expect(toRefs([
       { key: 'a', name: 'p.jpg', size: 1, kind: 'image', upload: 'u1' },

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"slices"
 )
 
 // Adapter: one per CLI provider. Phase 1: claude.
@@ -89,12 +90,12 @@ type LaunchSpec struct {
 type UserTurn struct {
 	Text        string       // as typed
 	Directives  string       // rendered turn-scope modifiers, hidden in the UI
-	Attachments []Attachment // files sent with the turn (Images / Documents capabilities)
+	Attachments []Attachment // files sent with the turn (Capabilities.Attachments)
 }
 
 // Attachment is a file sent with a turn. The adapter picks the provider's
-// form from the media type: image/* (Images), application/pdf or
-// text/plain (Documents). An adapter without Documents never sees text: the
+// form from the media type, one of its Capabilities.Attachments. An adapter
+// that doesn't list text/plain never sees text: the
 // session puts it at the end of the message instead (session/inline.go).
 type Attachment struct {
 	Name      string `json:"name"`           // shown to the model as the document title
@@ -198,12 +199,16 @@ type Capabilities struct {
 	// (ToolHint.View) and their full results (ToolFinished.Result), and
 	// reads views and calls tools for them (CtlReadView, CtlCallViewTool).
 	// Decision 0044.
-	MCPApps          bool `json:"mcpApps"`
-	Images           bool `json:"images"`
-	Documents        bool `json:"documents"` // PDF and text attachments
-	UsageReporting   bool `json:"usageReporting"`
-	ThinkingEvents   bool `json:"thinkingEvents"`
-	SlashPassthrough bool `json:"slashPassthrough"`
+	MCPApps bool `json:"mcpApps"`
+	// Attachments are the media types of the files a turn can carry, exactly
+	// (attach.Types has all there are): what the file picker offers, a drop
+	// takes and a turn is checked against. text/plain says text files go as
+	// files of their own; without it they go in the message, so text is
+	// always taken.
+	Attachments      []string `json:"attachments"`
+	UsageReporting   bool     `json:"usageReporting"`
+	ThinkingEvents   bool     `json:"thinkingEvents"`
+	SlashPassthrough bool     `json:"slashPassthrough"`
 	// Import: the adapter is a TranscriptReader (saved conversations can be imported).
 	Import bool `json:"import"`
 	// SharedTools and SharedSkills: an isolated session can still be given
@@ -214,6 +219,11 @@ type Capabilities struct {
 	// HostTools: a session's CLI gets the MCP servers UNCLI gives it
 	// (LaunchSpec.MCPConfig: a profile's, an embedding host's own).
 	HostTools bool `json:"hostTools"`
+}
+
+// Takes reports whether a turn can carry a file of this media type.
+func (c Capabilities) Takes(mediaType string) bool {
+	return mediaType == "text/plain" || slices.Contains(c.Attachments, mediaType)
 }
 
 // QuestionAnswerer is an adapter whose CLI takes the user's answers to the

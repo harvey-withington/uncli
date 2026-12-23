@@ -11,6 +11,7 @@
   import ScrollKeeper from './ScrollKeeper.svelte'
   import SessionHeader from './SessionHeader.svelte'
   import Composer from './Composer.svelte'
+  import FileDrop from './FileDrop.svelte'
   import Icon from './Icon.svelte'
   import NavBar from './NavBar.svelte'
   import PageView from './PageView.svelte'
@@ -58,6 +59,7 @@
   // A sideways swipe on a touch screen moves to the next or previous page,
   // which slides in from that side (lib/swipe.ts).
   let content: HTMLElement | undefined = $state()
+  let pane: HTMLElement | undefined = $state()
   function swiped(dir: 1 | -1) {
     const to = chat.currentIndex + dir
     if (to < 0 || to >= chat.currentPages.length) return
@@ -97,7 +99,8 @@
   })
 </script>
 
-<section class="pane">
+<section class="pane" bind:this={pane}>
+  <FileDrop {pane} />
   <SessionHeader {session} />
 
   <div class="middle">
@@ -164,6 +167,7 @@
 
 <style>
   .pane {
+    position: relative; /* FileDrop covers it */
     display: flex;
     flex-direction: column;
     flex: 1;

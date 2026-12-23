@@ -55,7 +55,10 @@ func (a *Adapter) StatePaths() []string {
 func (a *Adapter) Capabilities() core.Capabilities {
 	return core.Capabilities{
 		PartialStreaming: true, Resume: true, Approvals: true, HookApprovals: true, UsageReporting: true,
-		HostTools: true, Images: true, Documents: true,
+		HostTools: true,
+		// Its file tool plays audio and video to the model; a model that
+		// can't take them (its Claude ones) is told so and says so.
+		Attachments: attach.Types(),
 		// An isolated session (Chat) still gets the user's own MCP servers
 		// when it shares them (stateFor: the session's own config holds
 		// them, or leaves them out).
