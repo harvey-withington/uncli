@@ -221,6 +221,7 @@ func Run(assets fs.FS, opts Options) error {
 				a.quitting.Store(true)
 			}
 		},
+		OnDomReady: func(context.Context) { guardFocus() },
 		OnBeforeClose: func(ctx context.Context) bool {
 			if a.quitting.Load() {
 				return false

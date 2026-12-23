@@ -6,6 +6,8 @@ publishes a version's section as its release notes, so each heading is
 
 ## Unreleased
 
+- **Choosing a file in an artifact no longer closes UNCLI.** An artifact or a tool's view can have a button that picks a file. On Windows, closing that file dialog, with a file or without, could end UNCLI without a word. New Session's folder dialog wasn't affected.
+
 ## 0.28.0-alpha
 
 Audio and video attachments on the Antigravity CLI, files dropped anywhere on a chat, and each CLI offered only the files it takes.
