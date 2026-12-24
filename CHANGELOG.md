@@ -7,6 +7,15 @@ publishes a version's section as its release notes, so each heading is
 ## Unreleased
 
 - **The latest Antigravity CLI.** UNCLI was stuck on the Antigravity CLI 1.5.23, since newer ones let a tool call run when UNCLI's check of it failed. UNCLI now talks to it the way it talks to Grok (the Agent Client Protocol), where a call waits for your answer and runs only if you allow it, so it moves to 1.6.1. Sessions work as before: approvals, MCP servers, instructions, plan mode, attachments and resuming.
+- **Choosing a file in an artifact no longer closes UNCLI.** An artifact or a tool's view can have a button that picks a file. On Windows, closing that file dialog, with a file or without, could end UNCLI without a word. New Session's folder dialog wasn't affected.
+
+## 0.28.0-alpha
+
+Audio and video attachments on the Antigravity CLI, files dropped anywhere on a chat, and each CLI offered only the files it takes.
+
+- **Audio and video attachments on the Antigravity CLI.** Attach an mp3, wav, m4a, ogg, opus or flac recording, or an mp4, mov or webm video, up to 32 MB, and the model listens to it or watches it. Google's models take them; the CLI's Claude models can't, and say so. Claude Code takes neither, so there the file is refused with the reason.
+- **Each CLI says exactly which files it takes.** The file picker, a drop and a paste go by the session's CLI, and a file it can't take is refused with the reason before you send, not after. A plugin lists its types under `attachments` in its manifest; `images` and `documents` still work as shorthand.
+- **Drop files anywhere on a chat in a browser or an embedding app.** Dropping a file there opened it in the browser instead; now it attaches, wherever on the chat it lands. The file picker offers the types the session's CLI takes, and a file that can't be attached no longer says its path was added when it wasn't.
 
 ## 0.27.0-alpha
 

@@ -168,11 +168,17 @@ function mockSearch(q: SearchQuery, sessions: SessionView[], pages: Record<strin
   return { hits: hits.slice(0, q.limit || 60), terms: live.map(x => x.t) }
 }
 
+// What the mock's CLIs take (Capabilities.attachments).
+const FILES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'application/pdf', 'text/plain']
+const RECORDINGS = ['audio/mpeg', 'audio/wav', 'audio/mp4', 'audio/ogg', 'audio/flac', 'video/mp4', 'video/quicktime', 'video/webm']
+
 // The media type a file would attach as, judged by its extension (mock only).
 function mockMedia(name: string): string {
   const ext = name.toLowerCase().replace(/^.*\./, '')
   if (['png', 'jpg', 'jpeg', 'gif', 'webp'].includes(ext)) return ext === 'jpg' ? 'image/jpeg' : `image/${ext}`
   if (ext === 'pdf') return 'application/pdf'
+  if (ext === 'mp3') return 'audio/mpeg'
+  if (ext === 'mp4') return 'video/mp4'
   if (['txt', 'md', 'go', 'ts', 'js', 'json', 'yaml', 'yml', 'csv', 'py', 'svelte', 'html', 'css'].includes(ext)) return 'text/plain'
   return ''
 }
@@ -239,14 +245,14 @@ const MOCK_PROVIDERS: Provider[] = [
     id: 'claude', label: 'Claude Code', name: 'Claude Code', agent: 'Claude', account: 'Claude', signIn: 'link',
     capabilities: {
       partialStreaming: true, resume: true, liveModelSwitch: true, interrupt: true, approvals: true,
-      images: true, usageReporting: true, thinkingEvents: true, slashPassthrough: true, import: true, sharedTools: true, sharedSkills: true, mcpSignIn: true, elicitation: true, hostTools: true,
+      attachments: FILES, usageReporting: true, thinkingEvents: true, slashPassthrough: true, import: true, sharedTools: true, sharedSkills: true, mcpSignIn: true, elicitation: true, hostTools: true,
     },
   },
   {
     id: 'antigravity', label: 'Antigravity CLI', name: 'Antigravity CLI', agent: 'Antigravity', account: 'Google', signIn: 'elsewhere',
     capabilities: {
       partialStreaming: true, resume: true, liveModelSwitch: false, interrupt: false, approvals: true, hookApprovals: true,
-      images: true, documents: true, usageReporting: true, thinkingEvents: false, slashPassthrough: false, hostTools: true, sharedTools: true, mcpSignIn: true, mcpOwnAuth: true,
+      attachments: [...FILES, ...RECORDINGS], usageReporting: true, thinkingEvents: false, slashPassthrough: false, hostTools: true, sharedTools: true, mcpSignIn: true, mcpOwnAuth: true,
     },
   },
 ]
@@ -257,7 +263,7 @@ const MOCK_PLUGINS: Provider[] = [
     id: 'example-cli', label: 'Example CLI', name: 'Example CLI', agent: 'Example', account: 'Example', signIn: 'elsewhere',
     capabilities: {
       partialStreaming: true, resume: true, liveModelSwitch: false, interrupt: false, approvals: true, hookApprovals: true,
-      images: false, usageReporting: true, thinkingEvents: false, slashPassthrough: false,
+      attachments: [], usageReporting: true, thinkingEvents: false, slashPassthrough: false,
     },
     plugin: {
       folder: 'C:/Users/you/AppData/Roaming/uncli/providers/example-cli', hash: 'abc123', enabled: false, bypasses: true, hooked: true,
@@ -268,7 +274,7 @@ const MOCK_PLUGINS: Provider[] = [
     id: 'grok', label: 'Grok Build', name: 'Grok Build', agent: 'Grok', account: 'Grok', signIn: 'device',
     capabilities: {
       partialStreaming: true, resume: true, liveModelSwitch: true, interrupt: true, approvals: true, hookApprovals: false,
-      images: true, documents: true, usageReporting: true, thinkingEvents: true, slashPassthrough: true, hostTools: true,
+      attachments: FILES, usageReporting: true, thinkingEvents: true, slashPassthrough: true, hostTools: true,
     },
     plugin: { folder: 'C:/Users/you/AppData/Roaming/uncli/providers/grok', hash: 'g1', enabled: true, bypasses: false, hooked: false, command: ['grok', 'agent', '--no-leader', 'stdio'], sources: ['x.ai'] },
   },
@@ -519,7 +525,7 @@ export function mockBackend(opts: { cli?: Partial<CLIStatus>; signInFailed?: boo
         elevated: new URLSearchParams(globalThis.location?.search ?? '').has('admin'),
         capabilities: {
           partialStreaming: true, resume: true, liveModelSwitch: true, interrupt: true, approvals: true,
-          images: true, usageReporting: true, thinkingEvents: true, slashPassthrough: true, import: true, sharedTools: true, sharedSkills: true, mcpSignIn: true, elicitation: true, hostTools: true,
+          attachments: FILES, usageReporting: true, thinkingEvents: true, slashPassthrough: true, import: true, sharedTools: true, sharedSkills: true, mcpSignIn: true, elicitation: true, hostTools: true,
         },
       }
     },
@@ -1050,8 +1056,8 @@ export function mockBackend(opts: { cli?: Partial<CLIStatus>; signInFailed?: boo
         const name = p.replace(/[\\/]+$/, '').replace(/^.*[\\/]/, '')
         const media = mockMedia(name)
         if (/[\\/]$/.test(p) || !/\.[^\\/]+$/.test(p)) return { path: p, name, size: 0, kind: 'folder' as const, reason: "folders can't be attached" }
-        if (!media) return { path: p, name, size: 4096, kind: 'unsupported' as const, reason: 'only images, PDFs and text files can be attached' }
-        const kind = media.startsWith('image/') ? 'image' as const : media === 'application/pdf' ? 'pdf' as const : 'text' as const
+        if (!media) return { path: p, name, size: 4096, kind: 'unsupported' as const, reason: 'only images, PDFs, text, audio and video files can be attached' }
+        const kind = media.startsWith('image/') ? 'image' as const : media.startsWith('audio/') ? 'audio' as const : media.startsWith('video/') ? 'video' as const : media === 'application/pdf' ? 'pdf' as const : 'text' as const
         return { path: p, name, size: 2048, kind, mediaType: media }
       })
     },

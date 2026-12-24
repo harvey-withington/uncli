@@ -3,9 +3,9 @@
   import type { SessionView } from '../lib/api'
   import { useChat } from '../lib/chatcontext'
   import { t } from '../lib/i18n.svelte'
-  import { attachmentIcon, formatSize, fromRefs, pendingKey, readImage, releasePreviews, shrinkPhoto, toRefs, type Pending } from '../lib/attachments'
+  import { acceptFor, attachmentIcon, formatSize, fromRefs, mediaTypeOf, pendingKey, readImage, releasePreviews, shrinkPhoto, taken, toRefs, type Pending } from '../lib/attachments'
   import { collapsePastes, expandTokens, isLargePaste, keepTokensWhole, lineCount, MAX_PASTED_TEXT, pasteToken, questionLine, textBytes, toBase64 } from '../lib/pastedtext'
-  import { ATTACH_EVENT, INSERT_EVENT, quotePath } from '../lib/composerevents'
+  import { ATTACH_EVENT, FILES_EVENT, INSERT_EVENT, quotePath } from '../lib/composerevents'
   import { loadDraft, saveDraft } from '../lib/keep'
   import { atServer } from '../lib/remoteonly'
   import { enterSetting, resolveEnter, touchScreen } from '../lib/enterkey.svelte'
@@ -35,6 +35,9 @@
   // A remote client picks files (a photo, from the camera or gallery) and
   // sends each to the server first; the turn names them by upload id.
   const remote = $derived(!atServer(chat.backend))
+  // Only files of the types the session's CLI takes are attached.
+  const accepts = $derived(chat.accepts(session))
+  const notTaken = () => t('composer.notTaken', { cli: chat.namesFor(session.adapter).cli })
   let picker: HTMLInputElement | undefined = $state()
   let uploading = $state(0)
 
@@ -152,6 +155,7 @@
       shell.toast(String(e), 'error')
       return
     }
+    infos = infos.map(i => (i.kind === 'folder' || taken(accepts, i.mediaType) ? i : { ...i, kind: 'unsupported' as const, reason: notTaken() }))
     const known = new Set((id === shownFor ? attachments : drafts.get(id) ?? []).map(a => a.path))
     const fresh = infos.filter(i => i.kind !== 'folder' && i.kind !== 'unsupported' && !known.has(i.path))
     attach(id, fresh.map(i => ({ key: pendingKey(), name: i.name, size: i.size, kind: i.kind, path: i.path, upload: i.upload, mediaType: i.mediaType })))
@@ -163,16 +167,20 @@
     }
   }
 
-  async function upload(files: FileList | null) {
+  async function upload(files: Iterable<File>) {
     const id = session.id
-    for (const file of Array.from(files ?? [])) {
+    for (const file of Array.from(files)) {
       uploading++
       try {
-        const body = await shrinkPhoto(file)
+        const body = accepts.includes('image/jpeg') ? await shrinkPhoto(file) : file
         const name = body === file ? file.name : file.name.replace(/\.\w+$/, '') + '.jpg'
+        if (!taken(accepts, mediaTypeOf(name))) {
+          shell.toast(t('composer.notUploaded', { name: file.name, reason: notTaken() }), 'info')
+          continue
+        }
         const up = await chat.backend.upload(body, name)
         if (up.kind === 'folder' || up.kind === 'unsupported') {
-          shell.toast(t('composer.notAttached', { name: up.name, reason: up.reason ?? '' }), 'info')
+          shell.toast(t('composer.notUploaded', { name: up.name, reason: up.reason ?? '' }), 'info')
           continue
         }
         const preview = up.kind === 'image' ? URL.createObjectURL(body) : undefined
@@ -202,8 +210,13 @@
     const el = input
     if (!el) return
     const onattach = (e: Event) => void attachPaths((e as CustomEvent<string[]>).detail)
+    const onfiles = (e: Event) => void upload((e as CustomEvent<File[]>).detail)
     el.addEventListener(ATTACH_EVENT, onattach)
-    return () => el.removeEventListener(ATTACH_EVENT, onattach)
+    el.addEventListener(FILES_EVENT, onfiles)
+    return () => {
+      el.removeEventListener(ATTACH_EVENT, onattach)
+      el.removeEventListener(FILES_EVENT, onfiles)
+    }
   })
 
   // Text for the cursor (a folder's path, say) arrives as an event too.
@@ -302,8 +315,13 @@
     const el = e.currentTarget as HTMLTextAreaElement
     const pasted = data.getData('text/plain')
     const images = Array.from(data.files).filter(f => f.type.startsWith('image/'))
+    const files = Array.from(data.files)
     const fallback = async () => {
-      if (images.length > 0) {
+      if (remote && files.length > images.length) {
+        await upload(files)
+      } else if (images.some(f => !taken(accepts, f.type))) {
+        shell.toast(t('composer.notUploaded', { name: t('composer.pastedImage'), reason: notTaken() }), 'info')
+      } else if (images.length > 0) {
         try {
           const read = await Promise.all(images.map((f, i) => readImage(f, images.length > 1 ? t('composer.pastedImageN', { n: i + 1 }) : t('composer.pastedImage'))))
           attachments = [...attachments, ...read]
@@ -407,7 +425,7 @@
     <ComposerControls />
     <div class="buttons">
   {#if remote}
-    <input bind:this={picker} type="file" multiple accept="image/*,application/pdf,text/*,.md,.json,.txt" class="visually-hidden" tabindex="-1" aria-hidden="true" onchange={e => upload(e.currentTarget.files)} />
+    <input bind:this={picker} type="file" multiple accept={acceptFor(accepts)} class="visually-hidden" tabindex="-1" aria-hidden="true" onchange={e => upload(e.currentTarget.files ?? [])} />
     <button class="btn ghost icon attach" onclick={() => picker?.click()} disabled={uploading > 0} aria-label={t('composer.attach')} title={t('composer.attach')}>
       {#if uploading > 0}<Icon name="loader" spin />{:else}<Icon name="paperclip" />{/if}
     </button>

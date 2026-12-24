@@ -544,7 +544,7 @@ export interface SearchResult {
 }
 
 // What a dropped or pasted path would attach as, or why it can't be.
-export type AttachmentKind = 'image' | 'pdf' | 'text' | 'folder' | 'unsupported'
+export type AttachmentKind = 'image' | 'pdf' | 'text' | 'audio' | 'video' | 'folder' | 'unsupported'
 export interface AttachmentInfo {
   path: string
   name: string
@@ -647,8 +647,7 @@ export interface Capabilities {
   interrupt: boolean
   approvals: boolean
   hookApprovals?: boolean // approvals come through UNCLI's hook (decision 0012)
-  images: boolean
-  documents?: boolean
+  attachments?: string[] // media types of the files a turn can carry, exactly; text files always go (0.27.0-alpha and before don't say)
   usageReporting: boolean
   thinkingEvents: boolean
   slashPassthrough: boolean

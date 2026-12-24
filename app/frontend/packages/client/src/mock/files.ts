@@ -33,6 +33,8 @@ const join = (dir: string, name: string) => (dir.endsWith('\\') ? dir + name : `
 function kindOf(type: string, name: string): AttachmentKind {
   if (type.startsWith('image/')) return 'image'
   if (type === 'application/pdf' || name.endsWith('.pdf')) return 'pdf'
+  if (/\.(mp3|wav|m4a|ogg|opus|flac)$/i.test(name)) return 'audio'
+  if (/\.(mp4|mov|webm)$/i.test(name)) return 'video'
   if (type.startsWith('text/') || /\.(txt|md|json|ts|go|py)$/.test(name)) return 'text'
   return 'unsupported'
 }
@@ -82,7 +84,7 @@ export function mockFiles() {
       const kind = kindOf(file.type, name)
       return {
         id: `up${++n}`, path: `uploads\\up${n}\\${name}`, name, size: file.size, kind, mediaType: file.type || undefined,
-        reason: kind === 'unsupported' ? 'only images, PDFs and text files can be attached' : undefined,
+        reason: kind === 'unsupported' ? 'only images, PDFs, text, audio and video files can be attached' : undefined,
       }
     },
     // Push: subscribing works, and is remembered for the session.

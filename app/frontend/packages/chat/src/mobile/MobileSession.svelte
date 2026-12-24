@@ -4,6 +4,7 @@
   import ApprovalCard from '../components/ApprovalCard.svelte'
   import HostReviewCard from '../components/HostReviewCard.svelte'
   import Composer from '../components/Composer.svelte'
+  import FileDrop from '../components/FileDrop.svelte'
   import Icon from '../components/Icon.svelte'
   import NavBar from '../components/NavBar.svelte'
   import PageView from '../components/PageView.svelte'
@@ -63,6 +64,7 @@
   // A sideways swipe on the page moves to the next or previous page, which
   // slides in from that side (lib/swipe.ts).
   let content: HTMLElement | undefined = $state()
+  let pane: HTMLElement | undefined = $state()
   function swiped(dir: 1 | -1) {
     const to = app.currentIndex + dir
     if (to < 0 || to >= app.currentPages.length) return
@@ -79,7 +81,8 @@
   }
 </script>
 
-<section class="session" class:wide={isWide} class:embedded={app.embedded}>
+<section class="session" class:wide={isWide} class:embedded={app.embedded} bind:this={pane}>
+  <FileDrop {pane} />
   <SessionHeader {session} compact {onback} />
 
   <!-- Everything under the header. On a phone it makes no box of its own

@@ -13,6 +13,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/harvey-withington/uncli/app/internal/attach"
 	"github.com/harvey-withington/uncli/app/internal/core"
 )
 
@@ -55,6 +56,7 @@ func TestManifestChecks(t *testing.T) {
 		"a tool hook that never runs": {strings.Replace(src, `"{hook:pre-tool}"`, `"echo allow"`, 1), "never run the pre-tool hook"},
 		"a kind UNCLI doesn't have":   {strings.Replace(src, "run_command: shell", "run_command: anything", 1), `"anything" isn't a kind`},
 		"an id that isn't one":        {strings.Replace(src, "id: antigravity-manifest", "id: Anti Gravity", 1), "lower-case letters"},
+		"a type UNCLI doesn't attach": {strings.Replace(src, "- audio/flac", "- audio/aac", 1), `attachments "audio/aac" isn't a type`},
 		"an unknown field":            {strings.Replace(src, "signin: elsewhere", "signin: elsewhere\nrunAsAdmin: true", 1), "field runAsAdmin not found"},
 		"no way to tell sign-in":      {strings.Replace(src, "models:\n  line:", "notmodels:\n  line:", 1), "field notmodels not found"},
 	}
@@ -154,5 +156,31 @@ func TestInstaller(t *testing.T) {
 	i.GOOS = "windows"
 	if p, _ := i.Path("1.0.0"); filepath.Base(p) != "test.exe" {
 		t.Errorf("windows binary = %s", p)
+	}
+}
+
+// The files a plugin's CLI takes: its own list exactly, or what images and
+// documents stand for; an ACP agent both, unless it lists its own.
+func TestAttachments(t *testing.T) {
+	images, files := attach.ImageTypes(), attach.DocumentTypes()
+	for name, c := range map[string]struct {
+		m    Manifest
+		want []string
+	}{
+		"nothing said":  {Manifest{}, []string{}},
+		"images":        {Manifest{Capabilities: map[string]bool{"images": true}}, images},
+		"documents":     {Manifest{Capabilities: map[string]bool{"documents": true}}, files},
+		"its own list":  {Manifest{Attachments: []string{"audio/mpeg"}, Capabilities: map[string]bool{"images": true}}, []string{"audio/mpeg"}},
+		"ACP":           {Manifest{Protocol: "acp"}, slices.Concat(images, files)},
+		"ACP, its own":  {Manifest{Protocol: "acp", Attachments: []string{"image/png"}}, []string{"image/png"}},
+		"ACP, no files": {Manifest{Protocol: "acp", Attachments: []string{}}, []string{}},
+	} {
+		got := New(&c.m, nil, t.TempDir(), "").Capabilities()
+		if !slices.Equal(got.Attachments, c.want) || got.Attachments == nil {
+			t.Errorf("%s: %v, want %v", name, got.Attachments, c.want)
+		}
+		if !got.Takes("text/plain") || got.Takes("video/webm") {
+			t.Errorf("%s: text always goes, and a type not listed never does", name)
+		}
 	}
 }

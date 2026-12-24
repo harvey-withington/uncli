@@ -18,6 +18,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/harvey-withington/uncli/app/internal/attach"
 	"github.com/harvey-withington/uncli/app/internal/core"
 )
 
@@ -92,7 +93,7 @@ func (a *Adapter) Capabilities() core.Capabilities {
 	return core.Capabilities{
 		PartialStreaming: true, Resume: true, LiveModelSwitch: true, Interrupt: true,
 		Approvals: true, LivePermissionMode: true, ToolHints: true, MCPSignIn: true, Elicitation: true, MCPApps: true,
-		Images: true, Documents: true, UsageReporting: true, ThinkingEvents: true, SlashPassthrough: true,
+		Attachments: slices.Concat(attach.ImageTypes(), attach.DocumentTypes()), UsageReporting: true, ThinkingEvents: true, SlashPassthrough: true,
 		Import: true, SharedTools: true, SharedSkills: true, HostTools: true,
 	}
 }

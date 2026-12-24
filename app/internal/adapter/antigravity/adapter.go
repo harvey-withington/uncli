@@ -18,6 +18,7 @@ import (
 	"sync"
 
 	plugin "github.com/harvey-withington/uncli/app/internal/adapter/manifest"
+	"github.com/harvey-withington/uncli/app/internal/attach"
 	"github.com/harvey-withington/uncli/app/internal/core"
 )
 
@@ -64,7 +65,10 @@ func (a *Adapter) StatePaths() []string {
 // through a state folder of its own (mcp.go).
 func (a *Adapter) Capabilities() core.Capabilities {
 	c := a.acp.Capabilities()
-	c.UsageReporting, c.HostTools, c.Images, c.Documents = true, true, true, true
+	c.UsageReporting, c.HostTools = true, true
+	// The CLI plays audio and video to the model; a model that can't take
+	// them (its Claude ones) is told so and says so.
+	c.Attachments = attach.Types()
 	// An isolated session (Chat) still gets the user's own MCP servers
 	// when it shares them (stateFor: the session's own config holds them,
 	// or leaves them out).

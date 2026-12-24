@@ -99,6 +99,16 @@ func TestAntigravityAttachments(t *testing.T) {
 		t.Fatal(err)
 	}
 	attachmentsTurn(t, svc, v.ID)
+
+	// And it plays a recording to the model.
+	clip := filepath.Join("..", "..", "testdata", "media", "spoken.mp3") // "The fruit is papaya."
+	if err := svc.Send(context.Background(), v.ID, "Which fruit does the recording name? One word.", []app.AttachmentRef{{Path: clip}}); err != nil {
+		t.Fatal(err)
+	}
+	waitIdle(t, svc, v.ID)
+	if p := last(t, svc, v.ID); !strings.Contains(strings.ToLower(p.AnswerMD), "papaya") {
+		t.Errorf("the recording wasn't heard: %q", p.AnswerMD)
+	}
 }
 
 // The same CLI as a provider plugin (decision 0013): its manifest, run by

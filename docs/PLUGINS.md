@@ -175,14 +175,36 @@ status:
 ### capabilities
 
 What the CLI can do, as UNCLI's capability names: `partialStreaming`,
-`resume`, `usageReporting`, `thinkingEvents`, `images`, `documents`. A
-CLI whose turn line is text is sent its files as paths to read: a text
-file goes in the message, and any other file is saved in `{state}` and
-listed after the question, for the model to read with its own tools,
-when the manifest says `images: true` (images) or `documents: true`
-(PDFs). A line plugin can't do live model switches, interrupts or slash
+`resume`, `usageReporting`, `thinkingEvents`, and `images` and `documents`
+(below). A line plugin can't do live model switches, interrupts or slash
 commands; UNCLI stops the process to interrupt and starts it again for a
 new model. An ACP plugin does all of these (below).
+
+### attachments
+
+The files the CLI takes, by exact media type. The file picker offers these,
+a drop takes these, and anything else is refused with the reason before
+it's sent:
+
+```yaml
+attachments: [image/png, image/jpeg, application/pdf, audio/mpeg]
+```
+
+UNCLI attaches `image/png`, `image/jpeg`, `image/gif`, `image/webp`;
+`application/pdf`, `text/plain`; `audio/mpeg` (.mp3), `audio/wav`,
+`audio/mp4` (.m4a), `audio/ogg` (.ogg, .opus), `audio/flac`; `video/mp4`,
+`video/quicktime` (.mov) and `video/webm`. Any other type is an error, as is
+the whole key to an UNCLI older than it (0.27.0-alpha and before). List a
+type only once the CLI has been seen to read it.
+
+Without `attachments`, `images: true` under `capabilities` stands for the
+four image types and `documents: true` for PDF and text, and an ACP plugin
+takes both. Text files are always taken: they go in the message.
+
+A CLI whose turn line is text is sent its other files as paths to read:
+each is saved in `{state}` and listed after the question, for the model to
+read with its own tools. An ACP agent gets them as ACP's content blocks, or
+as links to the saved files.
 
 MCP sign-in (`mcpSignIn`, decision 0020) isn't open to manifests yet. A
 CLI that can report its MCP servers and sign them in would add it through

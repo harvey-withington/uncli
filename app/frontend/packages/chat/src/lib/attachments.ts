@@ -17,6 +17,49 @@ export interface Pending {
   preview?: string // a data: or blob: URL for an image thumbnail
 }
 
+// The files UNCLI attaches besides text, by media type with their
+// extensions, as the server judges them (internal/attach). A browser's own
+// type can't say: it calls a TypeScript file (.ts) a video.
+const TYPES: Readonly<Record<string, readonly string[]>> = {
+  'image/png': ['png'], 'image/jpeg': ['jpg', 'jpeg'], 'image/gif': ['gif'], 'image/webp': ['webp'],
+  'application/pdf': ['pdf'],
+  'audio/mpeg': ['mp3'], 'audio/wav': ['wav'], 'audio/mp4': ['m4a'], 'audio/ogg': ['ogg', 'opus'], 'audio/flac': ['flac'],
+  'video/mp4': ['mp4'], 'video/quicktime': ['mov'], 'video/webm': ['webm'],
+}
+
+// What a server that doesn't say (0.27.0-alpha and before) takes.
+export const DEFAULT_ACCEPTS: readonly string[] = ['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'application/pdf']
+
+// mediaTypeOf is a file's type by its name; undefined for text and for
+// what can't be attached, which the server tells apart.
+export function mediaTypeOf(name: string): string | undefined {
+  const ext = name.toLowerCase().replace(/^.*\./, '')
+  return Object.keys(TYPES).find(type => TYPES[type]?.includes(ext))
+}
+
+// taken: a CLI that accepts these types takes a file of this one. Text
+// always goes, in the message if need be; an unknown type is the server's
+// to judge.
+export function taken(accepts: readonly string[], mediaType: string | undefined): boolean {
+  return !mediaType || mediaType.startsWith('text/') || accepts.includes(mediaType)
+}
+
+// acceptFor is what the file picker offers for a CLI that accepts these
+// types. Where JPEGs go, so does any picture: a phone's photo is redrawn
+// as one (shrinkPhoto).
+export function acceptFor(accepts: readonly string[]): string {
+  const photos = accepts.includes('image/jpeg')
+  const rest = Object.keys(TYPES).filter(type => accepts.includes(type) && !(photos && type.startsWith('image/')))
+  return [...(photos ? ['image/*'] : []), 'text/*', '.md', '.json', '.txt', ...rest.flatMap(type => TYPES[type] ?? []).map(ext => `.${ext}`)].join(',')
+}
+
+// kindOf is how a file shows, by its media type.
+function kindOf(mediaType: string): AttachmentKind {
+  if (mediaType === 'application/pdf') return 'pdf'
+  const family = mediaType.split('/')[0]
+  return family === 'image' || family === 'audio' || family === 'video' ? family : 'text'
+}
+
 let n = 0
 export const pendingKey = () => `att-${++n}`
 
@@ -40,8 +83,8 @@ export function toRefs(list: readonly Pending[]): AttachmentRef[] {
 export function fromRefs(refs: readonly AttachmentRef[]): Pending[] {
   return refs.map(r => {
     const name = r.name || (r.path ?? '').replace(/^.*[\\/]/, '') || 'file'
-    const media = r.mediaType ?? ''
-    const kind: AttachmentKind = media.startsWith('image/') || /\.(png|jpe?g|gif|webp)$/i.test(name) ? 'image' : media === 'application/pdf' || /\.pdf$/i.test(name) ? 'pdf' : 'text'
+    const media = r.mediaType || mediaTypeOf(name) || ''
+    const kind = kindOf(media)
     const preview = r.data && media.startsWith('image/') ? `data:${media};base64,${r.data}` : undefined
     return { key: pendingKey(), name, size: 0, kind, path: r.path, upload: r.upload, mediaType: r.mediaType, data: r.data, preview }
   })
@@ -81,6 +124,8 @@ export async function shrinkPhoto(file: File): Promise<Blob> {
 export function attachmentIcon(kindOrMedia: string): string {
   if (kindOrMedia === 'image' || kindOrMedia.startsWith('image/')) return 'image'
   if (kindOrMedia === 'pdf' || kindOrMedia === 'application/pdf') return 'file-text'
+  if (/^audio(\/|$)/.test(kindOrMedia)) return 'music'
+  if (/^video(\/|$)/.test(kindOrMedia)) return 'clapperboard'
   return 'file'
 }
 

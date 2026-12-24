@@ -424,9 +424,9 @@ func (s *Session) Send(ctx context.Context, text string, files []core.Attachment
 	directives := set.RenderDirectives(s.rec.Model, active, s.lastMods, extra...)
 	// Text goes in the message to a CLI that can't take documents; the page
 	// still shows the question as typed and the attachment.
-	sendText, sendFiles := inlineText(text, files, caps.Documents)
+	sendText, sendFiles := inlineText(text, files, slices.Contains(caps.Attachments, "text/plain"))
 	for _, f := range sendFiles {
-		if strings.HasPrefix(f.MediaType, "image/") && !caps.Images || !strings.HasPrefix(f.MediaType, "image/") && !caps.Documents {
+		if !caps.Takes(f.MediaType) {
 			return fmt.Errorf("this CLI can't take %s as an attachment", f.Name)
 		}
 	}

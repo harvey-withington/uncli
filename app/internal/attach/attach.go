@@ -1,5 +1,5 @@
 // Package attach turns files the user drops or pastes into turn
-// attachments: images, PDFs and text files, read from disk and checked
+// attachments: images, PDFs, text, audio and video, read from disk and checked
 // against size limits. Anything else (folders, other binaries, files too
 // big) is reported with a reason, so the UI can fall back to the path.
 package attach
@@ -10,9 +10,11 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -24,20 +26,45 @@ const (
 	Image       = "image"
 	PDF         = "pdf"
 	Text        = "text"
+	Audio       = "audio"
+	Video       = "video"
 	Folder      = "folder"
 	Unsupported = "unsupported"
 )
 
-// Limits per file: the API's image limit, its PDF limit, and enough text
-// for a long document without filling the context.
+// Limits per file: the API's image limit, its PDF limit, enough text for a
+// long document without filling the context, and the same for audio and
+// video as a PDF (a 29 MB mp3 was read whole by the Antigravity CLI).
 const (
 	MaxImage = 5 << 20
 	MaxPDF   = 32 << 20
 	MaxText  = 512 << 10
+	MaxMedia = 32 << 20
 )
 
 var imageTypes = map[string]string{
 	".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp",
+}
+
+// mediaTypes are the recordings UNCLI attaches, each tried with the
+// Antigravity CLI. Raw .aac isn't here: it refuses that.
+var mediaTypes = map[string]string{
+	".mp3": "audio/mpeg", ".wav": "audio/wav", ".m4a": "audio/mp4", ".ogg": "audio/ogg", ".opus": "audio/ogg", ".flac": "audio/flac",
+	".mp4": "video/mp4", ".mov": "video/quicktime", ".webm": "video/webm",
+}
+
+// ImageTypes, DocumentTypes and MediaTypes are the media types UNCLI
+// attaches, for an adapter to say which its CLI takes
+// (core.Capabilities.Attachments).
+func ImageTypes() []string    { return typesIn(imageTypes) }
+func DocumentTypes() []string { return []string{"application/pdf", "text/plain"} }
+func MediaTypes() []string    { return typesIn(mediaTypes) }
+
+// Types are all of them.
+func Types() []string { return slices.Concat(ImageTypes(), DocumentTypes(), MediaTypes()) }
+
+func typesIn(byExt map[string]string) []string {
+	return slices.Compact(slices.Sorted(maps.Values(byExt)))
 }
 
 // Info describes a dropped or pasted path: what it would attach as, or why
@@ -46,7 +73,7 @@ type Info struct {
 	Path      string `json:"path"`
 	Name      string `json:"name"`
 	Size      int64  `json:"size"`
-	Kind      string `json:"kind"` // image | pdf | text | folder | unsupported
+	Kind      string `json:"kind"` // image | pdf | text | audio | video | folder | unsupported
 	MediaType string `json:"mediaType,omitempty"`
 	Reason    string `json:"reason,omitempty"` // why it can't be attached
 	// Upload is the copy taken as the file was attached (the app's uploads),
@@ -56,7 +83,13 @@ type Info struct {
 }
 
 // Attachable reports whether the path can be sent as an attachment.
-func (i Info) Attachable() bool { return i.Kind == Image || i.Kind == PDF || i.Kind == Text }
+func (i Info) Attachable() bool {
+	switch i.Kind {
+	case Image, PDF, Text, Audio, Video:
+		return true
+	}
+	return false
+}
 
 // Describe looks at a path without reading more than its first bytes.
 func Describe(path string) Info {
@@ -77,6 +110,11 @@ func Describe(path string) Info {
 		info.Kind, info.MediaType = Image, imageTypes[ext]
 	case ext == ".pdf":
 		info.Kind, info.MediaType = PDF, "application/pdf"
+	case mediaTypes[ext] != "":
+		info.Kind, info.MediaType = Audio, mediaTypes[ext]
+		if strings.HasPrefix(info.MediaType, "video/") {
+			info.Kind = Video
+		}
 	default:
 		head, err := readHead(path, 8<<10)
 		if err != nil {
@@ -84,7 +122,7 @@ func Describe(path string) Info {
 			return info
 		}
 		if !isText(head) {
-			info.Kind, info.Reason = Unsupported, "only images, PDFs and text files can be attached"
+			info.Kind, info.Reason = Unsupported, "only images, PDFs, text, audio and video files can be attached"
 			return info
 		}
 		info.Kind, info.MediaType = Text, "text/plain"
@@ -190,6 +228,8 @@ func maxFor(kind string) int64 {
 		return MaxImage
 	case PDF:
 		return MaxPDF
+	case Audio, Video:
+		return MaxMedia
 	default:
 		return MaxText
 	}
@@ -201,6 +241,10 @@ func kindLabel(kind string) string {
 		return "images"
 	case PDF:
 		return "PDFs"
+	case Audio:
+		return "audio files"
+	case Video:
+		return "videos"
 	default:
 		return "text files"
 	}

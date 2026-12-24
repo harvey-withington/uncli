@@ -18,6 +18,7 @@ import { appMemory, type ChatLayout, type LayoutMemory } from '../lib/layoutmemo
 import { loadWatched, pick, saveWatched, type Watched } from '../lib/watched'
 import { toBlocks } from '../lib/render/markdown'
 import { t } from '../lib/i18n.svelte'
+import { DEFAULT_ACCEPTS } from '../lib/attachments'
 import { namesOf, providerOf, type DeleteOptions } from '../lib/api'
 import { Shell } from '../lib/shell.svelte'
 import type { EnterKey } from '../lib/enterkey.svelte'
@@ -503,6 +504,12 @@ export class ChatStore {
   signsInFor(session: SessionView): boolean {
     const caps = providerOf(this.boot, session.adapter)?.capabilities ?? this.boot?.capabilities
     return !!caps?.mcpOwnAuth
+  }
+
+  // accepts: the media types of the files the session's CLI takes.
+  accepts(session: SessionView): readonly string[] {
+    const caps = providerOf(this.boot, session.adapter)?.capabilities ?? this.boot?.capabilities
+    return caps?.attachments ?? DEFAULT_ACCEPTS
   }
 
   takesSlash(session: SessionView): boolean {
