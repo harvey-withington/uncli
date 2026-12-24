@@ -181,7 +181,7 @@
         <h1><SessionTitle {session} /></h1>
         <ActivityBadge state={session.state} />
         {#if quiet}<BackgroundBadge {session} />{/if}
-        <div class="under"><MessageStamp at={session.lastMessageAt} /><GitBranch git={session.git} /></div>
+        <div class="under"><MessageStamp at={session.lastMessageAt} /><GitBranch git={session.git} short /></div>
       </div>
       {#if options}
         <!-- Open, Options shows every icon the desktop's title line has, each

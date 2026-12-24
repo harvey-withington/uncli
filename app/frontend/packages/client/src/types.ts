@@ -319,6 +319,7 @@ export interface HeadMove {
 export interface GitHead {
   branch?: string // absent when detached
   commit: string
+  changed?: number // SessionView.git: files with changes not committed; absent for none
 }
 
 // A conversation the CLI saved, as the import picker lists it.

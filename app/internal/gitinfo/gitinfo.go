@@ -17,6 +17,9 @@ import (
 type Head struct {
 	Branch string `json:"branch,omitempty"`
 	Commit string `json:"commit"` // a detached HEAD's commit, short; "" on a branch
+	// Changed is how many files have changes that aren't committed; the
+	// session counts them (session/uncommitted.go), not the Reader.
+	Changed int `json:"changed,omitempty"`
 }
 
 // headFile finds the HEAD file of the repository dir is in: .git/HEAD up

@@ -63,6 +63,7 @@ describe('the phone app', () => {
     await fireEvent.click(first)
     expect(await screen.findByRole('heading', { name: 'Fix the flaky parser test' })).toBeInTheDocument()
     expect(screen.getByTitle('Git branch: fix/flaky-parser')).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: "Files with changes that aren't committed: 3" })).toHaveTextContent('3')
     expect(location.hash).toContain(encodeURIComponent(`${SERVER}~`))
     // Away from the server, a photo or file is sent to it first.
     expect(screen.getByRole('button', { name: 'Attach a photo or file' })).toBeInTheDocument()

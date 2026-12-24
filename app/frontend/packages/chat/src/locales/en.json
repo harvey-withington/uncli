@@ -729,6 +729,8 @@
   "session.inOwnCopy": "in its own copy of the {label} container",
   "git.title": "Git branch: {branch}",
   "git.detached": "detached at {commit}",
+  "git.changed": "{n} changed",
+  "git.changedTitle": "Files with changes that aren't committed: {n}",
   "newSession.thisComputer": "This computer",
   "newSession.cantRunIn": "{label} (not for {cli})",
   "newSession.needsSystem": "{cli} has no build for {linux}, so it can't run in {list}. It runs in containers on {system}.",

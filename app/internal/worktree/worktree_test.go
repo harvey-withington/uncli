@@ -112,3 +112,27 @@ func TestAddAndRemove(t *testing.T) {
 		t.Errorf("already gone: %v", err)
 	}
 }
+
+// Uncommitted counts every file that differs from the last commit, across
+// the repository, and leaves its index alone.
+func TestUncommitted(t *testing.T) {
+	ctx := context.Background()
+	dir := repo(t)
+	sub := filepath.Join(dir, "sub")
+	count := func(want int, when string) {
+		t.Helper()
+		if n, err := Uncommitted(ctx, sub); err != nil || n != want {
+			t.Errorf("%s: %d, %v; want %d", when, n, err, want)
+		}
+	}
+	count(0, "clean")
+	_ = os.WriteFile(filepath.Join(dir, "a.txt"), []byte("changed\n"), 0o644)
+	count(1, "a file changed above the folder")
+	_ = os.MkdirAll(filepath.Join(sub, "new"), 0o755)
+	_ = os.WriteFile(filepath.Join(sub, "new", "1.txt"), nil, 0o644)
+	_ = os.WriteFile(filepath.Join(sub, "new", "2.txt"), nil, 0o644)
+	count(3, "and a folder with two new files")
+	if _, err := Uncommitted(ctx, t.TempDir()); err == nil {
+		t.Error("a folder outside a repository was counted")
+	}
+}

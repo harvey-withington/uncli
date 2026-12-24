@@ -24,6 +24,8 @@ import (
 )
 
 type Session struct {
+	uncommitted uncommitted // the repository's changed files (uncommitted.go)
+
 	m *Manager
 
 	mu    sync.Mutex
@@ -170,6 +172,7 @@ func (s *Session) viewLocked() View {
 		Approvals: append([]Approval{}, s.pending...), Elicitations: append([]Elicitation{}, s.elicits...), Unattended: s.unattended, Background: append([]core.BackgroundTask{}, s.background...),
 		Shares: s.sharesLocked(), Shareable: s.m.shareable(s.rec, s.ad().Capabilities()), MCP: s.mcpViewLocked(), Queued: s.queuedViewLocked(), LastMessageAt: s.lastAt}
 	if h, ok := s.m.git.Head(s.rec.Workdir); ok {
+		h.Changed = s.uncommitted.n
 		v.Git = &h
 	}
 	if v.Folders == nil { // the UI gets a list, never null

@@ -214,6 +214,7 @@ type Manager struct {
 	sessions map[string]*Session
 	focused  string
 	viewing  map[string]string // paired device id → the session it shows
+	counting bool              // watchUncommitted's loop runs
 	models   []core.ModelInfo
 	usage    *core.UsageLimit
 	judge    judging
@@ -622,6 +623,7 @@ func (m *Manager) Focus(id string) {
 	if s != nil {
 		s.markRead()
 		s.shownOwn()
+		s.recount()
 	}
 }
 
@@ -640,6 +642,7 @@ func (m *Manager) Showing(device, id string) {
 	if s != nil {
 		s.markRead()
 		s.shownOwn()
+		s.recount()
 	}
 }
 
@@ -746,6 +749,7 @@ func (m *Manager) Close() {
 	for _, s := range m.sessions {
 		all = append(all, s)
 	}
+	m.focused, m.viewing = "", map[string]string{} // nothing is shown: counting ends
 	m.mu.Unlock()
 	m.noteCutOff(all)
 	m.stopRenewing()

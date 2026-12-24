@@ -57,6 +57,18 @@ func Look(ctx context.Context, folder string) Repo {
 	return r
 }
 
+// Uncommitted is how many files in the repository dir is in differ from its
+// last commit: changed, added, deleted, or new to git. It only looks: git
+// takes no lock another git could trip on, and runs no file watcher the
+// repository's config names.
+func Uncommitted(ctx context.Context, dir string) (int, error) {
+	out, err := git(ctx, dir, "--no-optional-locks", "-c", "core.fsmonitor=false", "status", "--porcelain", "--untracked-files=all")
+	if err != nil || out == "" {
+		return 0, err
+	}
+	return strings.Count(out, "\n") + 1, nil
+}
+
 // CheckBranch refuses a name git wouldn't take for a branch.
 func CheckBranch(ctx context.Context, repo, branch string) error {
 	if branch == "" || strings.HasPrefix(branch, "-") || strings.ContainsAny(branch, "\x00\r\n") {
