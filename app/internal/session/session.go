@@ -35,6 +35,7 @@ type Session struct {
 	changesPage string
 	changes     changeBudget
 	err         string
+	authErr     string // the last error that was the CLI's sign-in (View.SignInFailed while it's err)
 
 	// The running process. gen increases on every spawn and deliberate
 	// kill, so output from an old process is ignored.
@@ -80,6 +81,7 @@ type Session struct {
 	page         *store.Page // the open page, nil when idle
 	closed       *store.Page // the page closed last
 	evN          int         // events logged on the open page
+	spoke        bool        // the CLI has said something about the open turn (silence.go)
 	runningTools int
 	notice       string                // last notice on the open page, used if the answer is empty
 	pendingModel string                // set_model waiting for the turn to end
@@ -163,7 +165,7 @@ func (s *Session) View() View {
 }
 
 func (s *Session) viewLocked() View {
-	v := View{Session: s.rec, State: s.state, Running: s.proc != nil, Busy: s.page != nil, Error: s.err,
+	v := View{Session: s.rec, State: s.state, Running: s.proc != nil, Busy: s.page != nil, Error: s.err, SignInFailed: s.err != "" && s.err == s.authErr,
 		Approvals: append([]Approval{}, s.pending...), Elicitations: append([]Elicitation{}, s.elicits...), Unattended: s.unattended, Background: append([]core.BackgroundTask{}, s.background...),
 		Shares: s.sharesLocked(), Shareable: s.m.shareable(s.rec, s.ad().Capabilities()), MCP: s.mcpViewLocked(), Queued: s.queuedViewLocked(), LastMessageAt: s.lastAt}
 	if h, ok := s.m.git.Head(s.rec.Workdir); ok {
@@ -447,6 +449,7 @@ func (s *Session) Send(ctx context.Context, text string, files []core.Attachment
 	s.evN, s.runningTools, s.notice, s.err = 0, 0, "", ""
 	s.files = s.startFilesLocked()
 	s.lastMods, s.lastSeq = active, seq
+	s.watchSilenceLocked()
 	if s.rec.Title == "" {
 		if text != "" {
 			s.rec.Title = titleFrom(text)
@@ -850,6 +853,10 @@ func (s *Session) handle(gen int, ev core.Event) {
 		_ = s.m.d.Store.AppendEvent(s.rec.ID, ev.TurnSeq, s.evN, string(ev.Kind), ev.At, ev.Data, ev.Raw)
 	}
 
+	if !setup[ev.Kind] {
+		s.spoke = true
+	}
+
 	prev := s.state
 	switch ev.Kind {
 	case core.EvSessionReady:
@@ -1023,6 +1030,9 @@ func (s *Session) handle(gen int, ev core.Event) {
 	case core.EvError:
 		e, _ := core.Decode[core.ErrorInfo](ev)
 		s.err = e.Message
+		if e.Code == core.ErrAuthFailed {
+			s.authErr = e.Message
+		}
 		if e.Fatal {
 			// The CLI can't go on (it couldn't start a conversation): end it,
 			// so the next message starts it afresh, once the user has put

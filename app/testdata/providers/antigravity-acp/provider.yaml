@@ -8,7 +8,7 @@
 # its state folder, make it ask for every kind of call that has a
 # permission resource.
 id: antigravity-acp
-name: Antigravity CLI (ACP)
+name: Antigravity CLI
 agent: Antigravity
 account: Google
 signin: elsewhere

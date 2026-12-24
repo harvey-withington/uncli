@@ -130,7 +130,12 @@
   {#if !quiet || failed}
     <div class="notes" class:desk={!compact}>
       {#if !quiet}<SessionStatus {session} />{/if}
-      {#if failed}<p class="err" role="alert"><Icon name="triangle-alert" size={14} />{session.error}</p>{/if}
+      {#if failed}<p class="err" role="alert"><Icon name="triangle-alert" size={14} />{session.error}</p>
+        {#if session.signInFailed && chat.openSettings}
+          {@const open = chat.openSettings}
+          <button class="btn small signin" onclick={() => open(`provider-${session.adapter}`)}><Icon name="log-in" size={13} />{t('signinFailed.openSettings')}</button>
+        {/if}
+      {/if}
     </div>
   {/if}
 {/snippet}
@@ -378,6 +383,9 @@
     flex-direction: column;
     gap: 4px;
     padding: 0 var(--space-3) var(--space-2);
+  }
+  .notes .signin {
+    align-self: flex-start;
   }
   .notes:not(.desk):empty {
     display: none;

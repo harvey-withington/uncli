@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import type { HubListing, HubPlugin } from '@goodegg/uncli-chat/lib/api'
+  import type { HubPlugin } from '@goodegg/uncli-chat/lib/api'
   import { useApp } from '../lib/context'
   import { t } from '@goodegg/uncli-chat/lib/i18n.svelte'
   import { relativeTime } from '@goodegg/uncli-chat/lib/format'
@@ -15,7 +15,7 @@
   const app = useApp()
   const shell = useShell()
   const here = $derived(atServer(app.backend))
-  let listing = $state<HubListing | null>(null)
+  const listing = $derived(app.hub)
   let refreshing = $state(false)
   let reloading = $state(false)
   let installing = $state('') // the plugin being installed
@@ -24,7 +24,7 @@
     if (!here) return
     if (refresh) refreshing = true
     try {
-      listing = await app.backend.pluginHub(refresh)
+      await app.loadHub(refresh)
     } catch (e) {
       shell.toast(String(e), 'error')
     }
@@ -46,7 +46,7 @@
     }
     installing = p.id
     try {
-      await app.setProviders(await app.backend.installHubPlugin(p.id))
+      await app.installHubPlugin(p.id)
       shell.toast(t('hub.installedToast', { name: p.name }), 'success')
     } catch (e) {
       shell.toast(String(e), 'error')

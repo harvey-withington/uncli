@@ -60,6 +60,20 @@ describe('The plugin hub', () => {
     await waitFor(() => expect(within(again.getByText('Codex').closest('li') as HTMLElement).getByRole('button', { name: 'Install' })).toBeInTheDocument())
   })
 
+  it('offers a plugin its update in its own section', async () => {
+    history.replaceState(null, '', '/?plugins')
+    const backend = mockBackend()
+    const install = vi.spyOn(backend, 'installHubPlugin')
+    render(App, { props: { backend } })
+    const settings = await settingsTab('AI Providers')
+    const grok = within(settings.getByRole('region', { name: /Grok Build/ }))
+    expect(await grok.findByText('The plugin hub has a newer version of the Grok Build plugin.')).toBeInTheDocument()
+    await fireEvent.click(grok.getByRole('button', { name: 'Update the plugin' }))
+    expect(install).toHaveBeenCalledWith('grok')
+    expect(await screen.findByText(/Grok Build plugin updated/)).toBeInTheDocument()
+    expect(await grok.findByRole('button', { name: 'Enable Grok Build' })).toBeInTheDocument()
+  })
+
   it('offers only removing a plugin that can\'t be used', async () => {
     history.replaceState(null, '', '/?plugins')
     render(App, { props: { backend: mockBackend() } })

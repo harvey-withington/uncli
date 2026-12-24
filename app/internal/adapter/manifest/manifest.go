@@ -251,7 +251,8 @@ type ACPExtras struct {
 	// Instructions: where session/new and session/load take the session's
 	// instructions (its profile's system prompt and what's appended to
 	// it), a dotted path into their params, such as the Antigravity CLI's
-	// _meta.antigravity.systemPrompt.append. Without it they aren't sent.
+	// _meta.antigravity.systemPrompt.append. Without it they go with
+	// the conversation's first message.
 	Instructions string `yaml:"instructions"`
 }
 

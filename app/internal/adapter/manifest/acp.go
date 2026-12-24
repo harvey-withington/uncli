@@ -39,6 +39,7 @@ import (
 const acpVersion = 1
 
 type acp struct {
+	untold   string // instructions still to go with the first message, for an agent with no field for them
 	a        *Adapter
 	spec     core.LaunchSpec
 	nextID   int
@@ -197,7 +198,9 @@ func (d *acp) response(m rpc, raw []byte) ([]core.Event, [][]byte) {
 		if s, ok := m.Error.Data.(string); ok && s != "" {
 			msg += " (" + s + ")"
 		}
-		if signedOut(m.Error.Code, m.Error.Message) {
+		authCode := ""
+		if signedOut(m.Error.Code, msg) {
+			authCode = core.ErrAuthFailed
 			msg = d.a.M.Name + " isn't signed in: sign in under Settings → AI Providers. (" + strings.TrimSpace(m.Error.Message) + ")"
 		}
 		switch method {
@@ -208,12 +211,12 @@ func (d *acp) response(m rpc, raw []byte) ([]core.Event, [][]byte) {
 			var evs []core.Event
 			if len(d.queued) > 0 {
 				d.queued = nil
-				evs = append(evs, core.NewEvent(core.EvTurnResult, core.TurnResult{IsError: true, ErrorCode: "not_ready", Text: msg}, nil))
+				evs = append(evs, core.NewEvent(core.EvTurnResult, core.TurnResult{IsError: true, ErrorCode: firstNonEmpty(authCode, "not_ready"), Text: msg}, nil))
 			}
-			return append(evs, core.NewEvent(core.EvError, core.ErrorInfo{Message: msg, Fatal: true}, raw)), nil
+			return append(evs, core.NewEvent(core.EvError, core.ErrorInfo{Message: msg, Fatal: true, Code: authCode}, raw)), nil
 		case "session/prompt":
 			evs := d.flushText()
-			return append(evs, core.NewEvent(core.EvTurnResult, core.TurnResult{IsError: true, Text: msg, DurationMS: d.elapsed()}, raw)), nil
+			return append(evs, core.NewEvent(core.EvTurnResult, core.TurnResult{IsError: true, ErrorCode: authCode, Text: msg, DurationMS: d.elapsed()}, raw)), nil
 		case "session/set_model", "session/set_config_option":
 			return []core.Event{core.NewEvent(core.EvError, core.ErrorInfo{Message: d.a.M.Name + " didn't switch models: " + msg}, raw)}, nil
 		case "session/set_mode":
@@ -244,9 +247,11 @@ func (d *acp) response(m rpc, raw []byte) ([]core.Event, [][]byte) {
 			evs = append(evs, core.NewEvent(core.EvError, core.ErrorInfo{Message: err.Error()}, nil))
 		}
 		params := map[string]any{"cwd": d.spec.Workdir, "mcpServers": servers}
-		if at := d.a.M.ACP.Instructions; at != "" {
-			if ins := strings.TrimSpace(d.spec.SystemPrompt + "\n\n" + d.spec.AppendPrompt); ins != "" {
+		if ins := strings.TrimSpace(d.spec.SystemPrompt + "\n\n" + d.spec.AppendPrompt); ins != "" {
+			if at := d.a.M.ACP.Instructions; at != "" {
 				setPath(params, at, ins)
+			} else if d.spec.ResumeID == "" { // a resumed conversation has them
+				d.untold = ins
 			}
 		}
 		if d.spec.ResumeID != "" {
@@ -320,11 +325,13 @@ const acpAuthRequired = -32000
 
 // signedOut says whether an agent's error means it isn't signed in: ACP's
 // code for it, or words that say so (Gemini: "Gemini API key is missing or
-// not configured").
+// not configured"; goose, which signs in to a model provider: "Failed to
+// resolve provider and model").
 func signedOut(code int, msg string) bool {
 	m := strings.ToLower(msg)
 	return code == acpAuthRequired || strings.Contains(m, "auth") || strings.Contains(m, "api key") ||
-		strings.Contains(m, "not signed in") || strings.Contains(m, "not logged in")
+		strings.Contains(m, "not signed in") || strings.Contains(m, "not logged in") ||
+		strings.Contains(m, "failed to resolve provider")
 }
 
 // usage is the turn's tokens, where the manifest says the agent puts them.
@@ -649,6 +656,12 @@ func (d *acp) prompt(t core.UserTurn) ([]byte, error) {
 	msg := t.Text
 	if t.Directives != "" {
 		msg = strings.TrimSpace(t.Directives + "\n\n" + t.Text)
+	}
+	// ACP has no field for instructions: an agent whose manifest names none
+	// of its own is told with the first message (a slash command must stay
+	// first in its message, so it waits for the next).
+	if d.untold != "" && !strings.HasPrefix(msg, "/") {
+		msg, d.untold = d.untold+"\n\n"+msg, ""
 	}
 	blocks := []any{map[string]string{"type": "text", "text": msg}}
 	files, err := d.files(t.Attachments)

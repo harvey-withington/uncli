@@ -8,6 +8,14 @@ publishes a version's section as its release notes, so each heading is
 
 - **The latest Antigravity CLI.** UNCLI was stuck on the Antigravity CLI 1.5.23, since newer ones let a tool call run when UNCLI's check of it failed. UNCLI now talks to it the way it talks to Grok (the Agent Client Protocol), where a call waits for your answer and runs only if you allow it, so it moves to 1.6.1. Sessions work as before: approvals, MCP servers, instructions, plan mode, attachments and resuming.
 - **Choosing a file in an artifact no longer closes UNCLI.** An artifact or a tool's view can have a button that picks a file. On Windows, closing that file dialog, with a file or without, could end UNCLI without a word. New Session's folder dialog wasn't affected.
+- **A CLI that isn't signed in says where to sign in.** With a CLI UNCLI took for signed in, such as an older Gemini CLI plugin's, a chat failed with no way on and Settings showed no way to sign in. The chat now has a button to its sign-in in Settings, and Settings → AI Providers always offers signing in, again too.
+- **Plugin updates show with the plugin.** A provider plugin with a newer version in the hub says so in its own section under AI Providers, with an Update button, not only in the hub's list.
+- **OpenCode asks before it acts.** The OpenCode plugin wrote files and ran commands without asking, whatever the session's prompt level. It now asks UNCLI about each one. If you use it, update it under Settings → Plugins.
+- **Codex, Copilot and Grok sign in inside UNCLI.** Settings only offered them a terminal, though UNCLI could already show the link and code to approve in a browser. Codex also couldn't start on a PC where it had never run.
+- **Every CLI gets its session's instructions.** A Chat or Co-work session on a plugin's CLI was never told how to behave in one, such as where to put the documents it makes. It's now told with the first message.
+- **goose says when it needs setting up**, with the way to its sign-in, instead of an internal error.
+- **A CLI that never answers is checked.** Signed out, Kilo Code says nothing at all, so a chat waited for good. When a CLI is silent for a minute, UNCLI checks that it's signed in, and if not, ends the turn with the way to sign in.
+- **New session says why there's no container to choose.** Containers only run the first provider's sessions so far. Choosing another CLI hid "Run in"; it's now shown, disabled, with the reason.
 
 ## 0.28.0-alpha
 

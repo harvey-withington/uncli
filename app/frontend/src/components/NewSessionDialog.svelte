@@ -270,6 +270,12 @@
         disabled={!container}
       />
       <SessionFolders bind:folders={moreFolders} disabled={!container} onadd={() => pick('more')} />
+    {:else if built.length}
+      <label class="field">
+        <span class="flabel">{t('newSession.runIn')}</span>
+        <select class="select" disabled><option>{t('newSession.thisComputer')}</option></select>
+      </label>
+      <p class="hint">{t('newSession.containersFirstOnly', { cli: names.cli, first: providers[0]?.name ?? '' })}</p>
     {/if}
     <!-- A project's containers, on the PC the session starts on: this one or
          a paired server (decision 0033). Not on the phone: setup stays at a PC. -->

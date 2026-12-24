@@ -5,6 +5,9 @@ description: Run UNCLI or its landing page and screenshot it in headless Edge, t
 
 # Run and screenshot UNCLI
 
+UNCLI is a provider-agnostic tool: look at a changed screen with a provider
+other than Claude chosen too, not only the first one.
+
 A visual check means: serve the page, point headless Edge at it, then Read
 the PNG and actually look at it. No app window needed.
 

@@ -141,10 +141,11 @@ type Service struct {
 
 	// clis and plugins change when plugins are installed or removed
 	// (ReloadPlugins): read them through allCLIs and allPlugins.
-	provMu  sync.RWMutex
-	clis    []*cliProvider // every provider's CLI, the first first (clis.go), plugins last
-	plugins []*plugin      // provider plugins, loaded or not (plugins.go)
-	hooks   *hook.Server   // where CLIs' hooks ask about tool calls
+	enableMu sync.Mutex // held to change which plugins are enabled
+	provMu   sync.RWMutex
+	clis     []*cliProvider // every provider's CLI, the first first (clis.go), plugins last
+	plugins  []*plugin      // provider plugins, loaded or not (plugins.go)
+	hooks    *hook.Server   // where CLIs' hooks ask about tool calls
 
 	// ShowWindow brings UNCLI's window to the front and Quit ends the app
 	// (both set by the bridge); clicking a notification or the tray icon
@@ -253,7 +254,7 @@ func NewWith(paths Paths, emit Emitter, opts Options) (*Service, error) {
 		Online: netcheck.Online, PromptCache: func() string { return s.Preferences().PromptCacheTTL() },
 		MCPApps:       func() bool { return s.Preferences().MCPApps },
 		SmartBookmark: func() smartmark.Settings { return s.Preferences().SmartBookmark }, HostMCP: opts.HostMCP, HostTool: opts.HostTool,
-		ListedModels: s.listedModels, ReportedModels: s.reportedModels, FolderProblem: folderProblem,
+		ListedModels: s.listedModels, ReportedModels: s.reportedModels, SignedOut: s.signedOut, FolderProblem: folderProblem,
 	})
 	if err != nil {
 		db.Close()

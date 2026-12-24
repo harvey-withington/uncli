@@ -125,7 +125,10 @@
   async function signInTerminal() {
     await run(async () => {
       await app.backend.signInTerminal(provider.id)
-      opened = true
+      // Signed in already (as far as UNCLI can tell), nothing here changes
+      // when it's done, so there's nothing to wait for.
+      if (status?.loggedIn) shell.toast(t('settings.signInWindow', names), 'success')
+      else opened = true
     })
   }
 
@@ -248,12 +251,12 @@
         {#if opened && !status?.loggedIn}
           <p class="muted" role="status"><Icon name="loader" spin size={14} />{t('settings.signInOpened', names)}</p>
         {/if}
+        {#if status?.loggedIn}<p class="muted small">{t('settings.signInElsewhereAgain', names)}</p>{/if}
         <div class="buttons">
-          {#if !status?.loggedIn}
-            <button class="btn small" class:primary={!opened} onclick={signInTerminal}>
-              <Icon name="terminal" size={13} />{t(opened ? 'settings.signInAgain' : 'settings.signInTerminal')}
-            </button>
-          {/if}
+          <!-- Always there: a CLI can seem signed in and still be refused. -->
+          <button class="btn small" class:primary={!opened && !status?.loggedIn} onclick={signInTerminal}>
+            <Icon name="terminal" size={13} />{t(status?.loggedIn ? 'settings.signInAgain.link' : opened ? 'settings.signInAgain' : 'settings.signInTerminal')}
+          </button>
           <button class="btn small" onclick={check} disabled={checking}>
             {#if checking}<Icon name="loader" spin size={13} />{/if}{t('settings.checkAgain')}
           </button>

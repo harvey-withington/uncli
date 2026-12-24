@@ -108,6 +108,9 @@ type Deps struct {
 	// retired it) starts on the CLI's default instead of failing every
 	// turn. nil: never checked.
 	ListedModels func(provider string) []core.ModelInfo
+	// SignedOut asks a provider's CLI, afresh, whether it's signed out, when
+	// it hasn't answered (silence.go). nil: never asked.
+	SignedOut func(provider string) bool
 	// ReportedModels is told the models a provider other than the first
 	// reported as its session started (an ACP agent lists them then), for
 	// CLIs whose sign-in check can't. nil: not kept.
@@ -222,12 +225,15 @@ type Manager struct {
 	// InterruptGrace is how long an interrupt waits for the CLI before the
 	// process is killed instead.
 	InterruptGrace time.Duration
+	// Silence is how long a CLI may say nothing about a turn before UNCLI
+	// checks that it's signed in (silence.go).
+	Silence time.Duration
 }
 
 const modelsSetting = "claude.models"
 
 func NewManager(d Deps) (*Manager, error) {
-	m := &Manager{d: d, sessions: map[string]*Session{}, viewing: map[string]string{}, InterruptGrace: 5 * time.Second, git: gitinfo.NewReader(),
+	m := &Manager{d: d, sessions: map[string]*Session{}, viewing: map[string]string{}, InterruptGrace: 5 * time.Second, Silence: time.Minute, git: gitinfo.NewReader(),
 		judge: judging{inFlight: map[string]bool{}, failed: map[string]bool{}}}
 	m.own.client.Name = "UNCLI"
 	if err := m.loadCutOff(); err != nil {

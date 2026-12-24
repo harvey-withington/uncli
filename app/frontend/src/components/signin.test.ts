@@ -4,6 +4,20 @@ import App from '../App.svelte'
 import { combinedBackend } from '@goodegg/uncli-client'
 import { mockBackend } from '@goodegg/uncli-client/mock'
 
+describe('A session whose CLI isn\'t signed in, before any message', () => {
+  it('says so, with a button to its sign-in in Settings', async () => {
+    history.replaceState(null, '', '/?signin=start')
+    render(App, { props: { backend: mockBackend() } })
+    history.replaceState(null, '', '/')
+    await fireEvent.click((await screen.findAllByText('New code session'))[0]!)
+    expect(await screen.findByText(/Antigravity CLI isn't signed in/)).toBeInTheDocument()
+    await fireEvent.click(screen.getByRole('button', { name: 'Sign in in Settings' }))
+    const settings = within(await screen.findByRole('dialog', { name: 'Settings' }))
+    const section = within(await settings.findByRole('region', { name: 'Antigravity CLI' }))
+    expect(section.getByRole('button', { name: 'Sign in again' })).toBeInTheDocument()
+  })
+})
+
 describe('A turn whose sign-in failed', () => {
   it('signs in again right there, then sends the question again', async () => {
     const backend = mockBackend({ signInFailed: true })

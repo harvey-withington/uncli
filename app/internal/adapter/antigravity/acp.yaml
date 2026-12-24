@@ -5,7 +5,7 @@
 # provider plugin is kept with the tests (testdata/providers/antigravity-acp),
 # and a test requires the two to read every fixture alike.
 id: antigravity-acp
-name: Antigravity CLI (ACP)
+name: Antigravity CLI
 agent: Antigravity
 account: Google
 signin: elsewhere

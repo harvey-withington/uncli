@@ -35,6 +35,7 @@ type fakeACP struct {
 	signedIn bool
 	loaded   []string // sessions loaded
 	reported []string // provider:first model, as the session passed them on
+	offers   []string // the models session/new offers a choice of, for an agent that does
 }
 
 func (f *fakeACP) ID() string { return "local" }
@@ -69,7 +70,8 @@ func (p *acpProc) Kill() error {
 // serve is the agent: one JSON-RPC message a line each way.
 func (f *fakeACP) serve(p *acpProc, in *io.PipeReader, out *io.PipeWriter, workdir string) {
 	defer out.Close()
-	send := func(v any) { b, _ := json.Marshal(v); _, _ = out.Write(append(b, '\n')) }
+	write := buffered(out)
+	send := func(v any) { b, _ := json.Marshal(v); write(append(b, '\n')) }
 	initAnswer, _ := os.ReadFile(filepath.Join(grokFixtures, "initialize-signed-out.jsonl"))
 	recorded := strings.SplitN(string(initAnswer), "\n", 2)[0]
 	sc := bufio.NewScanner(in)
@@ -102,7 +104,9 @@ func (f *fakeACP) serve(p *acpProc, in *io.PipeReader, out *io.PipeWriter, workd
 				continue
 			}
 			send(map[string]any{"jsonrpc": "2.0", "method": "_x.ai/session/setup", "params": map[string]any{"phase": "auth"}})
-			send(map[string]any{"jsonrpc": "2.0", "id": m["id"], "result": map[string]any{"sessionId": "grok-session-1"}})
+			send(map[string]any{"jsonrpc": "2.0", "id": m["id"], "result": f.session()})
+		case strings.HasPrefix(method, "session/set_"):
+			send(map[string]any{"jsonrpc": "2.0", "id": m["id"], "result": map[string]any{}})
 		case method == "session/load":
 			f.mu.Lock()
 			f.loaded = append(f.loaded, params["sessionId"].(string))
@@ -114,7 +118,7 @@ func (f *fakeACP) serve(p *acpProc, in *io.PipeReader, out *io.PipeWriter, workd
 			} {
 				send(map[string]any{"jsonrpc": "2.0", "method": "session/update", "params": map[string]any{"sessionId": "grok-session-1", "update": u}})
 			}
-			send(map[string]any{"jsonrpc": "2.0", "id": m["id"], "result": map[string]any{}})
+			send(map[string]any{"jsonrpc": "2.0", "id": m["id"], "result": f.session()})
 		case method == "session/cancel":
 			cancelled <- struct{}{}
 		case method == "session/prompt":
@@ -129,6 +133,31 @@ func (f *fakeACP) serve(p *acpProc, in *io.PipeReader, out *io.PipeWriter, workd
 	_ = p
 }
 
+// buffered writes to a CLI's output without waiting for UNCLI to read it, as
+// a real pipe does: UNCLI may be writing to the CLI meanwhile.
+func buffered(out io.Writer) func([]byte) {
+	ch := make(chan []byte, 256)
+	go func() {
+		for b := range ch {
+			_, _ = out.Write(b)
+		}
+	}()
+	return func(b []byte) { ch <- b }
+}
+
+// session is what session/new and session/load answer.
+func (f *fakeACP) session() map[string]any {
+	res := map[string]any{"sessionId": "grok-session-1"}
+	if len(f.offers) > 0 {
+		var ms []any
+		for _, m := range f.offers {
+			ms = append(ms, map[string]any{"modelId": m, "name": m})
+		}
+		res["models"] = map[string]any{"currentModelId": f.offers[0], "availableModels": ms}
+	}
+	return res
+}
+
 func update(sid string, u map[string]any) map[string]any {
 	return map[string]any{"jsonrpc": "2.0", "method": "session/update", "params": map[string]any{"sessionId": sid, "update": u}}
 }
@@ -140,6 +169,7 @@ func (f *fakeACP) turn(send func(any), id json.RawMessage, text, workdir string,
 	}
 	sid := "grok-session-1"
 	switch {
+	case strings.Contains(text, "mute"): // no answer, ever
 	case strings.Contains(text, "write"):
 		path := filepath.Join(workdir, "hello.txt")
 		send(update(sid, map[string]any{"sessionUpdate": "tool_call", "toolCallId": "call-1", "title": "Write hello.txt", "kind": "edit",
@@ -408,7 +438,7 @@ func TestACPSignedOut(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := waitView(t, m, v.ID, func(v View) bool { return !v.Busy && !v.Running }, "the failed turn, the CLI ended")
-	if p := lastPage(t, m, v.ID); p.Status != "error" || !strings.Contains(p.Error, "isn't signed in") {
+	if p := lastPage(t, m, v.ID); p.Status != "error" || !strings.HasPrefix(p.Error, core.ErrAuthFailed+": ") || !strings.Contains(p.Error, "isn't signed in") {
 		t.Errorf("page = %s %q", p.Status, p.Error)
 	}
 	if got.State != Errored {
@@ -440,7 +470,7 @@ func TestACPSignedOutWarm(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := waitView(t, m, v.ID, func(v View) bool { return v.State == Errored && !v.Running }, "the failed start")
-	if !strings.Contains(got.Error, "isn't signed in") {
+	if !strings.Contains(got.Error, "isn't signed in") || !got.SignInFailed {
 		t.Errorf("error = %q", got.Error)
 	}
 	if err := m.Send(context.Background(), v.ID, "hi"); err != nil {

@@ -411,6 +411,9 @@ type ErrorInfo struct {
 	// Fatal: the CLI can't go on (it failed to start a conversation). The
 	// session ends it, and its next message starts it afresh.
 	Fatal bool `json:"fatal,omitempty"`
+	// Code: ErrAuthFailed when it's the CLI's sign-in, for the UI to offer
+	// signing in; empty for anything else.
+	Code string `json:"code,omitempty"`
 }
 
 type Exited struct {

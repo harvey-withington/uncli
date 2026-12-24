@@ -190,7 +190,11 @@ func (s *Service) DisablePlugin(id string) error {
 	return s.setPluginEnabled(id, "")
 }
 
-func (s *Service) setPluginEnabled(id, hash string) error {
+// savePluginEnabled changes one plugin in the setting that holds them all,
+// so two at once don't lose one.
+func (s *Service) savePluginEnabled(id, hash string) error {
+	s.enableMu.Lock()
+	defer s.enableMu.Unlock()
 	m := s.enabledPlugins()
 	if hash == "" {
 		delete(m, id)
@@ -198,7 +202,11 @@ func (s *Service) setPluginEnabled(id, hash string) error {
 		m[id] = hash
 	}
 	b, _ := json.Marshal(m)
-	if err := s.Store.SetSetting(settingPlugins, string(b)); err != nil {
+	return s.Store.SetSetting(settingPlugins, string(b))
+}
+
+func (s *Service) setPluginEnabled(id, hash string) error {
+	if err := s.savePluginEnabled(id, hash); err != nil {
 		return err
 	}
 	if c, err := s.cli(id); err == nil {
@@ -316,6 +324,9 @@ func (s *Service) pluginProvider(p *plugin) Provider {
 		pr.Label, pr.Name, pr.Agent, pr.Account = p.m.Name, p.m.Name, p.m.Agent, p.m.Account
 		if pr.Account == "" {
 			pr.Account = p.m.Name
+		}
+		if p.m.SignIn != "" {
+			pr.SignIn = p.m.SignIn
 		}
 	}
 	if c, err := s.cli(p.id); err == nil {

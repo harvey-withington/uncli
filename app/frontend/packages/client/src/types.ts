@@ -59,6 +59,7 @@ export interface SessionView {
   updatedAt: number
   lastMessageAt?: number // when its newest page started (Unix ms): the last message; none yet when left out
   state: ActivityState
+  signInFailed?: boolean // the error is the CLI's sign-in: offer signing in
   running: boolean
   busy: boolean
   error?: string

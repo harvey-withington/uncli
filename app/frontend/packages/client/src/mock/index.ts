@@ -294,6 +294,10 @@ export function mockBackend(opts: { cli?: Partial<CLIStatus>; signInFailed?: boo
     // opts.inContainer: it runs in the Sandbox container.
     session('s-chat', 'chat', 'Plan a weekend in Lisbon', 'unread', { sortOrder: 2, ...(opts.inContainer ? { runtime: 'wsl', runtimeRef: 'sandbox' } : {}) }),
     session('s-cowork', 'cowork', 'Summarise the Q3 planning notes', 'idle', { modifiers: ['efficiency'], sortOrder: 1 }),
+    // ?signin=start: a CLI that isn't signed in, before any message.
+    ...(new URLSearchParams(location.search).get('signin') === 'start'
+      ? [session('s-new', 'code', 'New code session', 'error', { adapter: 'antigravity', sortOrder: 4, signInFailed: true, error: "Antigravity CLI isn't signed in: sign in under Settings → AI Providers. (Authentication required)" })]
+      : []),
     session('s-old', 'chat', 'Compare three standing desks', 'idle', { sortOrder: 0, archived: true }),
   ]
   const pages: Record<string, Page[]> = opts.server ? {

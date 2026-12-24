@@ -28,6 +28,8 @@ type View struct {
 	Running bool   `json:"running"` // a CLI process is alive
 	Busy    bool   `json:"busy"`    // a turn is in flight
 	Error   string `json:"error,omitempty"`
+	// SignInFailed: the error is the CLI's sign-in, so the UI offers it.
+	SignInFailed bool `json:"signInFailed,omitempty"`
 	// Approvals are tool uses waiting for the user's answer, oldest first.
 	Approvals []Approval `json:"approvals"`
 	// Elicitations are MCP servers' requests for the user's input, oldest

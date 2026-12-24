@@ -3,7 +3,7 @@
 // session; this adds what only the app has: dialogs, search, the sidebar
 // and its pinned pages, Settings, updates, the theme file, and starting on
 // the session open last time.
-import { namesOf, parseRef, providerOf, type Backend, type CLIStatus, type Notice, type PinnedPage, type SearchHit, type SearchResult, type DeleteOptions, type CreateOptions, type Share, type Bootstrap, type Provider } from '@goodegg/uncli-chat/lib/api'
+import { namesOf, parseRef, providerOf, type Backend, type CLIStatus, type Notice, type PinnedPage, type SearchHit, type SearchResult, type DeleteOptions, type CreateOptions, type Share, type Bootstrap, type HubListing, type Provider } from '@goodegg/uncli-chat/lib/api'
 import { loadSidebarWidth, saveSidebarWidth } from '@goodegg/uncli-chat/lib/panels'
 import { loadLastSession, saveLastSession } from '@goodegg/uncli-chat/lib/keep'
 import type { SearchRange } from '@goodegg/uncli-chat/lib/search'
@@ -209,6 +209,19 @@ export class AppStore extends ChatStore {
   setProviders(providers: Provider[]) {
     this.patchBoot({ providers })
     return this.loadProviders(true)
+  }
+
+  // The plugin hub's list (decision 0039), once asked for: the hub's screen
+  // shows it, and a plugin's own section says when it has an update.
+  hub = $state<HubListing | null>(null)
+
+  async loadHub(refresh: boolean) {
+    this.hub = await this.backend.pluginHub(refresh)
+  }
+
+  async installHubPlugin(id: string) {
+    await this.setProviders(await this.backend.installHubPlugin(id))
+    await this.loadHub(false)
   }
 
   loadContainers() {

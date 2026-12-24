@@ -346,7 +346,8 @@ acp:
     cost: _meta.usage.costUsdTicks
     costScale: 0.0000000001
   # where session/new and session/load take the session's instructions
-  # (the profile's system prompt and UNCLI's own), if the agent takes any;
+  # (the profile's system prompt and UNCLI's own), if the agent has a
+  # field for them; without one they go with the first message;
   # the Antigravity CLI's is _meta.antigravity.systemPrompt.append
   instructions: _meta.myagent.instructions
 ```

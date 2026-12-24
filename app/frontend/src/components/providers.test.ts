@@ -24,7 +24,9 @@ describe('A second AI provider', () => {
     await fireEvent.change(provider, { target: { value: 'antigravity' } })
     const model = dialog.getByRole('combobox', { name: 'Model' })
     expect(within(model).getAllByRole('option').map(o => o.textContent)).toEqual(['Gemini 4 Neon (High)', 'Gemini 4 Hydrogen (Low)', 'Gemini 4 Carbon (High)'])
-    expect(dialog.queryByRole('combobox', { name: 'Run in' })).not.toBeInTheDocument()
+    // Containers can't run it yet: shown, disabled, saying so.
+    expect(dialog.getByRole('combobox', { name: 'Run in' })).toBeDisabled()
+    expect(dialog.getByText('Containers only run Claude Code sessions so far, so Antigravity CLI runs on this computer.')).toBeInTheDocument()
     await fireEvent.change(model, { target: { value: 'gemini-4-hydrogen-low' } })
     await fireEvent.click(dialog.getByRole('button', { name: /Start/ }))
     await waitFor(() => expect(create).toHaveBeenCalledWith('chat', '', 'gemini-4-hydrogen-low', '', 'antigravity', ['tools'])) // a Chat shares the user's MCP servers, as on Claude Code
@@ -135,5 +137,9 @@ describe('A second AI provider', () => {
     // Signed in there: it says so by itself.
     expect(await section.findByText('Signed in with your Google account.', {}, { timeout: 3000 })).toBeInTheDocument()
     expect(section.queryByRole('button', { name: /Sign in in a terminal|Open it again/ })).not.toBeInTheDocument()
+    // And can be signed in again, for one that's refused all the same.
+    await fireEvent.click(section.getByRole('button', { name: 'Sign in again' }))
+    expect(terminal).toHaveBeenCalledTimes(2)
+    expect(await screen.findByText(/Sign in there, then send your message again/)).toBeInTheDocument()
   })
 })

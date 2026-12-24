@@ -273,7 +273,7 @@ func TestGrokSignedOut(t *testing.T) {
 		}
 	}
 	res := eventsOf[core.TurnResult](t, evs, core.EvTurnResult)
-	if len(res) != 1 || !res[0].IsError || !strings.Contains(res[0].Text, "isn't signed in") {
+	if len(res) != 1 || !res[0].IsError || !strings.Contains(res[0].Text, "isn't signed in") || res[0].ErrorCode != core.ErrAuthFailed {
 		t.Errorf("result = %+v", res)
 	}
 	if _, err := d.Turn(core.UserTurn{Text: "again"}); err == nil {

@@ -1,5 +1,12 @@
 # UNCLI
 
+**UNCLI is a provider-agnostic tool.** Every feature works on every AI CLI
+(Claude Code, the Antigravity CLI, every provider plugin), never just on
+Claude. Design for all of them first; a feature that works on one CLI is
+unfinished. Never code to "the first provider", and never name a CLI in
+shared code or copy. The rule in full, and the tests that enforce it, open
+the `conventions` skill: read it before changing anything.
+
 AI CLIs if you're not a CLI guy. Pronounced "un-clee". A desktop app
 (Go, Wails, Svelte 5) that runs AI coding CLIs headlessly and gives them a
 friendly UI: sessions, pages, approvals, artifacts.

@@ -192,6 +192,13 @@ func (s *Service) ProviderStatus(ctx context.Context, id string, fresh bool) CLI
 	return st
 }
 
+// signedOut asks a provider's CLI now whether it's signed out; false when
+// that can't be told.
+func (s *Service) signedOut(id string) bool {
+	st := s.ProviderStatus(s.life, id, true)
+	return st.Installed && st.Error == "" && !st.LoggedIn
+}
+
 // authStatusOf asks the CLI whether it is signed in. Some exit 1 when
 // signed out but still say so, so the output decides. The first run of a
 // freshly downloaded binary can be slow (antivirus scans), so it gets a

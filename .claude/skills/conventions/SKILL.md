@@ -1,9 +1,54 @@
 ---
 name: conventions
-description: UNCLI's contributor conventions - architecture rules, frontend contract, tests and checks, where requirements, plans and docs go, and commit message format. Use before changing code, docs or plans in this repo, or writing a commit message.
+description: UNCLI is a provider-agnostic tool - every feature works on every AI CLI, never just Claude. UNCLI's contributor conventions - that rule and the tests that enforce it, architecture rules, frontend contract, tests and checks, where requirements, plans and docs go, and commit message format. Use before changing code, docs or plans in this repo, or writing a commit message.
 ---
 
 # UNCLI conventions
+
+## First: UNCLI is a provider-agnostic tool
+
+UNCLI runs any AI CLI: Claude Code, the Antigravity CLI and every provider
+plugin (Codex, Gemini, Copilot, Grok, Cursor and the rest) are equals. It
+is not a Claude app that tolerates others. This comes before every other
+rule here, and Claude, writing this code, has broken it repeatedly by
+building for its own CLI first and leaving the others "for now". So:
+
+- **Design for every provider before writing code.** Say how the feature
+  works on Claude Code, on the Antigravity CLI and on an ACP plugin. If the
+  design only answers for one, it isn't a design yet.
+- **Done means it works on Claude and at least one other CLI**, checked for
+  real on both, with every other provider passing the tests below or listed
+  there as a gap. A feature that works on one CLI is unfinished: say so,
+  never report it as done.
+- **No "first provider" shortcuts.** Shared code asks for a provider by id
+  (`s.cli(id)`, the session's adapter) or by capability. `s.Adapter`,
+  `allCLIs()[0]` and `providers[0]` are debts, not patterns to copy.
+- **A CLI's name, paths, variables and quirks live in its adapter** (or its
+  manifest), never in shared Go, components or copy. Never name a CLI in UI
+  structure, tab or section names, or generic text. Ask "would this still
+  read right for another CLI?".
+- **"That CLI can't" needs evidence**: its documentation, its help, or a
+  recorded run. Until there is some, the gap is UNCLI's to close. Greying a
+  control out tells the user about a gap; it doesn't close it.
+- **Say so at once** when you find, or are about to write, something that
+  only works on one CLI, in plain words, before anything else.
+
+Three tests hold this, all in `npm test`:
+
+- `internal/core/neutral_test.go`: shared code naming a CLI or reaching for
+  the first provider fails. What's left from before is listed there by file
+  and count, and **that list only shrinks**: never raise a number or add a
+  file to make a change pass.
+- `internal/session/everyprovider_test.go`: the same conversation (answer,
+  approve, deny, stop, resume, model, MCP servers, signed out) on every
+  provider, built in and in the plugin hub.
+- `internal/parity/parity_test.go`: every feature against every provider. A
+  gap is listed with whose it is and why; a new feature or capability
+  without a row fails, and so does a gap that has been closed but is still
+  listed. `go test ./internal/parity -v` prints the table.
+
+`npm run test:integration` runs the same path on the real CLIs that are
+signed in on the machine, and names the ones it couldn't check.
 
 Read this before changing code. The README says what the app is; this says
 how changes are made so they fit. The general rules (strict types, no `any`,
@@ -14,7 +59,8 @@ not repeated here; this file holds what is specific to UNCLI.
 ## Architecture
 
 `docs/BRIEF.md` describes the design; these are the rules a change must not
-break (`internal/core/seams_test.go` enforces the first two):
+break (`internal/core/seams_test.go` enforces the first two, and
+`neutral_test.go` beside it the provider-agnostic rule above):
 
 - `internal/core` imports nothing from UNCLI. New providers are adapters,
   new places to run are runtimes; neither changes `core` beyond adding event
@@ -99,11 +145,7 @@ Until then, suggest the message:
 
 Rules for what UNCLI is, which a change must keep:
 
-- **Provider-neutral.** UNCLI is a harness for any AI CLI, not a Claude
-  app. Never name Claude (or any one CLI) in UI structure, tab or section
-  names, or generic copy; what's specific to a CLI goes under that CLI.
-  Ask "would this still read right with a second CLI?", and flag
-  Claude-specific wording when touching it.
+- **Provider-agnostic**, above all: see the top of this file.
 - **The tagline** is "AI CLIs if you're not a CLI guy." everywhere
   (README, website, `wails.json`, the sidebar's `app.tagline`). Make the
   layout fit it rather than shortening it; the masculine branding is

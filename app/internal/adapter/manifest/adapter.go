@@ -181,6 +181,11 @@ func (a *Adapter) BuildCommand(bin string, s core.LaunchSpec) (core.Command, err
 // command runs bin with args: an npm plugin's bin is its script, run with
 // UNCLI's Node, which comes first on its PATH (node.go).
 func (a *Adapter) command(bin string, args []string, env map[string]string) core.Command {
+	// The CLI's state folder is there before it runs: Codex won't start
+	// without its own. If it can't be made, the CLI says so itself.
+	if a.M.State && a.StateDir != "" {
+		_ = os.MkdirAll(a.StateDir, 0o755)
+	}
 	if a.M.Install.NPM == nil || a.installer == nil {
 		return core.Command{Path: bin, Args: args, Env: env}
 	}
