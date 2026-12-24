@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/harvey-withington/uncli/app/internal/core"
 	"github.com/harvey-withington/uncli/app/internal/runtime/local"
 )
 
@@ -52,29 +53,33 @@ type login struct {
 // StartSignIn starts a provider's sign-in and returns its link. from names
 // the paired device that asked, for this PC to say who signed in.
 func (s *Service) StartSignIn(ctx context.Context, id, from string) (SignInStart, error) {
-	c, err := s.cli(id)
+	provider, contained := inContainers(id)
+	c, err := s.cli(provider)
 	if err != nil {
 		return SignInStart{}, err
 	}
-	id = c.adapter.ID()
+	if id = c.adapter.ID(); contained {
+		id += containersSuffix
+	}
 	if err := c.check(); err != nil {
 		return SignInStart{}, err
 	}
-	how := s.signInOf(id)
+	how := s.signInOf(c.adapter.ID())
 	if how != "link" && how != "device" {
 		return SignInStart{}, fmt.Errorf("%s signs in in a terminal, on the PC it runs on", id)
 	}
-	bin, _, err := s.binaryOf(ctx, id)
+	s.StopSignIn(id)
+	cmd, done, err := s.loginCommand(ctx, id)
 	if err != nil {
 		return SignInStart{}, err
 	}
-	s.StopSignIn(id)
-	cmd := c.adapter.LoginCommand(bin)
 	p, err := local.StartInteractive(cmd)
 	if err != nil {
+		done()
 		s.logSignIn("%s: start failed: %v", id, err)
 		return SignInStart{}, err
 	}
+	go func() { <-p.Done(); done() }()
 	l := &login{proc: p, from: from}
 	s.loginMu.Lock()
 	if s.logins == nil {
@@ -83,7 +88,7 @@ func (s *Service) StartSignIn(ctx context.Context, id, from string) (SignInStart
 	s.logins[id] = l
 	delete(s.loginErrs, id)
 	s.loginMu.Unlock()
-	s.logSignIn("%s: started %s %s", id, bin, strings.Join(cmd.Args, " "))
+	s.logSignIn("%s: started %s %s", id, cmd.Path, strings.Join(cmd.Args, " "))
 
 	shown := func() (SignInStart, bool) {
 		if how == "device" {
@@ -126,6 +131,42 @@ func (s *Service) StartSignIn(ctx context.Context, id, from string) (SignInStart
 	}
 }
 
+// loginCommand is what signs a provider in, on this PC or (its id marked
+// containersSuffix) for its containers, and what to do once it has ended.
+func (s *Service) loginCommand(ctx context.Context, id string) (core.Command, func(), error) {
+	if provider, ok := inContainers(id); ok {
+		return s.guestLogin(ctx, provider)
+	}
+	none := func() {}
+	c, err := s.cli(id)
+	if err != nil {
+		return core.Command{}, none, err
+	}
+	bin, _, err := s.binaryOf(ctx, id)
+	if err != nil {
+		return core.Command{}, none, err
+	}
+	return c.adapter.LoginCommand(bin), none, nil
+}
+
+// signInStatus is whether a sign-in is there: the CLI's own word on this PC,
+// or for containers, the files it left.
+func (s *Service) signInStatus(ctx context.Context, id string, fresh bool) CLIStatus {
+	if provider, ok := inContainers(id); ok {
+		return CLIStatus{Provider: id, Installed: true, LoggedIn: s.guestSignedIn(provider)}
+	}
+	return s.ProviderStatus(ctx, id, fresh)
+}
+
+// tellSignIn tells the UI about a sign-in that ended.
+func (s *Service) tellSignIn(st CLIStatus) {
+	if _, ok := inContainers(st.Provider); ok {
+		s.emitContainers()
+		return
+	}
+	s.emitStatus(st)
+}
+
 // signInOf is how a provider's CLI signs in (Provider.SignIn).
 func (s *Service) signInOf(id string) string {
 	for _, p := range s.Providers() {
@@ -152,11 +193,11 @@ func (s *Service) take(id string, l *login) bool {
 // whether it worked, the UI is told, and this PC too when a paired device
 // did it.
 func (s *Service) endSignIn(id string, l *login) CLIStatus {
-	st := s.ProviderStatus(context.Background(), id, true)
+	st := s.signInStatus(context.Background(), id, true)
 	if !s.take(id, l) {
 		return st
 	}
-	s.emitStatus(st)
+	s.tellSignIn(st)
 	if st.LoggedIn && l.proc.Err() == nil && l.from != "" {
 		s.SignedInFrom(l.from, st)
 	}
@@ -194,7 +235,7 @@ func (s *Service) SignInProgress(ctx context.Context, id string) SignInState {
 	if waiting {
 		return SignInState{Waiting: true}
 	}
-	return SignInState{Error: problem, Status: s.ProviderStatus(ctx, id, false)}
+	return SignInState{Error: problem, Status: s.signInStatus(ctx, id, false)}
 }
 
 // FinishSignIn passes the code from the sign-in page to the CLI. Its own
@@ -205,18 +246,18 @@ func (s *Service) FinishSignIn(ctx context.Context, id, code string) (CLIStatus,
 	if code == "" {
 		return CLIStatus{}, errors.New("paste the code from the sign-in page")
 	}
-	c, err := s.cli(id)
-	if err != nil {
+	if c, err := s.cli(id); err == nil { // "": the first
+		id = c.adapter.ID()
+	} else if _, ok := inContainers(id); !ok {
 		return CLIStatus{}, err
 	}
-	id = c.adapter.ID()
 	s.loginMu.Lock()
 	l := s.logins[id]
 	s.loginMu.Unlock()
 	if l == nil {
 		// The CLI already stopped (it may have signed in on its own).
-		st := s.ProviderStatus(ctx, id, true)
-		s.emitStatus(st)
+		st := s.signInStatus(ctx, id, true)
+		s.tellSignIn(st)
 		if st.LoggedIn {
 			return st, nil
 		}

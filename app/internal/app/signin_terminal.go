@@ -21,15 +21,13 @@ const signInWatch = 15 * time.Minute
 
 // SignInTerminal opens a provider's CLI in a terminal window to sign in.
 func (s *Service) SignInTerminal(ctx context.Context, id string) error {
-	c, err := s.cli(id)
+	if c, err := s.cli(id); err == nil { // "": the first
+		id = c.adapter.ID()
+	}
+	lc, done, err := s.loginCommand(ctx, id)
 	if err != nil {
 		return err
 	}
-	bin, _, err := s.binaryOf(ctx, c.adapter.ID())
-	if err != nil {
-		return err
-	}
-	lc := c.adapter.LoginCommand(bin)
 	cmd := exec.Command(lc.Path, lc.Args...)
 	env := os.Environ()
 	keys := make([]string, 0, len(lc.Env))
@@ -42,10 +40,11 @@ func (s *Service) SignInTerminal(ctx context.Context, id string) error {
 	}
 	cmd.Env = env
 	if err := newConsole(cmd); err != nil {
+		done()
 		return err
 	}
-	go func() { _ = cmd.Wait() }()
-	go s.watchProviderSignIn(c.adapter.ID())
+	go func() { _ = cmd.Wait(); done() }()
+	go s.watchProviderSignIn(id)
 	return nil
 }
 
@@ -70,9 +69,9 @@ func (s *Service) watchProviderSignIn(id string) {
 	deadline := time.Now().Add(signInWatch)
 	for time.Now().Before(deadline) {
 		time.Sleep(4 * time.Second)
-		st := s.ProviderStatus(context.Background(), id, true)
+		st := s.signInStatus(context.Background(), id, true)
 		if st.LoggedIn {
-			s.emitStatus(st)
+			s.tellSignIn(st)
 			return
 		}
 	}

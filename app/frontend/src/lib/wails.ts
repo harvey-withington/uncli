@@ -199,6 +199,7 @@ export function wailsBackend(): Backend {
     finishContainerSignIn: code => call('FinishContainerSignIn', code),
     cancelContainerSignIn: () => call('CancelContainerSignIn'),
     signOutContainers: () => call('SignOutContainers'),
+    signOutGuests: id => call('SignOutGuests', id),
     startContainerAccountSignIn: () => call('StartContainerAccountSignIn'),
     finishContainerAccountSignIn: code => call('FinishContainerAccountSignIn', code),
     cancelContainerAccountSignIn: () => call('CancelContainerAccountSignIn'),

@@ -1,6 +1,6 @@
 # 0011. Containers are UNCLI's own WSL distros
 
-Status: accepted
+Status: accepted (widened to every provider and to Ubuntu by 0052)
 Date: 2026-10-07
 
 ## Context

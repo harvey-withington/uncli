@@ -205,6 +205,7 @@ func (s *Session) askLocked(a core.ApprovalAsked) bool {
 	if action.Kind == "" { // an adapter that doesn't say: nothing known about it
 		action = core.ToolAction{Kind: core.ActOther, Tool: a.Tool, Input: a.Input}
 	}
+	action = s.atHome(action)
 	if action.Kind == core.ActPlan {
 		s.planned = true // for Smart Bookmark
 	}
@@ -282,7 +283,7 @@ func (s *Session) policyLocked() policy {
 		allowlist = parseAllowlist(s.m.Allowlist(s.rec.ProfileID), s.rec.Workdir)
 	}
 	return policy{mode: s.rec.Mode, unknown: s.m.unknownSetting(), safe: safe, profile: allowlist,
-		workdir: s.rec.Workdir, cwd: s.shellCwd, state: s.m.statePaths(), hints: s.hints, judged: s.m.judged, failed: s.m.judge.isFailed}
+		workdir: s.rec.Workdir, cwd: s.shellCwd, state: s.statePaths(), hints: s.hints, judged: s.m.judged, failed: s.m.judge.isFailed}
 }
 
 // rejudgeLocked looks again at the requests waiting for the user after

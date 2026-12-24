@@ -312,18 +312,17 @@ func (s *Service) notifyClicked(sessionID string) {
 // SignedInFrom says, on this PC, that a paired device signed a provider's
 // CLI in, and as which account (decision 0034).
 func (s *Service) SignedInFrom(device string, st CLIStatus) {
-	name := st.Provider
-	for _, p := range s.Providers() {
-		if p.ID == st.Provider {
-			name = p.Name
-		}
+	provider, contained := inContainers(st.Provider)
+	name, where := s.providerName(provider), "on this PC"
+	if contained {
+		where = "for this PC's containers"
 	}
 	as := ""
 	if st.Email != "" {
 		as = ", as " + st.Email
 	}
 	s.showNote(notify.Note{Key: "signin-" + st.Provider, Title: name + " signed in",
-		Body: fmt.Sprintf("%s signed %s in on this PC%s.", device, name, as)})
+		Body: fmt.Sprintf("%s signed %s in %s%s.", device, name, where, as)})
 }
 
 func (s *Service) showNote(n notify.Note) {

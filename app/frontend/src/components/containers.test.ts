@@ -28,7 +28,7 @@ describe('Containers', () => {
     await fireEvent.click((await settings.findAllByRole('button', { name: 'Build' }))[0]!)
     expect(await settings.findByText('Downloading…')).toBeInTheDocument()
     await fireEvent.click(settings.getByRole('tab', { name: 'AI Providers' }))
-    const token = await settings.findByRole('button', { name: 'Sign in for containers' })
+    const token = await within(settings.getByRole('region', { name: 'Claude Code' })).findByRole('button', { name: 'Sign in for containers' })
     const account = settings.getByRole('button', { name: 'Sign in to your Claude account' })
     expect(token).toBeDisabled()
     expect(account).toBeDisabled()
@@ -55,10 +55,10 @@ describe('Containers', () => {
     await waitFor(() => expect(settings.getByText('Built')).toBeInTheDocument(), { timeout: 5000 })
 
     // Sign-in belongs to the provider: the link goes to its tab.
-    await fireEvent.click(settings.getByRole('button', { name: 'Sign in under AI Providers' }))
+    await fireEvent.click(settings.getByRole('button', { name: 'Sign Claude Code in for containers under AI Providers' }))
     await waitFor(() => expect(settings.getByRole('tab', { name: 'AI Providers' })).toHaveAttribute('aria-selected', 'true'))
     expect(settings.getByRole('heading', { name: 'Claude Code' })).toBeInTheDocument()
-    await fireEvent.click(settings.getByRole('button', { name: 'Sign in for containers' }))
+    await fireEvent.click(within(settings.getByRole('region', { name: 'Claude Code' })).getByRole('button', { name: 'Sign in for containers' }))
     const code = await settings.findByRole('textbox', { name: 'Code from the sign-in page' })
     expect(settings.getByRole('button', { name: 'Open the link' })).toBeInTheDocument()
     await fireEvent.input(code, { target: { value: 'abc#state' } })
@@ -244,6 +244,30 @@ describe('Containers', () => {
     const confirm = within(await screen.findByRole('dialog', { name: 'Delete Go tools?' }))
     await fireEvent.click(confirm.getByRole('button', { name: 'Delete' }))
     await waitFor(() => expect(settings.queryByText('Go tools')).not.toBeInTheDocument())
+  })
+
+  it('copies a container, and renames its packages for another Linux', async () => {
+    const backend = mockBackend()
+    const save = vi.spyOn(backend, 'saveContainer')
+    render(App, { props: { backend } })
+    const settings = await openSettings('Containers')
+    await fireEvent.click(await settings.findByRole('button', { name: 'Copy Sandbox' }))
+    const form = within(settings.getByRole('form', { name: 'New container' }))
+    expect(form.getByRole('textbox', { name: 'Name' })).toHaveValue('Copy of Sandbox')
+    expect(form.getByText('Its distro: uncli-copy-of-sandbox')).toBeInTheDocument()
+    expect(form.getByText(/^Package names as Alpine Linux 3\.24 has them/)).toBeInTheDocument()
+    expect(form.getByRole('status')).toHaveTextContent("Can't run Antigravity CLI") // no Alpine build
+
+    await fireEvent.change(form.getByRole('combobox', { name: 'Linux' }), { target: { value: 'ubuntu-26.04' } })
+    expect(form.getByText('python3-pip')).toBeInTheDocument()
+    expect(form.getByRole('status')).toHaveTextContent('Renamed for Ubuntu 26.04: py3-pip → python3-pip. Check the other packages')
+    await fireEvent.click(form.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(save).toHaveBeenCalledWith(expect.objectContaining({
+      id: 'copy-of-sandbox', label: 'Copy of Sandbox', base: 'ubuntu-26.04', brain: 'shared', connectors: 'shared',
+      packages: expect.arrayContaining(['coreutils', 'python3-pip']),
+    })))
+    expect(await settings.findByText('Copy of Sandbox')).toBeInTheDocument()
+    expect(settings.getByText('Sandbox')).toBeInTheDocument() // the one copied stays as it was
   })
 
   it('shares the secrets folder and more folders, says what is missing, and refuses a whole drive', async () => {

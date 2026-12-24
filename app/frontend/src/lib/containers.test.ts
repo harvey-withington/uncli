@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addPackages, blank, cleanLocal, folderNameFor, folderProblem, idFor, localProblem, localProblems, problems, same, splitPackages, tidy } from './containers'
+import { addPackages, blank, cleanLocal, copyOf, folderNameFor, folderProblem, idFor, localProblem, localProblems, packagesOn, problems, same, splitPackages, tidy } from './containers'
 
 describe('container editor rules', () => {
   it('makes an id from the name, unlike the others', () => {
@@ -27,6 +27,19 @@ describe('container editor rules', () => {
     expect(tidy({ ...p, label: ' Web ', setup: ['npm i -g pnpm', '  '] })).toEqual(p)
     expect(same(p, { ...p, setup: [...p.setup, ''] })).toBe(true)
     expect(same(p, { ...p, packages: ['go'] })).toBe(false)
+  })
+
+  it('copies a container whole, under its own name and id', () => {
+    const from = { ...blank('web', 'alpine-3.24'), label: 'Web', packages: ['go'], setup: ['x'], network: 'internet' as const, local: ['node_modules'] }
+    const c = { ...from, system: 'alpine' as const, baseLabel: 'Alpine', builtin: true, edited: false, built: true, from: { repo: 'r', id: 'web', imported: '', sum: '' } }
+    expect(copyOf(c, 'Copy of Web', ['web', 'copy-of-web'])).toEqual({ ...from, id: 'copy-of-web-2', label: 'Copy of Web' })
+    expect(copyOf(c, 'x'.repeat(80), []).label).toHaveLength(60)
+  })
+
+  it('renames the packages it knows for another kind of Linux, and back', () => {
+    const to = packagesOn(['py3-pip', 'jq', 'go', 'golang-go'], 'ubuntu')
+    expect(to).toEqual({ packages: ['python3-pip', 'jq', 'golang-go'], renamed: [['py3-pip', 'python3-pip'], ['go', 'golang-go']] })
+    expect(packagesOn(['python3-pip', 'jq'], 'alpine').packages).toEqual(['py3-pip', 'jq'])
   })
 })
 

@@ -1,13 +1,15 @@
 // The container editor's rules (Settings → Containers). They mirror the
 // backend's (internal/app/containers.go validProfile), so a mistake shows
 // as it's typed; the backend still checks everything it saves.
-import type { ContainerFolder, ContainerInfo, ContainerProfile } from '@goodegg/uncli-chat/lib/api'
+import type { ContainerFolder, ContainerInfo, ContainerProfile, ContainersInfo, ContainerSystem, Provider } from '@goodegg/uncli-chat/lib/api'
+import { i18n, t } from '@goodegg/uncli-chat/lib/i18n.svelte'
 
 const ID = /^[a-z0-9][a-z0-9-]{0,40}$/
 const PACKAGE = /^[a-z0-9][a-z0-9.+_-]{0,63}$/
 const FOLDER_NAME = /^[a-z0-9][a-z0-9._-]{0,40}$/
 const VARS = ['USERPROFILE', 'APPDATA', 'LOCALAPPDATA']
 export const MAX_STEP = 4000
+export const MAX_LABEL = 60
 const MAX_LOCAL = 200
 
 export const validPackage = (name: string) => PACKAGE.test(name)
@@ -51,6 +53,34 @@ export function profileOf(c: ContainerInfo): ContainerProfile {
 
 export function blank(id: string, base: string): ContainerProfile {
   return { id, label: '', description: '', base, packages: [], setup: [], brain: 'sandboxed', mcp: 'none', connectors: 'none', secrets: 'none', network: 'full', folders: [], local: [] }
+}
+
+// A new container set up like another (Copy): its own name and id. label is
+// the copy's, already localized.
+export function copyOf(c: ContainerInfo, label: string, taken: string[]): ContainerProfile {
+  const name = label.slice(0, MAX_LABEL)
+  return { ...profileOf(c), id: idFor(name, taken), label: name }
+}
+
+// Packages that go by another name on the other system: Alpine's, Ubuntu's.
+const PACKAGE_NAMES: [string, string][] = [
+  ['build-base', 'build-essential'], ['fd', 'fd-find'], ['github-cli', 'gh'], ['go', 'golang-go'],
+  ['musl-dev', 'libc6-dev'], ['openssl-dev', 'libssl-dev'], ['py3-pip', 'python3-pip'], ['py3-virtualenv', 'python3-virtualenv'],
+  ['rust', 'rustc'], ['sqlite', 'sqlite3'], ['sqlite-dev', 'libsqlite3-dev'], ['xz', 'xz-utils'], ['zlib-dev', 'zlib1g-dev'],
+]
+
+// The same packages by the names a system gives them, as far as UNCLI
+// knows, and which were renamed.
+export function packagesOn(packages: string[], system: ContainerSystem): { packages: string[]; renamed: [string, string][] } {
+  const [from, to] = system === 'ubuntu' ? [0, 1] as const : [1, 0] as const
+  const renamed: [string, string][] = []
+  const out = packages.map(p => {
+    const n = PACKAGE_NAMES.find(x => x[from] === p)?.[to]
+    if (!n || n === p) return p
+    renamed.push([p, n])
+    return n
+  })
+  return { packages: [...new Set(out)], renamed }
 }
 
 // What stops a profile being saved, as locale keys.
@@ -134,3 +164,29 @@ export function folderNameFor(source: string): string {
 export function same(a: ContainerProfile, b: ContainerProfile): boolean {
   return JSON.stringify(tidy(a)) === JSON.stringify(tidy(b))
 }
+
+// Whether a provider's CLI can run in a container: it has a build for the
+// container's Linux. A paired server too old to say (no signIns) judges it
+// itself.
+export function canRunIn(p: Provider | undefined, c: ContainerInfo, info: ContainersInfo | null): boolean {
+  if (!info?.signIns) return true
+  return !!p?.containers?.systems.includes(c.system)
+}
+
+// Whether a session of a provider's in a container has a sign-in to use.
+export function signedInForContainers(p: Provider | undefined, info: ContainersInfo | null): boolean {
+  if (!info || !p?.containers) return true // nothing known to say
+  if (p.containers.signIn === 'own') return info.signedIn || !!info.accountSignedIn
+  return p.containers.signIn === 'optional' || !!info.signIns?.[p.id]
+}
+
+// The providers a session can start on: plugins only once enabled
+// (decision 0013).
+export const usable = (providers: Provider[]) => providers.filter(p => !p.plugin || (p.plugin.enabled && !p.plugin.error))
+
+// The providers whose CLIs can't run on a container's Linux, by name.
+export const cantRunOn = (providers: Provider[], system: ContainerSystem | undefined) =>
+  system ? usable(providers).filter(p => !p.containers?.systems.includes(system)).map(p => p.name) : []
+
+export const listText = (items: string[], type: 'conjunction' | 'disjunction' = 'conjunction') => new Intl.ListFormat(i18n.locale, { type }).format(items)
+export const systemsText = (systems: ContainerSystem[]) => listText(systems.map(s => t(`containers.system.${s}`)), 'disjunction')

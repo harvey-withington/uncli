@@ -32,9 +32,6 @@ import (
 // Exe is wsl.exe.
 const Exe = "wsl.exe"
 
-// TokenEnv carries the CLI's OAuth token into the distro.
-const TokenEnv = "CLAUDE_CODE_OAUTH_TOKEN"
-
 // ErrNoToken means no one has signed in for containers yet.
 var ErrNoToken = errors.New("sign in for containers first")
 
@@ -46,25 +43,15 @@ var profileRE = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,40}$`)
 // ValidProfile reports whether an id can name a distro.
 func ValidProfile(id string) bool { return profileRE.MatchString(id) }
 
-// Runtime starts the CLI in one distro. It implements core.Runtime.
+// Runtime is one distro: what's mounted in it, and the CLIs running there.
+// Guest starts a provider's CLI in it.
 type Runtime struct {
 	Distro string
-	// Token returns the CLI's OAuth token, kept in the OS credential store.
-	Token func() (string, error)
-	// Prepare runs before each CLI start, once the session folder (host)
-	// is mounted at cli: what the container shares of the user's setup
-	// (memories, MCP servers, folders). It returns environment for that CLI
-	// alone (where a share is, say). Optional.
-	Prepare func(ctx context.Context, r *Runtime, host, cli string) (map[string]string, error)
 	// Env is added to every CLI the runtime starts (through WSLENV).
 	Env map[string]string
 	// Briefing is what a session is told about the container (what's
 	// mounted, where the secrets are), once it has been prepared. Optional.
 	Briefing func() string
-	// Account reports whether the CLI signs in with an account of its own
-	// in the container (mounted by Prepare) instead of the token, which
-	// would take priority over it. Optional.
-	Account func() bool
 	// Local is the paths in a session's folder the container keeps on its
 	// own disk (relative, with forward slashes, already checked), bound over
 	// the folder wherever it's mounted. Optional.
@@ -80,44 +67,48 @@ type Runtime struct {
 
 	run runner
 
+	// starting: one CLI is readied at a time. Two at once would change the
+	// distro's files and mounts under each other.
+	starting sync.Mutex
+
 	mu     sync.Mutex
 	keeper core.Proc
 	live   map[*gentle]bool // the CLIs it started that are still running
+	has    map[string]bool  // programs found in the distro
 	mounts map[string]Mount // what UNCLI mounted while the keeper holds the distro up, by target
 }
 
 // New is the runtime for a container profile's distro.
-func New(profile string, token func() (string, error)) *Runtime {
-	return &Runtime{Distro: DistroName(profile), Token: token, run: execRunner}
+func New(profile string) *Runtime {
+	return &Runtime{Distro: DistroName(profile), run: execRunner}
 }
 
 func (r *Runtime) ID() string { return "wsl" }
 
-// Start runs the CLI's Linux build in the distro, in the session folder
-// mounted at its place under /workspace. cmd.Path (the Windows binary) is
-// replaced by the distro's own CLI; the command's environment and the
-// token cross into WSL through WSLENV, and nothing else from Windows does.
-func (r *Runtime) Start(ctx context.Context, cmd core.Command, workdir string) (core.Proc, error) {
-	return r.StartWith(ctx, cmd, workdir, nil, nil)
+// Start is core.Runtime's; a distro has no CLI of its own, so a session
+// starts one with Guest.
+func (r *Runtime) Start(context.Context, core.Command, string) (core.Proc, error) {
+	return nil, errors.New("no CLI was chosen to run in the container")
 }
 
-// StartWith is Start with more Windows folders for the CLI to see beside
-// the session folder (a session's own, by path; true for those it may
-// write to), each mounted at its own place under /workspace. files are
-// files in the session folder or those folders (by Windows path) that the
-// distro shows with this content instead (showFiles).
-func (r *Runtime) StartWith(ctx context.Context, cmd core.Command, workdir string, more map[string]bool, files map[string]string) (core.Proc, error) {
-	token := ""
-	if r.Account == nil || !r.Account() {
-		t, err := r.Token()
-		if err != nil {
+// startWith runs a provider's CLI in the distro, in the session folder
+// mounted at its place under /workspace. The command's environment and the
+// sign-in cross into WSL through WSLENV, and nothing else from Windows does.
+// more are Windows folders for the CLI to see beside the session folder (a
+// session's own, by path; true for those it may write to), each mounted at
+// its own place under /workspace. files are files in the session folder or
+// those folders (by Windows path) that the distro shows with this content
+// instead (showFiles).
+func (r *Runtime) startWith(ctx context.Context, cli CLI, cmd core.Command, workdir string, more map[string]bool, files map[string]string) (core.Proc, error) {
+	signIn := map[string]string{}
+	if cli.SignIn != nil {
+		var err error
+		if signIn, err = cli.SignIn(); err != nil {
 			return nil, err
 		}
-		if t == "" {
-			return nil, ErrNoToken
-		}
-		token = t
 	}
+	r.starting.Lock()
+	defer r.starting.Unlock()
 	if r.Ensure != nil {
 		if err := r.Ensure(ctx); err != nil {
 			return nil, err
@@ -126,8 +117,11 @@ func (r *Runtime) StartWith(ctx context.Context, cmd core.Command, workdir strin
 	if err := r.hostNet(ctx); err != nil {
 		return nil, err
 	}
+	if err := r.mountCLI(ctx, cli); err != nil {
+		return nil, err
+	}
 	var err error
-	dir := "/home/" + User
+	dir := Home
 	extra := map[string]string{MountsEnv: ManifestPath}
 	if workdir != "" {
 		if dir, err = r.Mount(ctx, workdir); err != nil {
@@ -139,8 +133,8 @@ func (r *Runtime) StartWith(ctx context.Context, cmd core.Command, workdir strin
 		if err := r.showFiles(ctx, append(slices.Sorted(maps.Keys(more)), workdir), files); err != nil {
 			return nil, err
 		}
-		if r.Prepare != nil {
-			env, err := r.Prepare(ctx, r, workdir, dir)
+		if cli.Prepare != nil {
+			env, err := cli.Prepare(ctx, r, workdir, dir)
 			if err != nil {
 				return nil, err
 			}
@@ -154,8 +148,9 @@ func (r *Runtime) StartWith(ctx context.Context, cmd core.Command, workdir strin
 			extra[k] = v
 		}
 	}
+	maps.Copy(extra, signIn)
 	cmd.Env = extra
-	p, err := local.New().Start(ctx, r.command(cmd, dir, token), "")
+	p, err := local.New().Start(ctx, r.command(cmd, dir), "")
 	if err != nil {
 		return nil, err
 	}
@@ -171,15 +166,19 @@ func (r *Runtime) StartWith(ctx context.Context, cmd core.Command, workdir strin
 		r.mu.Lock()
 		delete(r.live, g)
 		r.mu.Unlock()
+		if cli.Ended != nil {
+			cli.Ended()
+		}
 	}()
 	return g, nil
 }
 
-// command is the wsl.exe command that runs cmd in dir. --exec passes each
+// command is the wsl.exe command that runs cmd (its path as the distro
+// has it) in dir. --exec passes each
 // argument as it is: after a plain --, wsl.exe hands the line to a Linux
 // shell, which would expand $ and run anything after a ;.
-func (r *Runtime) command(cmd core.Command, dir, token string) core.Command {
-	args := append([]string{"--distribution", r.Distro, "--user", User, "--cd", dir, "--exec", CLIPath}, cmd.Args...)
+func (r *Runtime) command(cmd core.Command, dir string) core.Command {
+	args := append([]string{"--distribution", r.Distro, "--user", User, "--cd", dir, "--exec", cmd.Path}, cmd.Args...)
 	// Node trusts what the distro trusts, Windows' own authorities included
 	// (hostNet); a command or profile may say otherwise.
 	env := map[string]string{CAEnv: CABundle}
@@ -191,10 +190,6 @@ func (r *Runtime) command(cmd core.Command, dir, token string) core.Command {
 	for k, v := range cmd.Env {
 		env[k] = v
 		names = append(names, k)
-	}
-	if token != "" {
-		env[TokenEnv] = token
-		names = append(names, TokenEnv)
 	}
 	sort.Strings(names)
 	env["WSLENV"] = strings.Join(dedupe(names), ":")
@@ -293,8 +288,24 @@ func (r *Runtime) Mounted(ctx context.Context, at string) bool {
 }
 
 // Has reports whether a program is installed in the distro.
+// One found is remembered: a container keeps its programs until it's rebuilt,
+// which makes a new Runtime.
 func (r *Runtime) Has(ctx context.Context, program string) bool {
+	r.mu.Lock()
+	known := r.has[program]
+	r.mu.Unlock()
+	if known {
+		return true
+	}
 	_, err := r.run(ctx, nil, "--distribution", r.Distro, "--user", User, "--exec", "sh", "-c", `command -v "$1" >/dev/null`, "sh", program)
+	if err == nil {
+		r.mu.Lock()
+		if r.has == nil {
+			r.has = map[string]bool{}
+		}
+		r.has[program] = true
+		r.mu.Unlock()
+	}
 	return err == nil
 }
 

@@ -6,8 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"path"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -246,7 +246,7 @@ func (d *acp) response(m rpc, raw []byte) ([]core.Event, [][]byte) {
 		if err != nil {
 			evs = append(evs, core.NewEvent(core.EvError, core.ErrorInfo{Message: err.Error()}, nil))
 		}
-		params := map[string]any{"cwd": d.spec.Workdir, "mcpServers": servers}
+		params := map[string]any{"cwd": d.workdir(), "mcpServers": servers}
 		if ins := strings.TrimSpace(d.spec.SystemPrompt + "\n\n" + d.spec.AppendPrompt); ins != "" {
 			if at := d.a.M.ACP.Instructions; at != "" {
 				setPath(params, at, ins)
@@ -416,6 +416,7 @@ func (d *acp) agentRequest(m rpc, raw []byte) ([]core.Event, [][]byte) {
 	// server and name (mcp__<server>__<tool>), not the agent's one tool
 	// for calling them (Antigravity's call_mcp_tool).
 	act := d.a.acpAction(t)
+	act.Path = d.path(act.Path)
 	return []core.Event{core.NewEvent(core.EvApprovalAsked, core.ApprovalAsked{
 		RequestID: req, Tool: act.Tool, Input: t.input, Description: firstLine(t.title), ToolUseID: str(call, "toolCallId"),
 		Action: act,
@@ -453,10 +454,32 @@ func (d *acp) tool(u any) *acpTool {
 		t.locations = nil
 		_ = json.Unmarshal(b, &t.locations)
 		for i := range t.locations {
-			t.locations[i].Path = nativePath(t.locations[i].Path)
+			t.locations[i].Path = d.path(t.locations[i].Path)
 		}
 	}
 	return t
+}
+
+// workdir is the session's folder as the agent sees it.
+func (d *acp) workdir() string {
+	if d.a.guest != nil {
+		return d.a.guest.Workdir
+	}
+	return d.spec.Workdir
+}
+
+// path is a file an agent named, in full: some repeat the model's own path
+// (OpenCode's diffs), which may be relative to the session's folder.
+func (d *acp) path(p string) string {
+	p = nativePath(p)
+	dir := d.workdir()
+	if p == "" || dir == "" || strings.ContainsAny(p[:1], `/\\~`) || filepath.IsAbs(p) {
+		return p
+	}
+	if d.a.guest != nil {
+		return path.Join(dir, p)
+	}
+	return filepath.Join(dir, filepath.FromSlash(p))
 }
 
 // nativePath is a path an agent gave, as Windows writes it when it's a file
@@ -594,7 +617,7 @@ func (d *acp) finish(id string, t *acpTool, ok bool, u any, raw []byte) []core.E
 				out = append(out, s)
 			}
 		case "diff":
-			if path := nativePath(str(c, "path")); ok && path != "" {
+			if path := d.path(str(c, "path")); ok && path != "" {
 				f := core.FileTouched{Path: path, How: "edit"}
 				if old := get(c, "oldText"); old == nil || old == "" {
 					f.How = "write" // a new file (null, or empty as Grok sends it)
@@ -698,7 +721,7 @@ func (d *acp) files(atts []core.Attachment) ([]any, error) {
 			if err != nil {
 				return nil, err
 			}
-			u := url.URL{Scheme: "file", Path: "/" + strings.TrimPrefix(filepath.ToSlash(paths[0]), "/")}
+			u := url.URL{Scheme: "file", Path: "/" + strings.TrimPrefix(filepath.ToSlash(d.a.seen(paths[0])), "/")}
 			out = append(out, map[string]any{"type": "resource_link", "uri": u.String(), "name": f.Name, "mimeType": f.MediaType, "size": len(f.Data)})
 		}
 	}
@@ -806,7 +829,7 @@ func (a *Adapter) acpAction(t *acpTool) core.ToolAction {
 		if act.Command == "" {
 			act.Command = t.title
 		}
-		act.Dialect = tl.Shell.Dialect[runtime.GOOS]
+		act.Dialect = tl.Shell.Dialect[a.goos()]
 		if act.Dialect == "" {
 			act.Dialect = tl.Shell.Dialect["other"]
 		}
@@ -843,7 +866,10 @@ func (a *Adapter) acpAction(t *acpTool) core.ToolAction {
 func (d *acp) mcpServers(caps any) ([]any, error) {
 	servers, err := mcpconfig.Load(d.spec.MCPConfig, d.spec.Workdir)
 	out := []any{}
-	var skipped []string
+	var skipped, notHere []string
+	if d.a.guest != nil {
+		servers, notHere = mcpconfig.LinuxOnly(servers)
+	}
 	for _, name := range sortedKeys(servers) {
 		s := servers[name]
 		switch t := s.Transport(); t {
@@ -861,6 +887,10 @@ func (d *acp) mcpServers(caps any) ([]any, error) {
 	}
 	if err == nil && len(skipped) > 0 {
 		err = fmt.Errorf("%s can't be given the MCP servers %s: it doesn't take their transport", d.a.M.Name, strings.Join(skipped, ", "))
+	}
+	if err == nil && len(notHere) > 0 {
+		slices.Sort(notHere)
+		err = fmt.Errorf("the MCP servers %s can't run in a container", strings.Join(notHere, ", "))
 	}
 	return out, err
 }

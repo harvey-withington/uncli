@@ -26,6 +26,16 @@ func (e *recEmitter) Emit(name string, data any) {
 	e.mu.Unlock()
 }
 
+// sandboxOf is the container these tests build.
+func sandboxOf(info ContainersInfo) ContainerInfo {
+	for _, c := range info.Containers {
+		if c.ID == "sandbox" {
+			return c
+		}
+	}
+	return ContainerInfo{}
+}
+
 // Build progress goes out straight away and in order, with WSL as last
 // asked: asking wsl.exe again would wait behind the build's own WSL work.
 func TestContainerProgressDoesNotWaitForWSL(t *testing.T) {
@@ -43,10 +53,10 @@ func TestContainerProgressDoesNotWaitForWSL(t *testing.T) {
 	}
 	defer svc.Close()
 
-	if info := svc.Containers(context.Background()); asked != 1 || !info.Containers[0].Built {
+	if info := svc.Containers(context.Background()); asked != 1 || !sandboxOf(info).Built {
 		t.Fatalf("asked %d, info %+v", asked, info)
 	}
-	for _, step := range []string{"download", "import", "packages", "cli", "lockdown", "check"} {
+	for _, step := range []string{"download", "import", "packages", "setup", "lockdown", "snapshot"} {
 		svc.containers.mu.Lock()
 		svc.containers.building["sandbox"] = step
 		svc.containers.mu.Unlock()
@@ -57,12 +67,12 @@ func TestContainerProgressDoesNotWaitForWSL(t *testing.T) {
 	}
 	var steps []string
 	for _, info := range rec.sent {
-		steps = append(steps, info.Containers[0].Step)
+		steps = append(steps, sandboxOf(info).Step)
 		if !info.WSL.Installed || info.WSL.Version != "3.0.1.0" {
 			t.Errorf("progress lost WSL's status: %+v", info.WSL)
 		}
 	}
-	if len(steps) != 6 || steps[0] != "download" || steps[5] != "check" {
+	if len(steps) != 6 || steps[0] != "download" || steps[5] != "snapshot" {
 		t.Errorf("steps = %v", steps)
 	}
 }
@@ -94,7 +104,7 @@ func TestContainerChangesSinceBuilt(t *testing.T) {
 		t.Errorf("no record: %v", c.Changes)
 	}
 	p, b, _ := svc.profileAndBase("sandbox")
-	if err := svc.saveBuildRecord("sandbox", recordFor(p, b, svc.cliVersion())); err != nil {
+	if err := svc.saveBuildRecord("sandbox", recordFor(p, b)); err != nil {
 		t.Fatal(err)
 	}
 	if c := sandbox(); len(c.Changes) != 0 {
@@ -107,10 +117,10 @@ func TestContainerChangesSinceBuilt(t *testing.T) {
 	if c := sandbox(); !slices.Equal(c.Changes, []string{ChangedPackages}) {
 		t.Errorf("packages edited: %v", c.Changes)
 	}
-	// Another CLI version, too.
+	// Another CLI version changes nothing: a container has no CLI of its own.
 	_ = svc.Store.SetSetting(SettingCLIVersion, "9.9.9")
-	if c := sandbox(); !slices.Equal(c.Changes, []string{ChangedPackages, ChangedCLI}) {
-		t.Errorf("and the CLI: %v", c.Changes)
+	if c := sandbox(); !slices.Equal(c.Changes, []string{ChangedPackages}) {
+		t.Errorf("with another CLI: %v", c.Changes)
 	}
 }
 

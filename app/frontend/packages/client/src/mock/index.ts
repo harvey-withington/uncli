@@ -242,14 +242,14 @@ const MOCK_COMMANDS = [
 // The AI providers the mock offers (config/defaults/providers.yaml).
 const MOCK_PROVIDERS: Provider[] = [
   {
-    id: 'claude', label: 'Claude Code', name: 'Claude Code', agent: 'Claude', account: 'Claude', signIn: 'link',
+    id: 'claude', label: 'Claude Code', name: 'Claude Code', agent: 'Claude', account: 'Claude', signIn: 'link', containers: { systems: ['ubuntu', 'alpine'], signIn: 'own' },
     capabilities: {
       partialStreaming: true, resume: true, liveModelSwitch: true, interrupt: true, approvals: true,
       attachments: FILES, usageReporting: true, thinkingEvents: true, slashPassthrough: true, import: true, sharedTools: true, sharedSkills: true, mcpSignIn: true, elicitation: true, hostTools: true,
     },
   },
   {
-    id: 'antigravity', label: 'Antigravity CLI', name: 'Antigravity CLI', agent: 'Antigravity', account: 'Google', signIn: 'link',
+    id: 'antigravity', label: 'Antigravity CLI', name: 'Antigravity CLI', agent: 'Antigravity', account: 'Google', signIn: 'link', containers: { systems: ['ubuntu'], signIn: 'once' },
     capabilities: {
       partialStreaming: true, resume: true, liveModelSwitch: false, interrupt: false, approvals: true, hookApprovals: true,
       attachments: [...FILES, ...RECORDINGS], usageReporting: true, thinkingEvents: false, slashPassthrough: false, hostTools: true, sharedTools: true, mcpSignIn: true, mcpOwnAuth: true,
@@ -260,7 +260,7 @@ const MOCK_PROVIDERS: Provider[] = [
 // Provider plugins the mock offers with ?plugins (decision 0013).
 const MOCK_PLUGINS: Provider[] = [
   {
-    id: 'example-cli', label: 'Example CLI', name: 'Example CLI', agent: 'Example', account: 'Example', signIn: 'elsewhere',
+    id: 'example-cli', label: 'Example CLI', name: 'Example CLI', agent: 'Example', account: 'Example', signIn: 'elsewhere', containers: { systems: ['ubuntu'], signIn: 'optional' },
     capabilities: {
       partialStreaming: true, resume: true, liveModelSwitch: false, interrupt: false, approvals: true, hookApprovals: true,
       attachments: [], usageReporting: true, thinkingEvents: false, slashPassthrough: false,
@@ -398,6 +398,11 @@ export function mockBackend(opts: { cli?: Partial<CLIStatus>; signInFailed?: boo
   let h: Handlers | null = null
   let approving = false // a sign-in waiting for its page to be approved
   const signedIn = (id: string): CLIStatus => {
+    const [cliId, where] = id.split('@')
+    if (where) { // for containers: a sign-in of its own
+      containers.guestSignedIn(cliId!)
+      return { ...statusOf(cliId!), provider: id, loggedIn: true }
+    }
     const model = (value: string, displayName: string) => [{ value, resolved: value, displayName, description: '', effortLevels: [] }]
     if (id === 'antigravity') agy = { ...agy, loggedIn: true, models: agyModels }
     else if (id === 'grok') grok = { ...grok, loggedIn: true, models: model('grok-4.7', 'grok-4.7') }
@@ -572,7 +577,7 @@ export function mockBackend(opts: { cli?: Partial<CLIStatus>; signInFailed?: boo
         }, 800)
         return { url: 'https://accounts.x.ai/oauth2/device?user_code=ABCD-1234', code: 'ABCD-1234', approve: true, signedIn: false, status }
       }
-      const url = id === 'antigravity' ? 'https://accounts.google.com/o/oauth2/auth?client_id=mock' : 'https://claude.com/cai/oauth/authorize?code=true&client_id=mock'
+      const url = id.startsWith('antigravity') ? 'https://accounts.google.com/o/oauth2/auth?client_id=mock' : 'https://claude.com/cai/oauth/authorize?code=true&client_id=mock'
       return { url, signedIn: false, status }
     },
     async submitLoginCode(id, code) {
@@ -608,7 +613,7 @@ export function mockBackend(opts: { cli?: Partial<CLIStatus>; signInFailed?: boo
       return agy
     },
     async signInTerminal(id) {
-      if (id === 'example-cli') setTimeout(() => signedIn(id), 600)
+      if (id.startsWith('example-cli')) setTimeout(() => signedIn(id), 600)
     },
     async revealCLI() {},
     async enablePlugin(id, hash) {
@@ -628,7 +633,9 @@ export function mockBackend(opts: { cli?: Partial<CLIStatus>; signInFailed?: boo
     async createSession(profileId, workdir, model, container, provider, shares, opts) {
       const p = profiles.find(x => x.id === profileId)
       const other = !!provider && provider !== 'claude'
-      if (other && container) throw new Error('containers can only run claude sessions for now')
+      const box = containers.state.containers.find(c => c.id === container)
+      const on = providers.find(x => x.id === (provider || 'claude'))
+      if (box && !on?.containers?.systems.includes(box.system)) throw new Error(`${on?.name} has no build for ${box.baseLabel}`)
       const folders = opts?.folders ?? []
       if (folders.length && !container) throw new Error('more folders are for a session in a container; on this computer it can reach them already')
       // A worktree is a folder of UNCLI's own on the branch asked for.
@@ -1209,7 +1216,7 @@ export function mockBackend(opts: { cli?: Partial<CLIStatus>; signInFailed?: boo
     ...mockFiles(),
     async usageReport(q) { return mockUsageReport(q) },
     async theme() { return mockTheme() },
-    ...containers,
+    ...containers.backend,
     async transcripts() {
       return mockTranscripts().map(e => ({ ...e, sessionId: sessions.find(s => s.providerSid === e.id)?.id ?? e.sessionId }))
     },

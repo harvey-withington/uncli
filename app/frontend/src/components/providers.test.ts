@@ -11,7 +11,7 @@ async function newSession() {
 describe('A second AI provider', () => {
   afterEach(() => history.replaceState(null, '', '/'))
 
-  it('starts a session on it, with its own models and no containers', async () => {
+  it('starts a session on it, with its own models, and says which containers it has no build for', async () => {
     history.replaceState(null, '', '/?containers=built')
     const backend = mockBackend()
     const create = vi.spyOn(backend, 'createSession')
@@ -24,9 +24,10 @@ describe('A second AI provider', () => {
     await fireEvent.change(provider, { target: { value: 'antigravity' } })
     const model = dialog.getByRole('combobox', { name: 'Model' })
     expect(within(model).getAllByRole('option').map(o => o.textContent)).toEqual(['Gemini 4 Neon (High)', 'Gemini 4 Hydrogen (Low)', 'Gemini 4 Carbon (High)'])
-    // Containers can't run it yet: shown, disabled, saying so.
+    // Its CLI has no Alpine build: shown, not offered, saying so.
+    expect(dialog.getByRole('option', { name: 'Sandbox (not for Antigravity CLI)' })).toBeDisabled()
     expect(dialog.getByRole('combobox', { name: 'Run in' })).toBeDisabled()
-    expect(dialog.getByText('Containers only run Claude Code sessions so far, so Antigravity CLI runs on this computer.')).toBeInTheDocument()
+    expect(dialog.getByText("Antigravity CLI has no build for Alpine Linux, so it can't run in Sandbox. It runs in containers on Ubuntu.")).toBeInTheDocument()
     await fireEvent.change(model, { target: { value: 'gemini-4-hydrogen-low' } })
     await fireEvent.click(dialog.getByRole('button', { name: /Start/ }))
     await waitFor(() => expect(create).toHaveBeenCalledWith('chat', '', 'gemini-4-hydrogen-low', '', 'antigravity', ['tools'])) // a Chat shares the user's MCP servers, as on Claude Code
@@ -35,6 +36,58 @@ describe('A second AI provider', () => {
     const picker = await screen.findByRole('combobox', { name: /Model/ })
     expect(within(picker).getAllByRole('option').map(o => o.textContent)).toContain('Gemini 4 Carbon (High)')
     expect(within(picker).queryByRole('option', { name: 'Sonnet' })).not.toBeInTheDocument()
+  })
+
+  it('runs in a container, signed in once for all of them', async () => {
+    history.replaceState(null, '', '/?containers=both&agy=signedout')
+    const backend = mockBackend()
+    const create = vi.spyOn(backend, 'createSession')
+    render(App, { props: { backend } })
+    let dialog = await newSession()
+    const choose = async () => {
+      await fireEvent.change(dialog.getByRole('combobox', { name: 'AI provider' }), { target: { value: 'antigravity' } })
+      const runIn = dialog.getByRole('combobox', { name: 'Run in' })
+      expect(within(runIn).getAllByRole('option').map(o => o.textContent)).toEqual(['This computer', 'Sandbox', 'Sandbox (Alpine) (not for Antigravity CLI)'])
+      await fireEvent.change(runIn, { target: { value: 'sandbox-ubuntu' } })
+    }
+    await choose()
+    expect(dialog.getByText(/^Antigravity CLI isn't signed in for containers yet/)).toBeInTheDocument()
+    await fireEvent.click(dialog.getByRole('button', { name: 'Sign in for containers' }))
+
+    const settings = within(await screen.findByRole('dialog', { name: 'Settings' }))
+    const section = within(await settings.findByRole('region', { name: 'Antigravity CLI' }))
+    await fireEvent.click(await section.findByRole('button', { name: 'Sign in for containers' }))
+    await fireEvent.input(await section.findByRole('textbox', { name: /code/i }), { target: { value: 'good-code' } })
+    await fireEvent.click(section.getByRole('button', { name: 'Finish sign-in' }))
+    expect(await section.findByText(/^Signed in for every container/)).toBeInTheDocument()
+    // The PC's own CLI is still signed out: they're two sign-ins.
+    expect(section.queryByText(/Signed in with your Google account/)).not.toBeInTheDocument()
+    await fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+
+    dialog = await newSession()
+    await choose()
+    expect(dialog.queryByText(/isn't signed in for containers yet/)).not.toBeInTheDocument()
+    await fireEvent.click(dialog.getByRole('button', { name: /Start/ }))
+    await waitFor(() => expect(create).toHaveBeenCalled())
+    expect(create.mock.calls[0]?.slice(3, 5)).toEqual(['sandbox-ubuntu', 'antigravity'])
+  })
+
+  it('signs out of containers, and says when a CLI has no build for them', async () => {
+    history.replaceState(null, '', '/?containers=both&plugins')
+    const backend = mockBackend()
+    await backend.submitLoginCode('antigravity@containers', 'good-code')
+    render(App, { props: { backend } })
+    await fireEvent.click(await screen.findByRole('button', { name: /UNCLI (\d|dev)/ }))
+    const settings = within(await screen.findByRole('dialog', { name: 'Settings' }))
+    await fireEvent.click(settings.getByRole('tab', { name: 'AI Providers' }))
+    const agy = within(settings.getByRole('region', { name: 'Antigravity CLI' }))
+    await fireEvent.click(await agy.findByRole('button', { name: 'Sign out' }))
+    expect(await agy.findByRole('button', { name: 'Sign in for containers' })).toBeEnabled()
+    expect(within(settings.getByRole('region', { name: /Grok Build/ })).getByText(/^Grok Build can't run in a container/)).toBeInTheDocument()
+    await fireEvent.click(settings.getByRole('tab', { name: 'Containers' }))
+    expect(settings.getAllByText("Can't run Antigravity CLI or Grok Build")).toHaveLength(2) // the Alpine ones
+    expect(settings.getByText("Can't run Grok Build")).toBeInTheDocument()
+    expect(settings.getByText("Antigravity CLI isn't signed in for containers yet.")).toBeInTheDocument()
   })
 
   it("can't start on a provider that isn't set up, and says where to set it up", async () => {
@@ -141,8 +194,9 @@ describe('A second AI provider', () => {
     await fireEvent.click(settings.getByRole('tab', { name: 'AI Providers' }))
     const section = within(settings.getByRole('region', { name: /Example CLI/ }))
     expect(section.getByText(/Not signed in. Example CLI signs in in its own window/)).toBeInTheDocument()
-    // Containers are the first provider's only.
-    expect(section.queryByRole('heading', { name: 'Containers' })).not.toBeInTheDocument()
+    // Its containers have a sign-in of their own, which it can do without.
+    expect(await section.findByText(/^Example CLI works in a container without signing in/)).toBeInTheDocument()
+    expect(section.getByRole('button', { name: 'Sign in for containers in a terminal' })).toBeDisabled()
     await fireEvent.click(section.getByRole('button', { name: 'Check again' }))
     await waitFor(() => expect(status).toHaveBeenCalledWith('example-cli', true))
     await fireEvent.click(section.getByRole('button', { name: 'Show Example CLI in its folder' }))

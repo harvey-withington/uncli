@@ -46,6 +46,15 @@ func (n *notes) bodies() []string {
 	return out
 }
 
+// first waits for a notice: the one for a sign-in can come just after it's
+// done, when the CLI's exit was noticed before its code's answer.
+func (n *notes) first() []string {
+	for deadline := time.Now().Add(5 * time.Second); len(n.bodies()) == 0 && time.Now().Before(deadline); {
+		time.Sleep(10 * time.Millisecond)
+	}
+	return n.bodies()
+}
+
 // ended waits for a sign-in to end by itself, as the page waiting for it does.
 func ended(t *testing.T, svc *Service, id string) SignInState {
 	t.Helper()
@@ -81,7 +90,7 @@ func TestSignInWithACodeFromADevice(t *testing.T) {
 	if st, err := svc.FinishSignIn(ctx, "antigravity", " good\n"); err != nil || !st.LoggedIn || len(st.Models) != 1 {
 		t.Fatalf("a good code: %+v, %v", st, err)
 	}
-	if got := n.bodies(); len(got) != 1 || !strings.HasPrefix(got[0], "TROPIX signed Antigravity CLI in on this PC") {
+	if got := n.first(); len(got) != 1 || !strings.HasPrefix(got[0], "TROPIX signed Antigravity CLI in on this PC") {
 		t.Errorf("notes = %q", got)
 	}
 }
@@ -137,10 +146,7 @@ func TestSignInApprovedFromADevice(t *testing.T) {
 	if st := ended(t, svc, "grok"); st.Error != "" || !st.Status.LoggedIn {
 		t.Errorf("approved: %+v", st)
 	}
-	for deadline := time.Now().Add(5 * time.Second); len(n.bodies()) == 0 && time.Now().Before(deadline); {
-		time.Sleep(20 * time.Millisecond)
-	}
-	if got := n.bodies(); len(got) != 1 || !strings.HasPrefix(got[0], "TROPIX signed Grok") {
+	if got := n.first(); len(got) != 1 || !strings.HasPrefix(got[0], "TROPIX signed Grok") {
 		t.Errorf("notes = %q", got)
 	}
 }

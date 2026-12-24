@@ -38,6 +38,9 @@ func (a *Adapter) stateFor(s core.LaunchSpec) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	if a.guest != nil {
+		return a.StateDir, a.guestState(servers)
+	}
 	if !own {
 		return a.StateDir, nil
 	}
@@ -68,6 +71,12 @@ func (a *Adapter) serversFor(s core.LaunchSpec) (map[string]json.RawMessage, boo
 	}
 	user := a.userServers()
 	keepUser := !s.Isolated || s.ShareMCP
+	if a.guest != nil {
+		if user, extra, err = a.guestServers(s); err != nil {
+			return nil, false, err
+		}
+		keepUser = true
+	}
 	own := len(extra) > 0 || (!keepUser && len(user) > 0)
 	servers := map[string]json.RawMessage{}
 	if keepUser {

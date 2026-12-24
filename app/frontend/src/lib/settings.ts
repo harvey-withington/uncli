@@ -20,7 +20,6 @@ const SECTION_TAB: Record<string, SettingsTab> = {
   provider: 'providers',
   cli: 'providers',
   account: 'providers',
-  'provider-containers': 'providers',
   cache: 'providers',
   'plugin-hub': 'plugins',
   remote: 'remote',
@@ -28,7 +27,8 @@ const SECTION_TAB: Record<string, SettingsTab> = {
   containers: 'containers',
 }
 
-// A provider's own section (provider-<id>) is on AI Providers too.
+// A provider's own section (provider-<id>), and its sign-in for
+// containers (provider-containers-<id>), are on AI Providers too.
 export function tabOf(section: string): SettingsTab | null {
   if (section.startsWith('provider-')) return 'providers'
   return SECTION_TAB[section] ?? null

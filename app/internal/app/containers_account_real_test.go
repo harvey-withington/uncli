@@ -27,7 +27,7 @@ func TestRealContainerAccount(t *testing.T) {
 	cache, _ := os.UserCacheDir()
 	cfg := filepath.Join(dir, "c")
 	_ = os.MkdirAll(cfg, 0o755)
-	_ = os.WriteFile(filepath.Join(cfg, "containers.yaml"), []byte("containers:\n  - id: it-acct\n    label: Test\n    base: alpine-3.24\n    brain: shared\n    mcp: shared\n    connectors: shared\n    packages: []\n"), 0o644)
+	_ = os.WriteFile(filepath.Join(cfg, "containers.yaml"), []byte("containers:\n  - id: it-acct\n    label: Test\n    base: "+realBase()+"\n    brain: shared\n    mcp: shared\n    connectors: shared\n    packages: []\n"), 0o644)
 	svc, err := New(Paths{Config: cfg, Cache: filepath.Join(cache, "uncli"), Scratch: filepath.Join(dir, "s")}, &recEmitter{})
 	if err != nil {
 		t.Fatal(err)

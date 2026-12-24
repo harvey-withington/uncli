@@ -330,7 +330,7 @@ func (s *Service) pluginProvider(p *plugin) Provider {
 		}
 	}
 	if c, err := s.cli(p.id); err == nil {
-		pr.Capabilities = c.adapter.Capabilities()
+		pr.Capabilities, pr.Containers = c.adapter.Capabilities(), containersOf(c)
 	}
 	return pr
 }

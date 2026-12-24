@@ -20,9 +20,6 @@ import (
 // no sudo and su isn't setuid, so it can't become root.
 const User = "uncli"
 
-// CLIPath is where the CLI's Linux build lives in a distro.
-const CLIPath = "/usr/local/bin/claude"
-
 // WorkspaceRoot is where Windows folders are mounted.
 const WorkspaceRoot = "/workspace"
 
@@ -56,17 +53,11 @@ default = uncli
 command = "echo 0 > /proc/sys/fs/binfmt_misc/WSLInterop; ` + closeGUI + `"
 `
 
-// basePackages are what every distro needs: the CLI's runtime libraries
-// (the musl build links libstdc++), bash (the CLI's shell tool refuses to
-// run without it: "No suitable shell found", so every command fails), git,
-// and script for the sign-in's pseudo-terminal.
-var basePackages = []string{"libgcc", "libstdc++", "bash", "git", "util-linux-misc", "ca-certificates"}
-
 var packageRE = regexp.MustCompile(`^[a-z0-9][a-z0-9.+_-]{0,63}$`)
 
 // setupScript is run once by root in a new distro.
-func setupScript(packages []string) (string, error) {
-	all := append([]string(nil), basePackages...)
+func setupScript(system string, packages []string) (string, error) {
+	all := append([]string(nil), basePackages[system]...)
 	for _, p := range packages {
 		if !packageRE.MatchString(p) {
 			return "", fmt.Errorf("%q isn't a package name", p)
@@ -75,8 +66,8 @@ func setupScript(packages []string) (string, error) {
 	}
 	var b strings.Builder
 	b.WriteString("set -e\n")
-	fmt.Fprintf(&b, "apk add --no-cache %s >/dev/null\n", strings.Join(all, " "))
-	fmt.Fprintf(&b, "id -u %[1]s >/dev/null 2>&1 || adduser -D -h /home/%[1]s -s /bin/bash %[1]s\n", User)
+	b.WriteString(installPackages(system, all))
+	b.WriteString(addUser(system))
 	fmt.Fprintf(&b, "install -d -o root -g root -m 0755 %s\n", WorkspaceRoot)
 	fmt.Fprintf(&b, "cat > /etc/wsl.conf <<'UNCLI_EOF'\n%sUNCLI_EOF\n", wslConf)
 	return b.String(), nil
@@ -104,12 +95,6 @@ func wslConfSum() string {
 	sum := sha256.Sum256([]byte(wslConf))
 	return hex.EncodeToString(sum[:])
 }
-
-// installCLI streams the binary from stdin into place.
-const installCLI = `set -e
-cat > ` + CLIPath + `.new
-chmod 0755 ` + CLIPath + `.new
-mv ` + CLIPath + `.new ` + CLIPath
 
 // checkLockdown prints what a locked-down distro must show, one fact a
 // line: the user, the interop handler, what /mnt holds, and how many of
@@ -151,11 +136,25 @@ func CloseGUI(ctx context.Context, distro string) error {
 }
 
 // SetupVersion fingerprints how UNCLI sets a distro up (its base packages,
-// the lockdown, how the CLI goes in), so a container built by an UNCLI
-// that set things up differently can be told to rebuild.
-func SetupVersion() string {
-	sum := sha256.Sum256([]byte(strings.Join(basePackages, " ") + "\x00" + wslConf + "\x00" + installCLI + "\x00" + checkLockdown + "\x00" + User))
+// its user, the lockdown), so a container built by an UNCLI that set things
+// up differently can be told to rebuild (SetupCurrent).
+func SetupVersion(system string) string {
+	sum := sha256.Sum256([]byte(installPackages(system, basePackages[system]) + "\x00" + addUser(system) + "\x00" + wslConf + "\x00" + checkLockdown))
 	return hex.EncodeToString(sum[:8])
+}
+
+// alpineWithCLI is the fingerprint of the Alpine containers built when a
+// CLI was still copied into each one. They're otherwise as they'd be built
+// now, so they aren't told to rebuild. It goes when alpineSince changes.
+const (
+	alpineWithCLI = "d8ff02aefad28519"
+	alpineSince   = "ceebdd67750b293f"
+)
+
+// SetupCurrent reports whether a distro set up as was is as one would be now.
+func SetupCurrent(system, was string) bool {
+	now := SetupVersion(system)
+	return was == now || system == Alpine && now == alpineSince && was == alpineWithCLI
 }
 
 // withWSLConf copies a root filesystem tarball (gzip) to dst with UNCLI's
@@ -210,5 +209,5 @@ func withWSLConf(src, dst string) error {
 	return err
 }
 
-// ValidPackage reports whether a name can be an Alpine package.
+// ValidPackage reports whether a name can be a package, on any system.
 func ValidPackage(name string) bool { return packageRE.MatchString(name) }

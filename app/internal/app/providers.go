@@ -24,7 +24,9 @@ type Provider struct {
 	// whose sign-in the CLI shares).
 	SignIn       string            `yaml:"signin" json:"signIn"`
 	Capabilities core.Capabilities `yaml:"-" json:"capabilities"`
-	Plugin       *PluginInfo       `yaml:"-" json:"plugin,omitempty"` // a provider plugin (decision 0013)
+	// Containers: what it can do in containers; nil: nothing yet.
+	Containers *ProviderContainers `yaml:"-" json:"containers,omitempty"`
+	Plugin     *PluginInfo         `yaml:"-" json:"plugin,omitempty"` // a provider plugin (decision 0013)
 }
 
 type providersFile struct {
@@ -65,7 +67,7 @@ func (s *Service) Providers() []Provider {
 				p = q
 			}
 		}
-		p.Capabilities = c.adapter.Capabilities()
+		p.Capabilities, p.Containers = c.adapter.Capabilities(), containersOf(c)
 		out = append(out, p)
 	}
 	for _, p := range s.allPlugins() {

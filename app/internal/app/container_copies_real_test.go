@@ -13,7 +13,7 @@ import (
 	"github.com/harvey-withington/uncli/app/internal/secrets"
 )
 
-// realContainer builds a real container (id, on Alpine with packages) in
+// realContainer builds a real container (id, on realBase with packages) in
 // a service of its own, removed with the test. It needs WSL and a
 // container token, and runs only with UNCLI_WSL_REAL=1.
 func realContainer(t *testing.T, id string, packages string) *Service {
@@ -32,7 +32,7 @@ func realContainer(t *testing.T, id string, packages string) *Service {
 	if err := os.MkdirAll(cfg, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	yml := "containers:\n  - id: " + id + "\n    label: Test\n    base: alpine-3.24\n    packages: [" + packages + "]\n"
+	yml := "containers:\n  - id: " + id + "\n    label: Test\n    base: " + realBase() + "\n    packages: [" + packages + "]\n"
 	if err := os.WriteFile(filepath.Join(cfg, "containers.yaml"), []byte(yml), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -110,7 +110,7 @@ func TestRealCopyOfAContainer(t *testing.T) {
 	if ok, _ := wsl.Exists(ctx, name); !ok {
 		t.Fatalf("WSL has no %s", name)
 	}
-	if out := sh(name, "command -v jq && test -x "+wsl.CLIPath+" && grep -c "+wsl.MountPoint(v.Workdir)+" /etc/uncli/mounts.json"); !strings.Contains(out, "jq") || !strings.HasSuffix(out, "1") {
+	if out := sh(name, "command -v jq && ls "+wsl.CLIRoot+"/*/*/* >/dev/null && grep -c "+wsl.MountPoint(v.Workdir)+" /etc/uncli/mounts.json"); !strings.Contains(out, "jq") || !strings.HasSuffix(out, "1") {
 		t.Errorf("the copy: %q", out)
 	}
 	// The session's folder is mounted in its copy alone, and what's written

@@ -50,27 +50,47 @@ func (f *fake) has(words ...string) bool {
 
 func TestCommandUsesExecAndOnlyListedEnv(t *testing.T) {
 	r := &Runtime{Distro: "uncli-dev"}
-	cmd := r.command(core.Command{Path: `C:\cache\claude.exe`, Args: []string{"-p", "--append-system-prompt", "say $HOME; id"},
-		Env: map[string]string{"FOO": "1"}, EnvDrop: []string{"CLAUDE"}}, "/workspace/x-1234", "tok")
+	cmd := r.command(core.Command{Path: "/opt/uncli/some/1.0.0/some", Args: []string{"-p", "--append-system-prompt", "say $HOME; id"},
+		Env: map[string]string{"FOO": "1"}, EnvDrop: []string{"CLAUDE"}}, "/workspace/x-1234")
 	if cmd.Path != Exe {
 		t.Fatalf("path = %s", cmd.Path)
 	}
-	want := []string{"--distribution", "uncli-dev", "--user", "uncli", "--cd", "/workspace/x-1234", "--exec", CLIPath, "-p", "--append-system-prompt", "say $HOME; id"}
+	want := []string{"--distribution", "uncli-dev", "--user", "uncli", "--cd", "/workspace/x-1234", "--exec", "/opt/uncli/some/1.0.0/some", "-p", "--append-system-prompt", "say $HOME; id"}
 	if !slices.Equal(cmd.Args, want) {
 		t.Errorf("args = %q", cmd.Args)
 	}
 	if slices.Contains(cmd.Args, "--") {
 		t.Error("a plain -- hands the line to a shell")
 	}
-	if cmd.Env["WSLENV"] != "CLAUDE_CODE_OAUTH_TOKEN:FOO:NODE_EXTRA_CA_CERTS" || cmd.Env[TokenEnv] != "tok" || cmd.Env["WSL_UTF8"] != "1" || cmd.Env[CAEnv] != CABundle {
+	if cmd.Env["WSLENV"] != "FOO:NODE_EXTRA_CA_CERTS" || cmd.Env["WSL_UTF8"] != "1" || cmd.Env[CAEnv] != CABundle {
 		t.Errorf("env = %v", cmd.Env)
 	}
 }
 
-func TestStartNeedsAToken(t *testing.T) {
-	r := &Runtime{Distro: "uncli-dev", Token: func() (string, error) { return "", nil }}
-	if _, err := r.Start(context.Background(), core.Command{}, ""); !errors.Is(err, ErrNoToken) {
-		t.Errorf("err = %v", err)
+func TestStartNeedsASignIn(t *testing.T) {
+	f := &fake{}
+	g := (&Runtime{Distro: "uncli-dev", run: f.run}).Guest(CLI{SignIn: func() (map[string]string, error) { return nil, ErrNoToken }})
+	if _, err := g.Start(context.Background(), core.Command{}, ""); !errors.Is(err, ErrNoToken) || len(f.calls) != 0 {
+		t.Errorf("err = %v, calls = %q", err, f.calls)
+	}
+}
+
+// A provider's CLI is UNCLI's own copy on Windows, shown read-only at a
+// place of its own for each provider and version.
+func TestGuestRunsTheSharedCopy(t *testing.T) {
+	f := &fake{}
+	r := &Runtime{Distro: "uncli-dev", run: f.run, keeper: held{}}
+	dir := filepath.Join(t.TempDir(), "1.2.3")
+	g := r.Guest(CLI{Provider: "some", Dir: dir, Program: "bin/some"})
+	if g.CLI.Path() != "/opt/uncli/some/1.2.3/bin/some" {
+		t.Errorf("path = %s", g.CLI.Path())
+	}
+	cmd, err := g.Command(context.Background(), core.Command{Path: g.CLI.Path(), Args: []string{"login"}})
+	if err != nil || !slices.Equal(cmd.Args, []string{"--distribution", "uncli-dev", "--user", User, "--cd", Home, "--exec", g.CLI.Path(), "login"}) {
+		t.Errorf("command = %q, %v", cmd.Args, err)
+	}
+	if ms := r.Mounts(); len(ms) != 1 || ms[0].Source != dir || ms[0].Target != "/opt/uncli/some/1.2.3" || ms[0].Access != ReadOnly {
+		t.Errorf("mounts = %+v", ms)
 	}
 }
 
@@ -95,7 +115,7 @@ func TestMountPointsAndPathsBack(t *testing.T) {
 }
 
 func TestSetupScript(t *testing.T) {
-	s, err := setupScript([]string{"go", "nodejs"})
+	s, err := setupScript(Alpine, []string{"go", "nodejs"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -104,8 +124,37 @@ func TestSetupScript(t *testing.T) {
 			t.Errorf("script lacks %q", want)
 		}
 	}
-	if _, err := setupScript([]string{"go; rm -rf /"}); err == nil {
-		t.Error("a package name can't carry a command")
+	for _, sys := range []string{Alpine, Ubuntu} {
+		if _, err := setupScript(sys, []string{"go; rm -rf /"}); err == nil {
+			t.Errorf("%s: a package name can't carry a command", sys)
+		}
+	}
+	u, err := setupScript(Ubuntu, []string{"golang-go"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"apt-get install -y -qq --no-install-recommends bash git bsdutils ca-certificates iproute2 iptables golang-go", "useradd -m -d /home/uncli -s /bin/bash uncli", "-perm -4000 -exec chmod u-s", wslConf} {
+		if !strings.Contains(u, want) {
+			t.Errorf("Ubuntu's script lacks %q", want)
+		}
+	}
+	if strings.Contains(u, "apk ") || strings.Contains(s, "apt-get") {
+		t.Error("a system was given the other's package manager")
+	}
+}
+
+// Alpine containers built when the CLI was copied into each one aren't told
+// to rebuild. When this fails, Alpine's setup has changed: those containers
+// need the rebuild, so alpineWithCLI and alpineSince go.
+func TestSetupOfEarlierContainers(t *testing.T) {
+	if v := SetupVersion(Alpine); v != alpineSince {
+		t.Errorf("Alpine's setup version is now %s", v)
+	}
+	if !SetupCurrent(Alpine, "d8ff02aefad28519") || SetupCurrent(Ubuntu, "d8ff02aefad28519") || SetupCurrent(Alpine, "other") || !SetupCurrent(Ubuntu, SetupVersion(Ubuntu)) {
+		t.Error("the wrong containers are told to rebuild")
+	}
+	if SetupVersion(Ubuntu) == SetupVersion(Alpine) {
+		t.Error("both systems have one setup version")
 	}
 }
 
@@ -144,13 +193,9 @@ func TestStatus(t *testing.T) {
 
 func spec(t *testing.T) Spec {
 	dir := t.TempDir()
-	cli := filepath.Join(dir, "claude")
-	if err := os.WriteFile(cli, []byte("ELF"), 0o644); err != nil {
-		t.Fatal(err)
-	}
 	root := filepath.Join(dir, "root.tar.gz")
 	writeRootFS(t, root, map[string]string{"./etc/hostname": "localhost\n", "./etc/wsl.conf": "[automount]\nenabled = true\n"})
-	return Spec{Name: "uncli-dev", Dir: filepath.Join(dir, "disk"), RootFS: root, CLI: cli, Packages: []string{"go"}}
+	return Spec{Name: "uncli-dev", Dir: filepath.Join(dir, "disk"), System: Alpine, RootFS: root, Packages: []string{"go"}}
 }
 
 func writeRootFS(t *testing.T, path string, files map[string]string) {
@@ -213,16 +258,13 @@ func TestBuild(t *testing.T) {
 		if slices.Contains(a, "-s") && a[3] != "root" {
 			return "uncli\ndisabled\n1\n0\n", nil // the lockdown check
 		}
-		if slices.Contains(a, "--version") {
-			return "2.1.285 (Claude Code)\n", nil
-		}
 		return "", nil
 	}}
 	var steps []string
 	if err := build(context.Background(), spec(t), func(s string) { steps = append(steps, s) }, f.run, func() string { return "Ubuntu" }); err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(steps, []string{"import", "packages", "cli", "lockdown", "check"}) {
+	if !slices.Equal(steps, []string{"import", "packages", "lockdown"}) {
 		t.Errorf("steps = %v", steps)
 	}
 	// Locked down from the first start: no stop and start again, which
@@ -235,9 +277,6 @@ func TestBuild(t *testing.T) {
 	}
 	if f.has("--unregister") {
 		t.Error("a good build was removed")
-	}
-	if f.stdins[2] != "ELF" {
-		t.Errorf("the CLI went in as %q", f.stdins[2])
 	}
 	for _, c := range f.calls {
 		if slices.Contains(c, "--") {
@@ -298,18 +337,8 @@ func TestStatusWhenWSLHangs(t *testing.T) {
 // A runtime's own environment crosses into WSL with the command's.
 func TestRuntimeEnv(t *testing.T) {
 	r := &Runtime{Distro: "uncli-dev", Env: map[string]string{"MCP_CONNECTION_NONBLOCKING": "0"}}
-	cmd := r.command(core.Command{Env: map[string]string{"FOO": "1"}}, "/w", "tok")
-	if cmd.Env["MCP_CONNECTION_NONBLOCKING"] != "0" || cmd.Env["WSLENV"] != "CLAUDE_CODE_OAUTH_TOKEN:FOO:MCP_CONNECTION_NONBLOCKING:NODE_EXTRA_CA_CERTS" {
-		t.Errorf("env = %v", cmd.Env)
-	}
-}
-
-// Signed in to the account in the container, the CLI gets no token: the
-// token would take priority over the account.
-func TestAccountModeNeedsNoToken(t *testing.T) {
-	r := &Runtime{Distro: "uncli-dev", Account: func() bool { return true }}
-	cmd := r.command(core.Command{}, "/w", "")
-	if _, ok := cmd.Env[TokenEnv]; ok || strings.Contains(cmd.Env["WSLENV"], TokenEnv) {
+	cmd := r.command(core.Command{Env: map[string]string{"FOO": "1"}}, "/w")
+	if cmd.Env["MCP_CONNECTION_NONBLOCKING"] != "0" || cmd.Env["WSLENV"] != "FOO:MCP_CONNECTION_NONBLOCKING:NODE_EXTRA_CA_CERTS" {
 		t.Errorf("env = %v", cmd.Env)
 	}
 }
@@ -347,9 +376,6 @@ func TestBuildSetupSteps(t *testing.T) {
 			case checkLockdown:
 				return "uncli\ndisabled\n1\n0\n", nil
 			}
-			if slices.Contains(a, "--version") {
-				return "2.1.285 (Claude Code)\n", nil
-			}
 			return "", nil
 		}
 		return f
@@ -359,7 +385,7 @@ func TestBuildSetupSteps(t *testing.T) {
 	if err := build(context.Background(), sp, func(s string) { steps = append(steps, s) }, f.run, func() string { return "" }); err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(steps, []string{"import", "packages", "setup", "cli", "lockdown", "check"}) {
+	if !slices.Equal(steps, []string{"import", "packages", "setup", "lockdown"}) {
 		t.Errorf("steps = %v", steps)
 	}
 	if !strings.Contains(f.stdins[2], "npm i -g pnpm") || !strings.Contains(f.stdins[3], "echo two") || f.calls[2][3] != "root" {
@@ -425,5 +451,24 @@ func TestWriteLockedFile(t *testing.T) {
 	}
 	if !strings.Contains(remove, "/home/uncli/.claude/CLAUDE.md remove") || input[1] != "" {
 		t.Errorf("removing: %s, %q", remove, input[1])
+	}
+}
+
+// A package the system doesn't have is named, in both package managers' words.
+func TestBuildNamesAMissingPackage(t *testing.T) {
+	for _, said := range []string{
+		"exit status 100: E: Unable to locate package py3-pip\nE: Unable to locate package go-tools",
+		"exit status 2: ERROR: unable to select packages:\n  py3-pip (no such package):\n    required by: world[py3-pip]\n  go-tools (no such package):",
+	} {
+		f := &fake{answer: func(a []string) (string, error) {
+			if slices.Contains(a, "-s") {
+				return "", errors.New(said)
+			}
+			return "", nil
+		}}
+		err := build(context.Background(), spec(t), nil, f.run, func() string { return "" })
+		if err == nil || !strings.Contains(err.Error(), "has no package called py3-pip or go-tools") {
+			t.Errorf("err = %v", err)
+		}
 	}
 }

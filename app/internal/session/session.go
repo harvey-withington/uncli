@@ -73,6 +73,7 @@ type Session struct {
 	mcpFlows   map[string]*mcpauth.Flow // UNCLI's own sign-ins waiting for the browser (ownauth.go)
 	mcpURLs    map[string]string        // the servers UNCLI asks itself, by name: their addresses (ownauth.go)
 	procSpec   core.LaunchSpec          // what the running CLI was started with
+	procAd     core.Adapter             // its adapter: its container's own there (guest.go)
 	ownListed  time.Time                // when UNCLI last asked the servers itself (ownauth.go)
 
 	queued    *Queued // a message waiting for the answer to end (queue.go)
@@ -216,11 +217,11 @@ func (s *Session) savePage() {
 // spawn starts the CLI for this session, resuming its conversation when
 // there is one. Caller holds s.mu.
 func (s *Session) spawn(ctx context.Context, spec core.LaunchSpec) error {
-	ad := s.ad()
-	bin, version, err := s.m.d.Binary(ctx, ad.ID())
+	cli, err := s.cliLocked(ctx, s.ad())
 	if err != nil {
 		return err
 	}
+	ad, rt := cli.Adapter, cli.Runtime
 	spec.Session = s.rec.ID
 	if s.rec.ProviderSID != "" {
 		spec.ResumeID = s.rec.ProviderSID
@@ -229,18 +230,14 @@ func (s *Session) spawn(ctx context.Context, spec core.LaunchSpec) error {
 	}
 	// The user's MCP servers and connectors are this machine's: a session
 	// in a container gets what its container profile shares.
-	if s.rec.Runtime != "" && s.rec.Runtime != s.m.d.Runtime.ID() {
+	if s.contained() {
 		spec.ShareMCP, spec.ShareConnectors, spec.ShareSkills = false, false, false
-	}
-	rt, err := s.m.runtime(s.rec)
-	if err != nil {
-		return err
 	}
 	s.artifactsEnvLocked(&spec, rt)
 	if err := s.hookLocked(&spec, ad); err != nil {
 		return err
 	}
-	cmd, err := ad.BuildCommand(bin, spec)
+	cmd, err := ad.BuildCommand(cli.Bin, spec)
 	if err != nil {
 		s.unhookLocked()
 		return err
@@ -258,7 +255,8 @@ func (s *Session) spawn(ctx context.Context, spec core.LaunchSpec) error {
 	s.procShares = sharesKey(spec)
 	s.procSpec = spec
 	s.cliMode = spec.PermissionMode
-	s.rec.CLIVersion = version
+	s.rec.CLIVersion = cli.Version
+	s.procAd = ad
 	s.state = Starting
 	gen := s.gen
 	if spec.Workdir == "" {
@@ -1135,7 +1133,7 @@ func (s *Session) dialect() string {
 	if s.shellDialect != "" {
 		return s.shellDialect
 	}
-	if runtime.GOOS == "windows" {
+	if runtime.GOOS == "windows" && !s.contained() {
 		return DialectPowerShell
 	}
 	return DialectBash

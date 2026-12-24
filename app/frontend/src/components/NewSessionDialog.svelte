@@ -1,6 +1,6 @@
 <script lang="ts">
   import { tick, untrack } from 'svelte'
-  import type { GitRepo, Profile, SessionFolder, Share } from '@goodegg/uncli-chat/lib/api'
+  import type { ContainerInfo, GitRepo, Profile, SessionFolder, Share } from '@goodegg/uncli-chat/lib/api'
   import { useApp } from '../lib/context'
   import { t } from '@goodegg/uncli-chat/lib/i18n.svelte'
   import FolderBrowser from './FolderBrowser.svelte'
@@ -19,10 +19,12 @@
   import SessionFolders from './SessionFolders.svelte'
   import SharesField from './SharesField.svelte'
   import WhereField from './WhereField.svelte'
+  import RunInField from './RunInField.svelte'
   import TickField from './TickField.svelte'
   import WorktreeField from './WorktreeField.svelte'
   import { serverOf } from '@goodegg/uncli-chat/lib/servers'
   import { recentFolders, sameFolder } from '../lib/recentfolders'
+  import { canRunIn, usable } from '../lib/containers'
 
   const shell = useShell()
 
@@ -58,7 +60,8 @@
   let folder = $state('')
   let model = $state('')
   // Where the CLI runs: '' for this computer, else a built container
-  // profile (decision 0011). Offered once one is built.
+  // profile (decision 0011). One the provider's CLI has no build for is
+  // shown, not offered (decision 0052).
   let container = $state('')
   const built = $derived((place.containers?.containers ?? []).filter(c => c.built))
   if (app.boot?.platform === 'windows' && !app.containers) void app.loadContainers()
@@ -68,12 +71,14 @@
   let moreFolders = $state<SessionFolder[]>([])
   let creating = $state(false)
   // The AI provider (its CLI) the session runs on, when there's a choice.
-  // Plugins only once enabled (decision 0013).
-  const providers = $derived((place.boot?.providers ?? []).filter(p => !p.plugin || (p.plugin.enabled && !p.plugin.error)))
+  const providers = $derived(usable(place.boot?.providers ?? []))
   let provider = $state('')
+  const chosen = $derived(providerOf(place.boot, provider))
+  const fits = (c: ContainerInfo) => canRunIn(chosen, c, place.containers)
   const isFirst = $derived(!provider || provider === providers[0]?.id)
   const status = $derived(place.statusOf(provider))
-  const ready = $derived(!!status?.installed && !!status?.loggedIn)
+  // In a container it runs a build and a sign-in of its own, not this PC's.
+  const ready = $derived(!!container || (!!status?.installed && !!status.loggedIn))
   const names = $derived(place.namesFor(provider))
 
   const profile = $derived<Profile | undefined>(profiles.find(p => p.id === profileId))
@@ -98,7 +103,7 @@
   const inWorktree = $derived(worktree && needsFolder && !!repo?.repo)
   const options = $derived(modelOptions(place.modelsFor(provider), model, t('model.cliDefault', names)))
   // What an isolated type can use of the user's own (decision 0016).
-  const caps = $derived(providerOf(place.boot, provider)?.capabilities ?? (isFirst ? place.boot?.capabilities : undefined))
+  const caps = $derived(chosen?.capabilities ?? (isFirst ? place.boot?.capabilities : undefined))
   const shareable = $derived(shareableFor(profile, caps, container))
   let shares = $state<Share[]>([])
 
@@ -114,7 +119,7 @@
   function chooseProvider(p: string) {
     provider = p
     model = modelFor(profileId, p)
-    if (!isFirst) container = '' // containers run the first provider only
+    if (!built.some(c => c.id === container && fits(c))) container = ''
   }
 
   $effect(() => {
@@ -134,7 +139,7 @@
       const opened = where === seedWhere && id === firstProfile
       folder = (opened && dropped) || last?.folders?.[id] || ''
       const wasIn = opened && seed ? seed.container : (last?.containers?.[id] ?? '')
-      container = isFirst && built.some(c => c.id === wasIn) ? wasIn : ''
+      container = built.some(c => c.id === wasIn && fits(c)) ? wasIn : ''
       shares = startingShares(profiles.find(p => p.id === id), last, SHARES)
     })
   })
@@ -250,37 +255,22 @@
       {/if}
     {/if}
 
-    {#if built.length && isFirst}
-      <label class="field">
-        <span class="flabel">{t('newSession.runIn')}</span>
-        <select class="select" bind:value={container}>
-          <option value="">{t('newSession.thisComputer')}</option>
-          {#each built as c (c.id)}
-            <option value={c.id}>{c.label}</option>
-          {/each}
-        </select>
-      </label>
-      {#if container && !place.containers?.signedIn}
-        <p class="hint">{t('newSession.containerSignIn')}</p>
+    {#if place.boot?.platform === 'windows'}
+      <RunInField provider={chosen} info={place.containers} bind:value={container} onsetup={here ? section => { app.newSessionOpen = false; app.openSettings(section) } : undefined} />
+      {#if built.length}
+        <TickField
+          label={t('newSession.ownCopy')}
+          hint={container ? t('newSession.ownCopyNote', { label: built.find(c => c.id === container)?.label ?? container }) : t('newSession.ownCopyNoContainer')}
+          bind:checked={ownCopy}
+          disabled={!container}
+        />
+        <SessionFolders bind:folders={moreFolders} disabled={!container} onadd={() => pick('more')} />
       {/if}
-      <TickField
-        label={t('newSession.ownCopy')}
-        hint={container ? t('newSession.ownCopyNote', { label: built.find(c => c.id === container)?.label ?? container }) : t('newSession.ownCopyNoContainer')}
-        bind:checked={ownCopy}
-        disabled={!container}
-      />
-      <SessionFolders bind:folders={moreFolders} disabled={!container} onadd={() => pick('more')} />
-    {:else if built.length}
-      <label class="field">
-        <span class="flabel">{t('newSession.runIn')}</span>
-        <select class="select" disabled><option>{t('newSession.thisComputer')}</option></select>
-      </label>
-      <p class="hint">{t('newSession.containersFirstOnly', { cli: names.cli, first: providers[0]?.name ?? '' })}</p>
     {/if}
     <!-- A project's containers, on the PC the session starts on: this one or
          a paired server (decision 0033). Not on the phone: setup stays at a PC. -->
-    {#if needsFolder && folder && isFirst && place.boot?.platform === 'windows' && atServer(app.backend)}
-      <SuggestedContainers {folder} {place} bind:container refresh={imported} onimport={(s, repo, name) => (importing = { s, repo, name })} />
+    {#if needsFolder && folder && place.boot?.platform === 'windows' && atServer(app.backend)}
+      <SuggestedContainers {folder} {place} {provider} bind:container refresh={imported} onimport={(s, repo, name) => (importing = { s, repo, name })} />
     {/if}
 
     {#if shareable.length}

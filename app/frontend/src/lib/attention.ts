@@ -25,7 +25,7 @@ export function settingsAttention(c: ContainersInfo | null): Attention {
     if (x.built && (x.changes?.length ?? 0) > 0) add('containers', 'attention.rebuild')
     if (x.built && x.connectors === 'shared' && !c.accountSignedIn) add('providers', 'attention.accountSignIn')
   }
-  if (built.length > 0 && !c.signedIn && !c.accountSignedIn) add('providers', 'attention.containerSignIn')
+  if (built.length > 0 && !c.signedIn && !c.accountSignedIn && !Object.values(c.signIns ?? {}).some(Boolean)) add('providers', 'attention.containerSignIn')
   return out
 }
 

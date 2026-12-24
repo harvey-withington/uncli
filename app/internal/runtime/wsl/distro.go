@@ -1,7 +1,6 @@
 package wsl
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -125,9 +124,9 @@ func InstallWSL(ctx context.Context) error {
 type Spec struct {
 	Name     string   // uncli-<profile>
 	Dir      string   // where WSL keeps its disk
+	System   string   // the Linux system RootFS is (Alpine, Ubuntu)
 	RootFS   string   // a verified root filesystem tarball
-	CLI      string   // the verified Linux build of the CLI
-	Packages []string // apk packages beyond the base ones
+	Packages []string // the system's packages beyond the base ones
 	// Setup is shell steps run as root after the packages, one at a time
 	// (each its own script, stopping at the first error).
 	Setup []string
@@ -144,7 +143,10 @@ func build(ctx context.Context, spec Spec, step func(string), run runner, def fu
 	if !strings.HasPrefix(spec.Name, "uncli-") || !ValidProfile(strings.TrimPrefix(spec.Name, "uncli-")) {
 		return fmt.Errorf("%q isn't a name UNCLI gives its distros", spec.Name)
 	}
-	script, err := setupScript(spec.Packages)
+	if !ValidSystem(spec.System) {
+		return fmt.Errorf("UNCLI can't build containers on %q", spec.System)
+	}
+	script, err := setupScript(spec.System, spec.Packages)
 	if err != nil {
 		return err
 	}
@@ -179,12 +181,15 @@ func build(ctx context.Context, spec Spec, step func(string), run runner, def fu
 	root := []string{"--distribution", spec.Name, "--user", "root", "--exec", "sh", "-s"}
 	step("packages")
 	if _, err := run(ctx, strings.NewReader(script), root...); err != nil {
+		if gone := unknownPackages(err.Error()); len(gone) > 0 {
+			return fmt.Errorf("%s has no package called %s: check the name in the container's packages (%w)", spec.System, strings.Join(gone, " or "), err)
+		}
 		return fmt.Errorf("setting up %s: %w", spec.Name, err)
 	}
 	if len(spec.Setup) > 0 {
 		step("setup")
 		for i, sh := range spec.Setup {
-			if _, err := run(ctx, strings.NewReader("set -e\n"+sh+"\n"), root...); err != nil {
+			if _, err := run(ctx, strings.NewReader("set -e\n"+stepEnv(spec.System)+sh+"\n"), root...); err != nil {
 				return fmt.Errorf("setup step %d (%s) failed: %w", i+1, firstLine(sh), err)
 			}
 		}
@@ -203,15 +208,6 @@ func build(ctx context.Context, spec Spec, step func(string), run runner, def fu
 			return fmt.Errorf("a setup step lets %s's user become root (sudo or doas), which would undo its lockdown", spec.Name)
 		}
 	}
-	step("cli")
-	f, err := os.Open(spec.CLI)
-	if err != nil {
-		return err
-	}
-	defer f.Close()
-	if _, err := run(ctx, f, "--distribution", spec.Name, "--user", "root", "--exec", "sh", "-c", installCLI); err != nil {
-		return fmt.Errorf("installing the CLI in %s: %w", spec.Name, err)
-	}
 	step("lockdown")
 	out, err := run(ctx, strings.NewReader(checkLockdown), "--distribution", spec.Name, "--exec", "sh", "-s")
 	if err != nil {
@@ -219,14 +215,6 @@ func build(ctx context.Context, spec Spec, step func(string), run runner, def fu
 	}
 	if err := lockedDown(string(out), 1); err != nil {
 		return fmt.Errorf("%s isn't locked down: %w", spec.Name, err)
-	}
-	step("check")
-	v, err := run(ctx, nil, "--distribution", spec.Name, "--user", User, "--exec", CLIPath, "--version")
-	if err != nil {
-		return fmt.Errorf("the CLI doesn't run in %s: %w", spec.Name, err)
-	}
-	if !bytes.Contains(v, []byte("Claude Code")) {
-		return fmt.Errorf("the CLI in %s says %q", spec.Name, strings.TrimSpace(string(v)))
 	}
 	return nil
 }

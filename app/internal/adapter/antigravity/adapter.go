@@ -43,6 +43,9 @@ type Adapter struct {
 	// conversations, logs and configuration.
 	StateDir string
 	acp      *plugin.Adapter // the ACP conversation, from acp.yaml
+	// In a container (guest.go): where, and the user's own MCP servers.
+	guest *core.GuestPlace
+	user  map[string]json.RawMessage
 }
 
 func New(installer *Installer, stateDir string) *Adapter {
@@ -56,6 +59,9 @@ func (a *Adapter) Installer() core.Installer { return a.installer }
 // StatePaths: writing to the CLI's own state (its brain, artifacts and
 // transcripts) is its bookkeeping, not a change to the user's files.
 func (a *Adapter) StatePaths() []string {
+	if a.guest != nil {
+		return a.acp.StatePaths()
+	}
 	// A session's own state folder (mcp.go) links to the shared one, and
 	// the CLI reads its MCP tools' schemas through it.
 	return []string{filepath.Join(a.StateDir, cliData), filepath.Join(a.StateDir, "sessions")}
@@ -91,7 +97,17 @@ func childEnv(extra map[string]string) map[string]string {
 	return env
 }
 
-func (a *Adapter) stateArg() string { return "--gemini_dir=" + a.StateDir }
+func (a *Adapter) stateArg() string { return geminiDir(a.seenState(a.StateDir)) }
+
+func geminiDir(dir string) string { return "--gemini_dir=" + dir }
+
+// seenState is a session's state folder as its CLI sees it.
+func (a *Adapter) seenState(dir string) string {
+	if a.guest != nil {
+		return a.guest.GuestState
+	}
+	return dir
+}
 
 // askRules make the CLI ask UNCLI about every kind of call that has a
 // permission resource: by default it lets reads and writes in its folder
@@ -121,7 +137,7 @@ func (a *Adapter) BuildCommand(bin string, s core.LaunchSpec) (core.Command, err
 			return core.Command{}, fmt.Errorf("removing UNCLI's old hooks: %w", err)
 		}
 	}
-	args := []string{"--gemini_dir=" + state}
+	args := []string{geminiDir(a.seenState(state))}
 	if s.Model != "" {
 		args = append(args, "--model", s.Model)
 	}

@@ -14,8 +14,9 @@ import (
 // reports are mapped back to the session folder, so changed files and IDE
 // links point at the real files.
 //
-// Approvals still judge against the session folder's Windows path, so a
-// command naming the CLI's own paths looks like it reaches outside the
+// Approvals judge a file a tool names as the real one too (atHome). A shell
+// command is judged as it's written, against the session folder's Windows
+// path, so one naming the CLI's own paths looks like it reaches outside the
 // folder and is asked about: more prompts, never fewer.
 type placed interface {
 	HostPath(host, p string) (string, bool)

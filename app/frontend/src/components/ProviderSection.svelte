@@ -5,7 +5,7 @@
   import { namesOf } from '@goodegg/uncli-chat/lib/api'
   import Icon from '@goodegg/uncli-chat/components/Icon.svelte'
   import CodeSignIn from '@goodegg/uncli-chat/components/CodeSignIn.svelte'
-  import LinkSignIn from './LinkSignIn.svelte'
+  import ContainerSignIn from './ContainerSignIn.svelte'
   import PluginActions from './PluginActions.svelte'
   import { useShell } from '@goodegg/uncli-chat/lib/shell.svelte'
 
@@ -13,11 +13,9 @@
 
   // Settings → AI Providers: one of these per CLI sessions can run on. Its
   // version (anything but the pinned one is at the user's own risk), the
-  // account it's signed in with, and, for the first provider on Windows,
-  // its sign-in for containers (a token of its own, from a link approved on
-  // any device and the code the page shows; decision 0011). A provider that
-  // isn't the first can be installed here; one whose CLI signs in elsewhere
-  // (in its own app or terminal) says so and checks again on request.
+  // account it's signed in with, and, on Windows, its sign-in for containers
+  // (ContainerSignIn). One whose CLI signs in elsewhere (in its own app or
+  // terminal) says so and checks again on request.
   interface Props {
     provider: Provider
   }
@@ -43,21 +41,12 @@
     return t(terminal ? 'settings.signInElsewhere' : provider.signIn === 'device' ? 'settings.deviceSignIn' : 'settings.notSignedIn', names)
   })
   const isPinned = $derived(!version || version === pinned)
-  const containers = $derived(app.boot?.platform === 'windows' && first ? app.containers : null)
-  // A sign-in runs inside a built container, and not one being built: a
-  // rebuild's distro exists before the CLI is in it. Until one is ready the
-  // buttons are disabled, saying what they wait for.
-  const signInBlocked = $derived.by(() => {
-    const all = containers?.containers ?? []
-    if (all.some(c => c.built && !c.step)) return ''
-    const building = all.find(c => c.step)
-    return building ? t('containers.signInWaitsForBuild', { label: building.label }) : t('containers.signInNeedsBuild')
-  })
+  const containers = $derived(app.boot?.platform === 'windows' ? app.containers : null)
   const downloading = $derived(busy && app.progress?.provider === provider.id ? app.progress : null)
 
   $effect(() => {
     version = app.statusOf(provider.id)?.version ?? ''
-    const ch = provider.id === app.boot?.providers[0]?.id ? app.backend.cliChannels() : app.backend.providerChannels(provider.id)
+    const ch = first ? app.backend.cliChannels() : app.backend.providerChannels(provider.id)
     ch.then(c => (channels = c)).catch(() => {})
     if (app.boot?.platform === 'windows' && !app.containers) void app.loadContainers()
   })
@@ -240,36 +229,7 @@
   {/if}
   {#if plugin}<PluginActions {provider} />{/if}
 
-  {#if containers}
-    <div id="settings-provider-containers" class="part">
-      <h4>{t('settings.containerSignIn')}</h4>
-      <LinkSignIn
-        title={t('containers.tokenTitle')}
-        note={t('containers.signInNote')}
-        signedInNote={t('containers.signedInNote')}
-        buttonLabel={t('containers.signIn')}
-        signedIn={containers.signedIn}
-        blocked={signInBlocked}
-        start={() => app.backend.startContainerSignIn()}
-        finish={code => app.backend.finishContainerSignIn(code)}
-        cancel={() => app.backend.cancelContainerSignIn()}
-        signOut={() => app.backend.signOutContainers()}
-      />
-      <LinkSignIn
-        title={t('containers.accountTitle', names)}
-        note={t('containers.accountNote', names)}
-        signedInNote={t('containers.accountSignedInNote', names)}
-        buttonLabel={t('containers.accountSignIn', names)}
-        warning={t('containers.accountWarning', names)}
-        signedIn={!!containers.accountSignedIn}
-        blocked={signInBlocked}
-        start={() => app.backend.startContainerAccountSignIn()}
-        finish={code => app.backend.finishContainerAccountSignIn(code)}
-        cancel={() => app.backend.cancelContainerAccountSignIn()}
-        signOut={() => app.backend.signOutContainerAccount()}
-      />
-    </div>
-  {/if}
+  {#if containers && !plugin?.error && (!plugin || plugin.enabled)}<ContainerSignIn {provider} info={containers} />{/if}
 </section>
 
 <style>

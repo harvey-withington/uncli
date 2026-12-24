@@ -355,6 +355,33 @@ acp:
   instructions: _meta.myagent.instructions
 ```
 
+### container
+
+On Windows a session can run in a container, a Linux of UNCLI's own. An ACP
+CLI with a Linux build runs there when its manifest has a `container:`
+block (decision 0052):
+
+```yaml
+install:
+  pinned: 1.2.0
+  builds:
+    1.2.0:
+      windows/amd64: {url: …, sha256: …}
+      linux/amd64: {url: …, sha256: …}        # Ubuntu containers (glibc)
+      linux-musl/amd64: {url: …, sha256: …}   # Alpine ones, if there's a build
+container:
+  env: {XDG_DATA_HOME: "{state}/data"}        # what puts its state in {state} there, besides env
+  signIn: ["{state}/data/mycli/auth.json"]    # the files its sign-in leaves
+  signInOptional: true                        # it can be used signed out
+```
+
+In a container `{state}` is a folder of the session's own, whether or not
+the manifest has `state: true`. The user signs in once for every container:
+UNCLI runs `status.login` in one and gives each session a copy of the
+`signIn` files. List every file the sign-in needs, and check that the CLI
+keeps it in a file: a Linux keyring isn't there. An npm CLI can't run in a
+container yet.
+
 `app/testdata/providers/grok/provider.yaml` is the complete Grok Build
 plugin. The plugin hub has it, so Settings installs it.
 

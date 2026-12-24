@@ -18,9 +18,25 @@ func TestContainerProfiles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(c.Containers) != 2 || c.Containers[0].ID != "sandbox" || c.Containers[0].Brain != BrainShared || c.Containers[0].MCP != MCPShared || c.Containers[0].Connectors != ConnectorsShared || c.Containers[1].Connectors != ConnectorsNone ||
-		c.Containers[1].Brain != BrainSandboxed || len(c.Bases) == 0 || len(c.Bases[0].SHA256) != 64 {
+	// Ubuntu's come first: new containers and sessions start from them.
+	want := []struct{ id, system, brain, share string }{
+		{"sandbox-ubuntu", wsl.Ubuntu, BrainShared, MCPShared}, {"isolated-ubuntu", wsl.Ubuntu, BrainSandboxed, MCPNone},
+		{"sandbox", wsl.Alpine, BrainShared, MCPShared}, {"isolated", wsl.Alpine, BrainSandboxed, MCPNone},
+	}
+	if len(c.Containers) != len(want) || c.Bases[0].System != wsl.Ubuntu {
 		t.Fatalf("built-in = %+v", c)
+	}
+	system := map[string]string{}
+	for _, b := range c.Bases {
+		if len(b.SHA256) != 64 {
+			t.Errorf("base %s isn't pinned: %q", b.ID, b.SHA256)
+		}
+		system[b.ID] = b.System
+	}
+	for i, w := range want {
+		if p := c.Containers[i]; p.ID != w.id || system[p.Base] != w.system || p.Brain != w.brain || p.MCP != w.share || p.Connectors != w.share {
+			t.Errorf("built-in %d = %+v, want %+v", i, p, w)
+		}
 	}
 
 	dir := t.TempDir()
@@ -32,7 +48,7 @@ func TestContainerProfiles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(c.Containers) != 3 || c.Containers[0].Label != "My sandbox" || c.Containers[1].ID != "isolated" || c.Containers[2].ID != "node-dev" {
+	if len(c.Containers) != 5 || c.Containers[2].Label != "My sandbox" || c.Containers[3].ID != "isolated" || c.Containers[4].ID != "node-dev" {
 		t.Errorf("merged = %+v", c.Containers)
 	}
 
@@ -46,6 +62,27 @@ func TestContainerProfiles(t *testing.T) {
 		if _, err := loadContainers(defaults, dir); err == nil || !strings.Contains(err.Error(), "container") {
 			t.Errorf("%q: err = %v", bad, err)
 		}
+	}
+}
+
+// A user's own base from before there was a choice of system is Alpine; one
+// UNCLI can't set up is refused.
+func TestBaseSystem(t *testing.T) {
+	defaults, _ := fs.Sub(config.Defaults, "defaults")
+	dir := t.TempDir()
+	load := func(system string) (containersFile, error) {
+		y := "bases:\n  - id: mine\n    label: Mine\n    url: https://example.com/r.tar.gz\n    sha256: " + strings.Repeat("a", 64) + "\n    cli: linux-x64-musl\n" + system
+		if err := os.WriteFile(filepath.Join(dir, "containers.yaml"), []byte(y), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return loadContainers(defaults, dir)
+	}
+	c, err := load("")
+	if err != nil || c.Bases[len(c.Bases)-1].System != wsl.Alpine {
+		t.Errorf("no system: %+v, %v", c.Bases, err)
+	}
+	if _, err := load("    system: arch\n"); err == nil || !strings.Contains(err.Error(), "arch") {
+		t.Errorf("unknown system: %v", err)
 	}
 }
 
@@ -152,11 +189,11 @@ func TestSignInWaitsForAContainerBeingBuilt(t *testing.T) {
 	}
 
 	// The one that shares connectors first; the other while that one builds.
-	if id, shared, err := s.signInContainer(ctx); err != nil || id != "sandbox" || !shared {
+	if id, shared, err := s.signInContainer(ctx, "claude"); err != nil || id != "sandbox" || !shared {
 		t.Errorf("both built: %q, %v, %v", id, shared, err)
 	}
 	building("sandbox")
-	if id, shared, err := s.signInContainer(ctx); err != nil || id != "isolated" || shared {
+	if id, shared, err := s.signInContainer(ctx, "claude"); err != nil || id != "isolated" || shared {
 		t.Errorf("sandbox building: %q, %v, %v", id, shared, err)
 	}
 	building("sandbox", "isolated")

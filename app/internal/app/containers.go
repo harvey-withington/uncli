@@ -19,7 +19,6 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/harvey-withington/uncli/app/config"
-	"github.com/harvey-withington/uncli/app/internal/adapter/claude"
 	"github.com/harvey-withington/uncli/app/internal/core"
 	"github.com/harvey-withington/uncli/app/internal/runtime/wsl"
 	"github.com/harvey-withington/uncli/app/internal/session"
@@ -40,9 +39,9 @@ const secretContainerToken = "claude-oauth-token"
 type Base struct {
 	ID     string `yaml:"id" json:"id"`
 	Label  string `yaml:"label" json:"label"`
+	System string `yaml:"system" json:"system"` // wsl.Alpine (the default) or wsl.Ubuntu
 	URL    string `yaml:"url" json:"-"`
 	SHA256 string `yaml:"sha256" json:"-"`
-	CLI    string `yaml:"cli" json:"-"` // the CLI build's platform, e.g. linux-x64-musl
 }
 
 // ContainerProfile is one container a session can run in.
@@ -122,6 +121,13 @@ func loadContainers(defaults fs.FS, userDir string) (containersFile, error) {
 			c.Containers = mergeID(c.Containers, u.Containers, func(p ContainerProfile) string { return p.ID })
 		} else if !errors.Is(err, os.ErrNotExist) {
 			return c, err
+		}
+	}
+	for i, b := range c.Bases {
+		if b.System == "" { // a user's own, from before there was a choice
+			c.Bases[i].System = wsl.Alpine
+		} else if !wsl.ValidSystem(b.System) {
+			return c, fmt.Errorf("base %q: system is %s or %s, not %q", b.ID, wsl.Ubuntu, wsl.Alpine, b.System)
 		}
 	}
 	for _, p := range c.Containers {
@@ -208,12 +214,13 @@ var checkWSL = wsl.CheckStatus
 type ContainerInfo struct {
 	ContainerProfile
 	BaseLabel string `json:"baseLabel"`
+	System    string `json:"system"` // the Linux it runs (Base.System), which decides the CLIs that can
 	Built     bool   `json:"built"`
-	Step      string `json:"step,omitempty"`    // building: download, remove, import, packages, cli, lockdown, check
+	Step      string `json:"step,omitempty"`    // building: download, remove, import, packages, setup, lockdown, snapshot
 	Percent   int    `json:"percent,omitempty"` // download: how much is done, 0 when not known
 	Error     string `json:"error,omitempty"`   // the last build failed
 	// Changes: what differs from how a built container was built (packages,
-	// base, cli, setup, or unknown when it predates the record); a rebuild
+	// base, setup, or unknown when it predates the record); a rebuild
 	// brings it up to date.
 	Changes []string `json:"changes,omitempty"`
 	Builtin bool     `json:"builtin"` // ships with UNCLI
@@ -233,16 +240,19 @@ type ContainersInfo struct {
 	SignedIn bool       `json:"signedIn"`
 	// AccountSignedIn: the provider's full account sign-in is kept, for
 	// containers that share connectors.
-	AccountSignedIn bool            `json:"accountSignedIn"`
-	Containers      []ContainerInfo `json:"containers"`
-	Bases           []Base          `json:"bases"`           // to build containers on
-	Error           string          `json:"error,omitempty"` // containers.yaml couldn't be read
+	AccountSignedIn bool `json:"accountSignedIn"`
+	// SignIns: the other providers' sign-ins for containers, by provider
+	// (guests.go); those not there aren't signed in.
+	SignIns    map[string]bool `json:"signIns"`
+	Containers []ContainerInfo `json:"containers"`
+	Bases      []Base          `json:"bases"`           // to build containers on
+	Error      string          `json:"error,omitempty"` // containers.yaml couldn't be read
 }
 
 // Containers asks WSL afresh and reports it, the sign-in and each profile.
 func (s *Service) Containers(ctx context.Context) ContainersInfo {
 	if s.embedded { // WSL distros belong to the whole Windows user, not one host (decision 0027)
-		return ContainersInfo{WSL: wsl.Status{Distros: []string{}}, Containers: []ContainerInfo{}, Bases: []Base{}}
+		return ContainersInfo{WSL: wsl.Status{Distros: []string{}}, SignIns: map[string]bool{}, Containers: []ContainerInfo{}, Bases: []Base{}}
 	}
 	s.reloadContainers()
 	st, _ := checkWSL(ctx)
@@ -262,7 +272,7 @@ func (s *Service) containersInfo() ContainersInfo {
 	if st.Distros == nil {
 		st.Distros = []string{}
 	}
-	info := ContainersInfo{WSL: st, SignedIn: s.containerToken() != "", AccountSignedIn: s.containerAccount() != "", Containers: []ContainerInfo{}, Bases: append([]Base{}, c.cfg.Bases...)}
+	info := ContainersInfo{WSL: st, SignedIn: s.containerToken() != "", AccountSignedIn: s.containerAccount() != "", SignIns: s.guestSignIns(), Containers: []ContainerInfo{}, Bases: append([]Base{}, c.cfg.Bases...)}
 	if c.err != nil {
 		info.Error = c.err.Error()
 	}
@@ -285,9 +295,9 @@ func (s *Service) containersInfo() ContainersInfo {
 		ci.Copies, ci.CopyBytes = s.copiesOf(p.ID)
 		for _, b := range c.cfg.Bases {
 			if b.ID == p.Base {
-				ci.BaseLabel = b.Label
+				ci.BaseLabel, ci.System = b.Label, b.System
 				if ci.Built && ci.Step == "" {
-					ci.Changes = s.changesSince(p.ID, recordFor(p, b, s.cliVersion()))
+					ci.Changes = s.changesSince(p.ID, b.System, recordFor(p, b))
 				}
 			}
 		}
@@ -355,8 +365,8 @@ func (s *Service) BuildContainer(id string) error {
 	delete(c.failed, id)
 	c.mu.Unlock()
 	s.clearBuildError(id)
-	rec := recordFor(p, b, s.cliVersion())
-	s.logBuild(id, "build started: %s, CLI %s, packages %s", rec.Base, rec.CLIVersion, strings.Join(rec.Packages, " "))
+	rec := recordFor(p, b)
+	s.logBuild(id, "build started: %s, packages %s", rec.Base, strings.Join(rec.Packages, " "))
 	s.emitContainers()
 	go func() {
 		err := s.buildContainer(p, b)
@@ -409,13 +419,9 @@ func (s *Service) buildContainer(p ContainerProfile, b Base) error {
 	if err != nil {
 		return fmt.Errorf("downloading %s: %w", b.Label, err)
 	}
-	step("download") // the CLI, from 0 again
-	inst := claude.NewInstaller(filepath.Join(s.Paths.Cache, "cli", "claude-"+b.CLI))
-	inst.Platform = b.CLI
-	cli, err := inst.Ensure(ctx, s.cliVersion(), progress)
-	if err != nil {
-		return fmt.Errorf("downloading the CLI for %s: %w", b.Label, err)
-	}
+	// The CLIs' Linux builds aren't part of it: they're fetched meanwhile, so
+	// a session's first message needn't wait for its own.
+	go s.fetchGuests(s.life, b.System)
 	name := wsl.DistroName(p.ID)
 	step("remove") // a rebuild starts from scratch: its sessions stop first
 	if s.Sessions != nil {
@@ -428,7 +434,7 @@ func (s *Service) buildContainer(p ContainerProfile, b Base) error {
 	dir := filepath.Join(s.Paths.Config, "wsl", p.ID)
 	_ = os.RemoveAll(dir)
 	_ = os.Remove(s.snapshotPath(p.ID)) // copies wait for the new one
-	if err := buildDistro(ctx, wsl.Spec{Name: name, Dir: dir, RootFS: rootfs, CLI: cli, Packages: p.Packages, Setup: p.Setup}, step); err != nil {
+	if err := buildDistro(ctx, wsl.Spec{Name: name, Dir: dir, System: b.System, RootFS: rootfs, Packages: p.Packages, Setup: p.Setup}, step); err != nil {
 		return err
 	}
 	step("snapshot") // what sessions' own copies are made from
@@ -516,6 +522,14 @@ func (s *Service) profile(id string) (ContainerProfile, bool) {
 // one per profile, kept while UNCLI runs; or, for a session with a copy of
 // the container to itself (own, its id), the runtime of that copy.
 func (s *Service) runtimeFor(id, ref, own string) (core.Runtime, error) {
+	r, err := s.containerRuntime(id, ref, own)
+	if err != nil {
+		return nil, err
+	}
+	return r, nil
+}
+
+func (s *Service) containerRuntime(id, ref, own string) (*wsl.Runtime, error) {
 	if id != session.RuntimeWSL || s.embedded {
 		return nil, fmt.Errorf("this session runs in %s, which this UNCLI can't start", id)
 	}
@@ -538,25 +552,15 @@ func (s *Service) runtimeFor(id, ref, own string) (core.Runtime, error) {
 	if r := c.runtimes[key]; r != nil {
 		return r, nil
 	}
-	r := wsl.New(ref, func() (string, error) {
-		if t := s.containerToken(); t != "" {
-			return t, nil
-		}
-		return "", wsl.ErrNoToken
-	})
+	r := wsl.New(ref)
 	if own != "" {
 		r.Distro = wsl.CopyName(ref, own)
 		r.Ensure = func(ctx context.Context) error { return s.ensureCopy(ctx, ref, own) }
 	}
 	for _, p := range c.cfg.Containers {
 		if p.ID == ref {
-			r.Prepare = prepareContainer(func() ContainerProfile { q, _ := s.profile(ref); return q }, filepath.Join(s.Paths.Config, "wsl-data", p.ID), s.containerAccount)
 			r.Briefing = func() string { q, _ := s.profile(ref); return containerBrief(q, r.Mounts()) }
 			r.Local = func() []string { q, _ := s.profile(ref); return localPaths(q.Local) }
-			r.Account = func() bool {
-				q, _ := s.profile(ref)
-				return q.Connectors == ConnectorsShared && s.containerAccount() != ""
-			}
 			r.InternetOnly = func() bool { q, _ := s.profile(ref); return q.Network == NetworkInternet }
 		}
 	}

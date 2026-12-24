@@ -2,8 +2,8 @@
 # (docs/decisions/0011). A session started in a container runs the CLI's
 # Linux build there, locked down: no Windows drives but its own folder, no
 # Windows programs, an unprivileged user. Every container gets bash, git and
-# what the CLI needs; packages adds more (Alpine package names, see
-# pkgs.alpinelinux.org).
+# what the CLI needs; packages adds more, by the names its Linux system
+# gives them (packages.ubuntu.com, pkgs.alpinelinux.org).
 #
 #   brain: shared     your memories, skills, agents and commands are mounted,
 #                     your CLAUDE.md and git name and email are copied in
@@ -62,19 +62,48 @@
 # user imports one through the editor into their own file, which notes
 # where it came from (from:), and syncs it when it changes (decision 0028).
 
-# Bases are pinned root filesystems, checked against their SHA-256. cli is
-# the build of the CLI that runs on them (from the same release manifest as
-# the Windows build).
+# Bases are pinned root filesystems, checked against their SHA-256; the
+# first is a new container's. system is how UNCLI sets it up: ubuntu, which
+# every CLI's Linux build runs on, or alpine, which is smaller but only runs
+# CLIs built for it (decision 0052). The CLIs
+# aren't part of a container: each is one copy in UNCLI's cache.
 bases:
+  - id: ubuntu-26.04
+    label: Ubuntu 26.04
+    system: ubuntu
+    url: https://cdimage.ubuntu.com/ubuntu-base/releases/26.04/release/ubuntu-base-26.04.1-base-amd64.tar.gz
+    sha256: a496a960472ce474a59590b8987d3a1135d3cbef1991f3b1abe8cacfea8bf85a
+
   - id: alpine-3.24
     label: Alpine Linux 3.24
+    system: alpine
     url: https://dl-cdn.alpinelinux.org/alpine/v3.24/releases/x86_64/alpine-minirootfs-3.24.2-x86_64.tar.gz
     sha256: c5ca053cfe1d85c5b96dff8b9bc57045f7f184a30ffb6b65776409ca90388677
-    cli: linux-x64-musl
 
+# The Alpine ones keep the ids they had before Ubuntu's, so the sessions
+# and built containers of that time go on as they were.
 containers:
-  - id: sandbox
+  - id: sandbox-ubuntu
     label: Sandbox
+    description: Linux with the usual tools, your memories, MCP servers and connectors. A session there sees only its own folder.
+    base: ubuntu-26.04
+    brain: shared
+    mcp: shared
+    connectors: shared
+    packages: [curl, jq, less, make, nodejs, npm, python3, python3-pip, ripgrep]
+
+  - id: isolated-ubuntu
+    label: Isolated
+    description: "A clean Linux that knows nothing of you: no memories, MCP servers or connectors, and only the internet."
+    base: ubuntu-26.04
+    brain: sandboxed
+    mcp: none
+    connectors: none
+    network: internet
+    packages: [curl, jq, less, ripgrep]
+
+  - id: sandbox
+    label: Sandbox (Alpine)
     description: Linux with the usual tools, your memories, MCP servers and connectors. A session there sees only its own folder.
     base: alpine-3.24
     brain: shared
@@ -83,7 +112,7 @@ containers:
     packages: [coreutils, findutils, grep, sed, less, curl, jq, ripgrep, make, nodejs, npm, python3, py3-pip]
 
   - id: isolated
-    label: Isolated
+    label: Isolated (Alpine)
     description: "A clean Linux that knows nothing of you: no memories, MCP servers or connectors, and only the internet."
     base: alpine-3.24
     brain: sandboxed

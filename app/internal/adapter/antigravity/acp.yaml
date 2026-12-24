@@ -19,6 +19,10 @@ install:
       windows/amd64:
         url: https://storage.googleapis.com/antigravity-public/antigravity-cli/1.6.1-5833254750781440/windows-x64/cli_windows_x64.exe
         sha512: 1bc7d46da13a31c3520b108b31409274403a8dcb54266cd72e83e7415d5803d2542364e1880f0ddb51aa8de537a6e989bc4f0265a854c127e3ef2d5cfa31c410
+      linux/amd64: # for containers (guest.go)
+        url: https://storage.googleapis.com/antigravity-public/antigravity-cli/1.6.1-5833254750781440/linux-x64/cli_linux_x64.tar.gz
+        sha512: 30b9f46b8d3574f6b264ea4599d98ef026e32b46e0bcb1605221d8e2796968adf7ab5e5fafefde73719bca5fc3cc481fdc2716061d0463c76961533e3ebcf2c0
+        path: antigravity
   latest:
     url: https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/{platform}.json
     platforms: {windows/amd64: windows_amd64, windows/arm64: windows_arm64, darwin/arm64: darwin_arm64, linux/amd64: linux_amd64}
@@ -45,6 +49,10 @@ status:
   method: Google
 models:
   line: '^([^\s:]+)\t(.+)$'
+
+# In a container the sign-in is a file (there's no keyring).
+container:
+  signIn: ["{state}/antigravity-cli/antigravity-oauth-token"]
 
 capabilities:
   usageReporting: true

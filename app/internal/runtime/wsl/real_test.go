@@ -27,6 +27,10 @@ func TestRealDistro(t *testing.T) {
 	if rootfs == "" || cli == "" {
 		t.Skip("set UNCLI_WSL_ROOTFS and UNCLI_WSL_CLI to build a real distro")
 	}
+	system := Ubuntu // or UNCLI_WSL_SYSTEM, for another root filesystem
+	if s := os.Getenv("UNCLI_WSL_SYSTEM"); s != "" {
+		system = s
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 	defer cancel()
 	name := "uncli-it"
@@ -42,7 +46,7 @@ func TestRealDistro(t *testing.T) {
 	})
 	before := defaultDistro()
 	// A package, and setup steps that use it and run as root.
-	spec := Spec{Name: name, Dir: disk, RootFS: rootfs, CLI: cli, Packages: []string{"jq"},
+	spec := Spec{Name: name, Dir: disk, System: system, RootFS: rootfs, Packages: []string{"jq"},
 		Setup: []string{"jq -n '{step: 1}' > /etc/uncli-step", "id -un >> /etc/uncli-step"}}
 	if err := Build(ctx, spec, func(s string) { t.Log("step", s) }); err != nil {
 		t.Fatal(err)
@@ -56,8 +60,8 @@ func TestRealDistro(t *testing.T) {
 	}
 	// A step that lets the CLI's user become root is refused, the
 	// half-built distro removed.
-	loose := Spec{Name: name + "-loose", Dir: filepath.Join(disk, "loose"), RootFS: rootfs, CLI: cli, Packages: []string{"sudo"},
-		Setup: []string{"echo 'uncli ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/uncli"}}
+	loose := Spec{Name: name + "-loose", Dir: filepath.Join(disk, "loose"), System: system, RootFS: rootfs,
+		Setup: []string{"if command -v apk; then apk add sudo; else apt-get install -y sudo; fi", "echo 'uncli ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/uncli"}}
 	if err := os.MkdirAll(loose.Dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -83,12 +87,16 @@ func TestRealDistro(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(folder, "note.txt"), []byte("The password is TANGERINE.\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	r := New("it", func() (string, error) { return secrets.Get("claude-oauth-token") })
+	r := New("it")
+	g := r.Guest(CLI{Provider: "claude", Dir: filepath.Dir(cli), Program: filepath.Base(cli), SignIn: func() (map[string]string, error) {
+		tok, err := secrets.Get("claude-oauth-token")
+		return map[string]string{"CLAUDE_CODE_OAUTH_TOKEN": tok}, err
+	}})
 	defer r.Close()
 	if b, err := r.ReadFile(ctx, "/etc/uncli-step"); err != nil || strings.Join(strings.Fields(string(b)), " ") != `{ "step": 1 } root` {
 		t.Errorf("setup steps left %q, %v", b, err)
 	}
-	p, err := r.Start(ctx, core.Command{Args: []string{"-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
+	p, err := g.Start(ctx, core.Command{Path: g.CLI.Path(), Args: []string{"-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
 		"--model", "haiku", "--tools", "Read", "--allowedTools", "Read", "--strict-mcp-config"}}, folder)
 	if err != nil {
 		t.Fatal(err)

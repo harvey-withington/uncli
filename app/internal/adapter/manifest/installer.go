@@ -135,6 +135,11 @@ func (i *Installer) latest(ctx context.Context) (string, Build, error) {
 	if !versionRE.MatchString(v) || !strings.HasPrefix(b.URL, "https://") || (len(b.SHA512) != 128 && len(b.SHA256) != 64) {
 		return "", Build{}, errors.New("release manifest: unexpected content")
 	}
+	// The release manifest doesn't say where an archive's program is: where
+	// it was in the pinned version's.
+	if b.archive() != "" {
+		b.Path = i.M.Install.Builds[i.Pinned()][i.platform()].Path
+	}
 	return v, b, nil
 }
 

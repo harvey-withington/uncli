@@ -52,7 +52,7 @@ func TestRealRebuild(t *testing.T) {
 	cache, _ := os.UserCacheDir()
 	cfg := filepath.Join(dir, "c")
 	_ = os.MkdirAll(cfg, 0o755)
-	_ = os.WriteFile(filepath.Join(cfg, "containers.yaml"), []byte("containers:\n  - id: it-rebuild\n    label: Test\n    base: alpine-3.24\n    packages: []\n"), 0o644)
+	_ = os.WriteFile(filepath.Join(cfg, "containers.yaml"), []byte("containers:\n  - id: it-rebuild\n    label: Test\n    base: "+realBase()+"\n    packages: []\n"), 0o644)
 	em := &timedEmitter{t: t, start: time.Now(), last: make(chan ContainersInfo, 100)}
 	svc, err := New(Paths{Config: cfg, Cache: filepath.Join(cache, "uncli"), Scratch: filepath.Join(dir, "s")}, em)
 	if err != nil {

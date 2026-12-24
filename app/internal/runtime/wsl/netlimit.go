@@ -48,7 +48,9 @@ const (
 var networkScript = `g=` + NetGroup + ` gid=` + strconv.Itoa(NetGroupID) + ` u=` + User + `
 member() { id -nG "$u" 2>/dev/null | tr ' ' '\n' | grep -qx "$g"; }
 if [ "$1" = ` + NetInternet + ` ]; then
-  { command -v iptables-restore && command -v ip6tables-restore; } >/dev/null || apk add --no-cache -q iptables ip6tables >/dev/null 2>&1 ||
+  { command -v iptables-restore && command -v ip6tables-restore; } >/dev/null ||
+    { command -v apk >/dev/null && apk add --no-cache -q iptables ip6tables >/dev/null 2>&1; } ||
+    { command -v apt-get >/dev/null && apt-get update -qq >/dev/null 2>&1 && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends iptables >/dev/null 2>&1; } ||
     { echo "could not install iptables to keep the container to the internet" >&2; exit 1; }
   chain() {
     echo '*filter'; echo ':UNCLI-NET - [0:0]'; echo '-A UNCLI-NET -o lo -j ACCEPT'
@@ -64,9 +66,10 @@ if [ "$1" = ` + NetInternet + ` ]; then
     $t -C OUTPUT -m owner --gid-owner "$gid" --suppl-groups -j UNCLI-NET 2>/dev/null ||
       $t -I OUTPUT 1 -m owner --gid-owner "$gid" --suppl-groups -j UNCLI-NET || exit 1
   done
-  grep -q "^$g:" /etc/group || addgroup -g "$gid" "$g" || exit 1
-  member || addgroup "$u" "$g" || exit 1
+  grep -q "^$g:" /etc/group || addgroup -g "$gid" "$g" 2>/dev/null || groupadd -g "$gid" "$g" || exit 1
+  member || addgroup "$u" "$g" 2>/dev/null || usermod -aG "$g" "$u" || exit 1
+  member || exit 1
 elif member; then
-  delgroup "$u" "$g" || exit 1
+  delgroup "$u" "$g" 2>/dev/null || gpasswd -d "$u" "$g" >/dev/null || exit 1
 fi
 `

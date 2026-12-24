@@ -190,6 +190,7 @@ export function remoteBackend(tr: Transport): Backend {
     finishContainerSignIn: only('finishContainerSignIn'),
     cancelContainerSignIn: async () => {},
     signOutContainers: only('signOutContainers'),
+    signOutGuests: only('signOutGuests'),
     startContainerAccountSignIn: only('startContainerAccountSignIn'),
     finishContainerAccountSignIn: only('finishContainerAccountSignIn'),
     cancelContainerAccountSignIn: async () => {},

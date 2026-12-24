@@ -761,7 +761,16 @@ export interface Provider {
   // provider's own app or terminal, whose sign-in the CLI shares).
   signIn?: 'link' | 'elsewhere' | 'device'
   capabilities?: Capabilities
+  containers?: ProviderContainers // its CLI can run in containers (decision 0052)
   plugin?: PluginInfo // a provider plugin (decision 0013)
+}
+
+// Which containers a provider's CLI runs in, and how it signs in there: with
+// a sign-in made for containers (own), by signing in once for all of them
+// (once), or that but it also works signed out (optional).
+export interface ProviderContainers {
+  systems: ContainerSystem[]
+  signIn: 'own' | 'once' | 'optional'
 }
 
 // A provider plugin: a CLI described by a provider.yaml in UNCLI's config
@@ -1278,6 +1287,7 @@ export interface Backend {
   finishContainerSignIn(code: string): Promise<void>
   cancelContainerSignIn(): Promise<void>
   signOutContainers(): Promise<void>
+  signOutGuests(id: string): Promise<void> // a provider that signs in once for all containers
   startContainerAccountSignIn(): Promise<string> // the full account sign-in: the link to approve
   finishContainerAccountSignIn(code: string): Promise<void>
   cancelContainerAccountSignIn(): Promise<void>
@@ -1330,7 +1340,7 @@ export interface WSLStatus {
   unresponsive?: boolean // wsl.exe didn't answer in time: WSL's service is stuck
 }
 
-export type ContainerStep = 'download' | 'remove' | 'import' | 'packages' | 'setup' | 'cli' | 'lockdown' | 'check' | 'snapshot'
+export type ContainerStep = 'download' | 'remove' | 'import' | 'packages' | 'setup' | 'lockdown' | 'snapshot'
 
 // A container as containers.yaml defines it; the editor saves one.
 export interface ContainerProfile {
@@ -1397,13 +1407,18 @@ export interface ContainerFolder {
   access?: 'ro' | 'rw' | '' // read-only unless rw
 }
 
+// The kind of Linux a base is: which package names it takes.
+export type ContainerSystem = 'ubuntu' | 'alpine'
+
 export interface ContainerBase {
   id: string
   label: string
+  system: ContainerSystem
 }
 
 export interface ContainerInfo extends ContainerProfile {
   baseLabel: string
+  system: ContainerSystem
   builtin: boolean // ships with UNCLI
   edited: boolean // the user's containers.yaml has their own version
   built: boolean
@@ -1411,7 +1426,7 @@ export interface ContainerInfo extends ContainerProfile {
   percent?: number // download: how much is done
   error?: string // the last build failed
   // What differs from how a built container was built; a rebuild updates it.
-  changes?: Array<'packages' | 'base' | 'cli' | 'steps' | 'setup' | 'unknown'>
+  changes?: Array<'packages' | 'base' | 'steps' | 'setup' | 'unknown'>
   missing?: string[] // folders it would mount that aren't there; its sessions start without them
   copies?: number // sessions with a copy of it to themselves
   copyBytes?: number // the disk those copies take
@@ -1421,6 +1436,7 @@ export interface ContainersInfo {
   wsl: WSLStatus
   signedIn: boolean
   accountSignedIn?: boolean // the full account sign-in, for containers that share connectors
+  signIns?: Record<string, boolean> // the other providers signed in for containers, by id; absent from an older server
   containers: ContainerInfo[]
   bases: ContainerBase[] // what a container can be built on
   error?: string // containers.yaml couldn't be read

@@ -22,15 +22,12 @@ import (
 // lower it; when it's too low, the change being made has favoured one CLI:
 // fix the change, never the number.
 var debts = map[string]int{
-	// Containers run Claude Code only: its download, sign-in, folders and path inside.
-	"internal/app/container_account.go": 5,
+	// Containers: Claude Code's own two sign-ins, and the memories and skills it shares there.
+	"internal/app/container_account.go": 4,
 	"internal/app/container_folders.go": 2,
 	"internal/app/container_share.go":   20,
 	"internal/app/container_signin.go":  3,
-	"internal/app/containers.go":        4,
-	"internal/runtime/wsl/distro.go":    1,
-	"internal/runtime/wsl/setup.go":     1,
-	"internal/runtime/wsl/wsl.go":       1,
+	"internal/app/containers.go":        1,
 	// The first provider in the app's own service: sign-in, quick tasks, importing, settings.
 	"internal/app/clis.go":          1,
 	"internal/app/explain.go":       2,
@@ -40,9 +37,9 @@ var debts = map[string]int{
 	"internal/app/service.go":       23,
 	"internal/app/tasks.go":         3,
 	"internal/profile/profile.go":   1,
-	// Sessions: the first provider's models, and containers refused to the rest.
+	// Sessions: the first provider's models.
 	"internal/session/import.go":         1,
-	"internal/session/manager.go":        7,
+	"internal/session/manager.go":        5,
 	"internal/session/manager_access.go": 1,
 	"internal/session/session.go":        1,
 	// The frontend: sign-in, models and containers offered for the first provider.
@@ -50,8 +47,8 @@ var debts = map[string]int{
 	"frontend/packages/chat/src/locales/en.json":         1,
 	"frontend/packages/chat/src/stores/chat.svelte.ts":   2,
 	"frontend/packages/client/src/chat/client.ts":        2,
-	"frontend/src/components/NewSessionDialog.svelte":    5,
-	"frontend/src/components/ProviderSection.svelte":     2,
+	"frontend/src/components/NewSessionDialog.svelte":    4,
+	"frontend/src/components/ProviderSection.svelte":     1,
 	"frontend/src/stores/place.svelte.ts":                2,
 }
 

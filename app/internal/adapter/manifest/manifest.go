@@ -63,6 +63,23 @@ type Manifest struct {
 	// ACP: what ACP leaves to each agent (protocol: acp).
 	ACP       ACPExtras `yaml:"acp"`
 	Approvals Approvals `yaml:"approvals"`
+	// Container: the CLI can run in UNCLI's containers, with its linux
+	// builds (guest.go).
+	Container *Container `yaml:"container"`
+}
+
+// Container is what an ACP CLI needs besides its Linux build (install.builds'
+// linux/amd64, or linux-musl/amd64 for Alpine) to run in a container. It
+// keeps its state, conversations and sign-in in {state}, which there is a
+// folder of the session's own, whether or not state is on.
+type Container struct {
+	// Env is added to the manifest's own, to put the CLI's state in {state}.
+	Env map[string]string `yaml:"env"`
+	// SignIn: the files in {state} its sign-in leaves, which every container
+	// session is given.
+	SignIn []string `yaml:"signIn"`
+	// Optional: the CLI can be used without signing in.
+	Optional bool `yaml:"signInOptional"`
 }
 
 type Install struct {
@@ -491,6 +508,22 @@ func (m *Manifest) check() error {
 	for t, how := range m.Tools.Touched {
 		if how != "write" && how != "edit" {
 			bad("tools.touched %s: write or edit, not %q", t, how)
+		}
+	}
+	if c := m.Container; c != nil {
+		if !acp || m.Install.NPM != nil {
+			bad("container is for an ACP CLI with builds of its own (not npm)")
+		}
+		if len(c.SignIn) == 0 && !c.Optional {
+			bad("container.signIn, the files the CLI's sign-in leaves in {state}, is needed")
+		}
+		for _, p := range c.SignIn {
+			if !strings.HasPrefix(p, "{state}/") || strings.Contains(p, "..") {
+				bad("container.signIn %q: only files in {state} are shared", p)
+			}
+		}
+		if len(m.guestSystems()) == 0 {
+			bad("container needs a linux/amd64 or linux-musl/amd64 build for the pinned version")
 		}
 	}
 	errs = append(errs, m.checkApprovals()...)

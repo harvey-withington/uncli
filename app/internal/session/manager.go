@@ -60,7 +60,10 @@ type Deps struct {
 	// Runtimes finds the runtime of a session that doesn't run locally, by
 	// its runtime id and ref (a container profile), and its own id when it
 	// has a copy of that place to itself; nil: local only.
-	Runtimes   func(id, ref, own string) (core.Runtime, error)
+	Runtimes func(id, ref, own string) (core.Runtime, error)
+	// Guests runs providers' CLIs in containers (guest.go); nil: a runtime
+	// from Runtimes starts the CLI as it's started here.
+	Guests     Guests
 	Profiles   *profile.Set
 	Binary     BinaryFunc
 	Sink       Sink
@@ -346,8 +349,10 @@ func (m *Manager) CreateWith(n NewSession) (View, error) {
 	if model == "" && ad == m.d.Adapter {
 		model = p.Model
 	}
-	if container != "" && ad != m.d.Adapter {
-		return View{}, errors.New("containers can only run " + m.d.Adapter.ID() + " sessions for now")
+	if container != "" && m.d.Guests != nil {
+		if err := m.d.Guests.Problem(ad.ID(), container); err != nil {
+			return View{}, err
+		}
 	}
 	id := NewID()
 	if p.Folder == "scratch" || workdir == "" {
@@ -436,6 +441,9 @@ func (m *Manager) SendWith(ctx context.Context, id, text, hostContext string, fi
 		if err := m.d.Online(ctx); err != nil {
 			return err
 		}
+	}
+	if err := m.guestReady(ctx, s); err != nil {
+		return err
 	}
 	return s.Send(ctx, text, files, hostContext)
 }

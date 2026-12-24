@@ -1,9 +1,9 @@
 // Containers in the browser mock. ?containers=nowsl starts without WSL,
-// ?containers=hung with WSL not responding, ?containers=built with the sandbox built and signed in; otherwise WSL is
+// ?containers=hung with WSL not responding, ?containers=built with the sandbox built and signed in, ?containers=both with one of each Linux; otherwise WSL is
 // on and nothing is built. Building walks through the steps on timers.
 import type { ContainerInfo, ContainerProfile, ContainerStep, ContainersInfo, SuggestedContainer, Suggestions } from '../types.js'
 
-const STEPS: ContainerStep[] = ['download', 'remove', 'import', 'packages', 'setup', 'cli', 'lockdown', 'check', 'snapshot']
+const STEPS: ContainerStep[] = ['download', 'remove', 'import', 'packages', 'setup', 'lockdown', 'snapshot']
 // The mock's user has no secrets folder yet, so a container sharing it says so.
 const SECRETS = 'C:\\Users\\you\\.secrets'
 
@@ -36,15 +36,22 @@ export function mockContainers(emit: (c: ContainersInfo) => void) {
   const mode = new URLSearchParams(location.search).get('containers')
   const state: ContainersInfo = {
     wsl: { unresponsive: mode === 'hung', installed: mode !== 'nowsl' && mode !== 'hung', version: mode === 'nowsl' ? undefined : '3.0.1.0', kernel: mode === 'nowsl' ? undefined : '6.18.40.1-1', distros: [] },
-    signedIn: mode === 'built',
-    bases: [{ id: 'alpine-3.24', label: 'Alpine Linux 3.24' }],
+    signedIn: mode === 'built' || mode === 'both',
+    signIns: {},
+    bases: [{ id: 'ubuntu-26.04', label: 'Ubuntu 26.04', system: 'ubuntu' }, { id: 'alpine-3.24', label: 'Alpine Linux 3.24', system: 'alpine' }],
     containers: [
-      { id: 'sandbox', label: 'Sandbox', description: 'Linux with the usual tools, your memories and your MCP servers. A session there sees only its own folder.', base: 'alpine-3.24', baseLabel: 'Alpine Linux 3.24', brain: 'shared', mcp: 'shared', connectors: 'shared', packages: ['coreutils', 'findutils', 'grep', 'sed', 'less', 'curl', 'jq', 'ripgrep', 'make', 'nodejs', 'npm', 'python3', 'py3-pip'], setup: [], builtin: true, edited: false, built: mode === 'built', changes: mode === 'built' ? ['packages'] : [] },
+      { id: 'sandbox', label: 'Sandbox', description: 'Linux with the usual tools, your memories and your MCP servers. A session there sees only its own folder.', base: 'alpine-3.24', baseLabel: 'Alpine Linux 3.24', system: 'alpine', brain: 'shared', mcp: 'shared', connectors: 'shared', packages: ['coreutils', 'findutils', 'grep', 'sed', 'less', 'curl', 'jq', 'ripgrep', 'make', 'nodejs', 'npm', 'python3', 'py3-pip'], setup: [], builtin: true, edited: false, built: mode === 'built', changes: mode === 'built' ? ['packages'] : [] },
       {
-        id: 'node-dev', label: 'Node', base: 'alpine-3.24', baseLabel: 'Alpine Linux 3.24', packages: ['nodejs', 'npm'], setup: [], builtin: false, edited: true, built: false,
+        id: 'node-dev', label: 'Node', base: 'alpine-3.24', baseLabel: 'Alpine Linux 3.24', system: 'alpine', packages: ['nodejs', 'npm'], setup: [], builtin: false, edited: true, built: false,
         secrets: 'shared', network: 'internet', folders: [{ source: '%USERPROFILE%\\notes', name: 'notes', access: 'ro' }], missing: [SECRETS],
       },
     ],
+  }
+  // ?containers=both: one of each Linux, built.
+  if (mode === 'both') {
+    const alpine = state.containers[0]!
+    Object.assign(alpine, { label: 'Sandbox (Alpine)', built: true })
+    state.containers.unshift({ ...structuredClone(alpine), id: 'sandbox-ubuntu', label: 'Sandbox', base: 'ubuntu-26.04', baseLabel: 'Ubuntu 26.04', system: 'ubuntu', packages: ['curl', 'jq', 'ripgrep', 'build-essential', 'nodejs', 'npm', 'python3', 'python3-pip'], changes: [] })
   }
   // The built-in ones as shipped, for Reset; what each was built from, for changes.
   const shipped = new Map(state.containers.filter(c => c.builtin).map(c => [c.id, structuredClone(c)]))
@@ -57,7 +64,7 @@ export function mockContainers(emit: (c: ContainersInfo) => void) {
       ...(JSON.stringify(was.setup) !== JSON.stringify(c.setup) ? ['steps' as const] : []),
     ]
   }
-  if (mode === 'built') state.wsl.distros = ['uncli-sandbox']
+  if (mode === 'built' || mode === 'both') state.wsl.distros = ['uncli-sandbox']
   const snap = () => structuredClone(state)
   const send = () => emit(snap())
   async function save(p: ContainerProfile) {
@@ -67,7 +74,7 @@ export function mockContainers(emit: (c: ContainersInfo) => void) {
     const i = state.containers.findIndex(c => c.id === p.id)
     const old = state.containers[i]
     const next: ContainerInfo = {
-      ...p, baseLabel: base.label, builtin: shipped.has(p.id), edited: true, built: old?.built ?? false, changes: old?.changes,
+      ...p, baseLabel: base.label, system: base.system, builtin: shipped.has(p.id), edited: true, built: old?.built ?? false, changes: old?.changes,
       missing: p.secrets === 'shared' ? [SECRETS] : [],
     }
     next.changes = changesOf(next)
@@ -75,7 +82,7 @@ export function mockContainers(emit: (c: ContainersInfo) => void) {
     else state.containers.push(next)
     send()
   }
-  return {
+  const backend = {
     async containers() { return snap() },
     async installWSL() {
       await new Promise(r => setTimeout(r, 600))
@@ -163,6 +170,7 @@ export function mockContainers(emit: (c: ContainersInfo) => void) {
     },
     async cancelContainerSignIn() {},
     async signOutContainers() { state.signedIn = false; send() },
+    async signOutGuests(id: string) { state.signIns = { ...state.signIns, [id]: false }; send() },
     async startContainerAccountSignIn() {
       if (!state.containers.some(c => c.built)) throw new Error('build a container first: sign-in runs inside one')
       return 'https://claude.com/cai/oauth/authorize?code=true&client_id=mock&scope=user%3Amcp_servers&state=mock'
@@ -175,5 +183,11 @@ export function mockContainers(emit: (c: ContainersInfo) => void) {
     },
     async cancelContainerAccountSignIn() {},
     async signOutContainerAccount() { state.accountSignedIn = false; send() },
+  }
+  return {
+    backend,
+    state,
+    // Signing a provider in for containers finished (mock/index.ts).
+    guestSignedIn(id: string) { state.signIns = { ...state.signIns, [id]: true }; send() },
   }
 }

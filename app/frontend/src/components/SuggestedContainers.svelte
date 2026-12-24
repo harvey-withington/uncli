@@ -2,6 +2,8 @@
   import type { SuggestedContainer, Suggestions } from '@goodegg/uncli-chat/lib/api'
   import { useApp } from '../lib/context'
   import { thisPC, type Place } from '../stores/place.svelte'
+  import { providerOf } from '@goodegg/uncli-chat/lib/api'
+  import { canRunIn } from '../lib/containers'
   import { t } from '@goodegg/uncli-chat/lib/i18n.svelte'
   import Icon from '@goodegg/uncli-chat/components/Icon.svelte'
 
@@ -17,13 +19,14 @@
   interface Props {
     folder: string
     place?: Place // whose folder it is: this PC's, or a paired server's (decision 0033)
+    provider?: string // the dialog's, whose CLI has to run in the one it picks
     container?: string // the dialog's "Run in"
     refresh: number
     standalone?: boolean
     onimport: (s: SuggestedContainer, repo: string, name: string) => void
   }
   const app = useApp()
-  let { folder, place = thisPC(app), container = $bindable(''), refresh, standalone = false, onimport }: Props = $props()
+  let { folder, place = thisPC(app), provider, container = $bindable(''), refresh, standalone = false, onimport }: Props = $props()
   let found = $state<Suggestions | null>(null)
   let loaded = $state(false)
   let asked = 0
@@ -34,7 +37,7 @@
       const s = await place.backend.suggestedContainers(dir)
       if (n !== asked) return
       found = s
-      const built = new Set((place.containers?.containers ?? []).filter(c => c.built).map(c => c.id))
+      const built = new Set((place.containers?.containers ?? []).filter(c => c.built && canRunIn(providerOf(place.boot, provider), c, place.containers)).map(c => c.id))
       const mine = s.containers.find(c => c.yours && built.has(c.yours))
       if (!standalone && !container && mine?.yours) container = mine.yours
     } catch {

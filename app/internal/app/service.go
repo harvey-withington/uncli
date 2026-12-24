@@ -248,7 +248,7 @@ func NewWith(paths Paths, emit Emitter, opts Options) (*Service, error) {
 	sink.onApproval, sink.onIdle = opts.OnApproval, opts.OnIdle
 	s.Sessions, err = session.NewManager(session.Deps{
 		Store: db, Adapter: s.Adapter, Others: others, Hooks: s.hooks,
-		Runtime: local.New(), Runtimes: s.runtimeFor, Profiles: set,
+		Runtime: local.New(), Runtimes: s.runtimeFor, Guests: guests{s}, Profiles: set,
 		Binary: s.binaryOf, Sink: sink, ScratchDir: paths.Scratch, Artifacts: s.artifactStore,
 		Judge: s.judgeCommand, JudgeTools: s.judgeTools, Unknown: func() string { return s.Preferences().UnknownCommands }, DeciderKey: s.deciderKey,
 		Online: netcheck.Online, PromptCache: func() string { return s.Preferences().PromptCacheTTL() },
@@ -262,6 +262,7 @@ func NewWith(paths Paths, emit Emitter, opts Options) (*Service, error) {
 	}
 	if !opts.Embedded {
 		go s.followPins(s.life, s.clis)
+		go s.followGuestPins(s.life, s.clis)
 		go s.sweepCopies(s.life)
 	}
 	return s, nil
@@ -482,6 +483,9 @@ func (s *Service) CreateSessionWith(n session.NewSession) (session.View, NewSess
 			_ = worktree.Remove(s.life, n.Worktree.Repo, n.Workdir)
 		}
 		return v, s.lastNewSession(), err
+	}
+	if v.Runtime == session.RuntimeWSL {
+		go s.fetchForSession(v)
 	}
 	c := s.lastNewSession()
 	c.ProfileID = v.ProfileID

@@ -46,7 +46,7 @@ func TestRPCMethods(t *testing.T) {
 		"InstallCLI", "InstallProvider", "SetCLIVersion", "SetProviderVersion",
 		"SignInTerminal", "EnablePlugin", "DisablePlugin",
 		"InstallWSL", "StopContainers", "SaveContainer", "RemoveContainer",
-		"RemoveContainerConfig", "StartContainerSignIn", "SignOutContainers", "Theme",
+		"RemoveContainerConfig", "StartContainerSignIn", "SignOutContainers", "SignOutGuests", "Theme",
 		"ArtifactPath", "ClipboardFiles", "DescribePaths", "DescribeAttachments"} {
 		if rpcNames[m] {
 			t.Errorf("%s must not be reachable remotely", m)

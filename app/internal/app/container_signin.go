@@ -26,7 +26,7 @@ import (
 // setup-token draws a full-screen interface, so it runs in a
 // pseudo-terminal (script), 1000 columns wide so nothing wraps.
 
-const setupTokenCmd = "stty cols 1000 rows 50; claude setup-token"
+const setupTokenCmd = "stty cols 1000 rows 50; %s setup-token"
 
 var (
 	// claude.com/cai up to 2.1.325; claude.ai from 2.1.332.
@@ -94,20 +94,25 @@ var closeContainerGUI = wsl.CloseGUI
 
 // signInContainer picks the container a sign-in runs in: a built one that
 // isn't being built now, one that shares connectors first (shared says
-// whether it does). While a container is rebuilt its distro exists before
-// the CLI is in it, so one being built isn't ready; with none ready, the
-// error says to wait for the build, or to build one.
-func (s *Service) signInContainer(ctx context.Context) (id string, shared bool, err error) {
+// whether it does), whose Linux the provider's CLI runs on. While a container
+// is rebuilt its distro exists before it's ready, so one being built isn't
+// used; with none ready, the error says to wait for the build, or to build
+// one.
+func (s *Service) signInContainer(ctx context.Context, provider string) (id string, shared bool, err error) {
 	st, err := checkWSL(ctx)
 	if err != nil {
 		return "", false, err
 	}
 	s.reloadContainers()
+	systems := s.guestSystems(provider)
 	c := &s.containers
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	building := ""
 	for _, p := range c.cfg.Containers {
+		if !slices.ContainsFunc(c.cfg.Bases, func(b Base) bool { return b.ID == p.Base && slices.Contains(systems, b.System) }) {
+			continue
+		}
 		if c.building[p.ID] != "" {
 			if building == "" {
 				building = p.Label
@@ -124,25 +129,27 @@ func (s *Service) signInContainer(ctx context.Context) (id string, shared bool, 
 	case building != "":
 		return "", false, fmt.Errorf("%s is being built: sign in once Settings → Containers says it's built", building)
 	}
-	return "", false, errors.New("build a container first: sign-in runs inside one")
+	return "", false, fmt.Errorf("build a container first (%s): sign-in runs inside one", strings.Join(systemNames(systems), " or "))
 }
 
 // StartContainerSignIn runs setup-token in a built container and returns
 // the link to approve.
 func (s *Service) StartContainerSignIn(ctx context.Context) (string, error) {
 	s.CancelContainerSignIn()
-	id, _, err := s.signInContainer(ctx)
+	provider := s.Adapter.ID() // the one that signs in this way
+	id, _, err := s.signInContainer(ctx, provider)
 	if err != nil {
 		return "", err
 	}
-	distro := wsl.DistroName(id)
-	if err := closeContainerGUI(ctx, distro); err != nil {
+	g, err := s.guestToSignIn(ctx, provider, id)
+	if err != nil {
 		return "", err
 	}
-	p, err := local.New().Start(context.Background(), core.Command{Path: wsl.Exe,
-		Args: []string{"--distribution", distro, "--user", wsl.User, "--cd", "/home/" + wsl.User,
-			"--exec", "script", "-qfc", setupTokenCmd, "/dev/null"},
-		Env: map[string]string{"WSL_UTF8": "1"}}, "")
+	run, err := g.Command(ctx, core.Command{Path: "script", Args: []string{"-qfc", fmt.Sprintf(setupTokenCmd, g.CLI.Path()), "/dev/null"}})
+	if err != nil {
+		return "", err
+	}
+	p, err := local.New().Start(context.Background(), run, "")
 	if err != nil {
 		return "", err
 	}
@@ -252,4 +259,17 @@ func (s *Service) SignOutContainers() error {
 	err := s.setSecret(secretContainerToken, "", "")
 	s.emitContainers()
 	return err
+}
+
+// homeSignIn is the environment that signs in the CLI that keeps its state in
+// the container's home: none with the whole account there (prepareHome), else
+// the token.
+func (s *Service) homeSignIn(p ContainerProfile, tokenEnv string) (map[string]string, error) {
+	if p.Connectors == ConnectorsShared && s.containerAccount() != "" {
+		return nil, nil
+	}
+	if t := s.containerToken(); t != "" {
+		return map[string]string{tokenEnv: t}, nil
+	}
+	return nil, wsl.ErrNoToken
 }

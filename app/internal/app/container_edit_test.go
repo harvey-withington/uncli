@@ -102,12 +102,12 @@ func TestEditContainers(t *testing.T) {
 func TestSetupStepsCountAsChanges(t *testing.T) {
 	svc := editService(t)
 	p, b, _ := svc.profileAndBase("isolated")
-	was := recordFor(p, b, "2.1.285")
+	was := recordFor(p, b)
 	p.Setup = []string{"pip install httpie"}
 	if err := svc.saveBuildRecord("isolated", was); err != nil {
 		t.Fatal(err)
 	}
-	if got := svc.changesSince("isolated", recordFor(p, b, "2.1.285")); !slices.Equal(got, []string{ChangedSteps}) {
+	if got := svc.changesSince("isolated", b.System, recordFor(p, b)); !slices.Equal(got, []string{ChangedSteps}) {
 		t.Errorf("changes = %v", got)
 	}
 }

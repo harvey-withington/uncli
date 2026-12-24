@@ -9,10 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/harvey-withington/uncli/app/internal/core"
 	"github.com/harvey-withington/uncli/app/internal/runtime/local"
 	"github.com/harvey-withington/uncli/app/internal/runtime/wsl"
-	"github.com/harvey-withington/uncli/app/internal/session"
 )
 
 // Containers that share the user's claude.ai connectors (Jira, Office…) sign
@@ -25,7 +23,7 @@ import (
 
 // accountDir is where the provider's full sign-in for containers lives.
 func (s *Service) accountDir() string {
-	return filepath.Join(s.Paths.Config, "wsl-data", "accounts", s.Adapter.ID())
+	return s.guestAccountDir(s.Adapter.ID())
 }
 
 // containerAccount is the folder holding the full sign-in, "" when there is
@@ -51,18 +49,17 @@ type accountSignIn struct {
 func (s *Service) StartContainerAccountSignIn(ctx context.Context) (string, error) {
 	s.CancelContainerAccountSignIn()
 	// A container that shares connectors, else any built one.
-	id, keep, err := s.signInContainer(ctx)
+	signer := s.Adapter // the one with an account sign-in of its own
+	provider := signer.ID()
+	id, keep, err := s.signInContainer(ctx, provider)
 	if err != nil {
 		return "", err
 	}
-	rt, err := s.runtimeFor(session.RuntimeWSL, id, "")
+	g, err := s.guestToSignIn(ctx, provider, id)
 	if err != nil {
 		return "", err
 	}
-	r := rt.(*wsl.Runtime)
-	if err := closeContainerGUI(ctx, r.Distro); err != nil {
-		return "", err
-	}
+	r := g.Runtime
 	dir := s.accountDir()
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return "", err
@@ -70,10 +67,11 @@ func (s *Service) StartContainerAccountSignIn(ctx context.Context) (string, erro
 	if err := r.MountAt(ctx, dir, path.Join("/home", wsl.User, ".claude")); err != nil {
 		return "", err
 	}
-	login := s.Adapter.LoginCommand("")
-	p, err := local.StartInteractive(core.Command{Path: wsl.Exe,
-		Args: append([]string{"--distribution", r.Distro, "--user", wsl.User, "--cd", "/home/" + wsl.User, "--exec", wsl.CLIPath}, login.Args...),
-		Env:  map[string]string{"WSL_UTF8": "1"}})
+	login, err := g.Command(ctx, signer.LoginCommand(g.CLI.Path()))
+	if err != nil {
+		return "", err
+	}
+	p, err := local.StartInteractive(login)
 	if err != nil {
 		return "", err
 	}
@@ -82,7 +80,7 @@ func (s *Service) StartContainerAccountSignIn(ctx context.Context) (string, erro
 	s.signInMu.Unlock()
 	deadline := time.Now().Add(60 * time.Second)
 	for time.Now().Before(deadline) {
-		if u, ok := s.Adapter.LoginURL(p.Output()); ok {
+		if u, ok := signer.LoginURL(p.Output()); ok {
 			return u, nil
 		}
 		select {

@@ -17,6 +17,15 @@ import (
 	"github.com/harvey-withington/uncli/app/internal/store"
 )
 
+// realBase is what the real-WSL tests build on: Ubuntu, or the base
+// UNCLI_WSL_BASE names (alpine-3.24).
+func realBase() string {
+	if b := os.Getenv("UNCLI_WSL_BASE"); b != "" {
+		return b
+	}
+	return "ubuntu-26.04"
+}
+
 // TestRealContainerSession goes the whole way with real WSL: a container
 // profile from containers.yaml is built (root filesystem and Linux CLI
 // downloaded into UNCLI's own cache), a Co-work session is created in it
@@ -44,7 +53,7 @@ func TestRealContainerSession(t *testing.T) {
 		t.Fatal(err)
 	}
 	_ = os.WriteFile(filepath.Join(extra, "guide.md"), []byte("read me\n"), 0o644)
-	yml := "containers:\n  - id: it-app\n    label: Test\n    base: alpine-3.24\n    brain: shared\n    mcp: shared\n    packages: []\n" +
+	yml := "containers:\n  - id: it-app\n    label: Test\n    base: " + realBase() + "\n    brain: shared\n    mcp: shared\n    packages: []\n" +
 		"    folders:\n      - {source: '" + extra + "', name: reference}\n"
 	if err := os.WriteFile(filepath.Join(cfg, "containers.yaml"), []byte(yml), 0o644); err != nil {
 		t.Fatal(err)
@@ -236,7 +245,7 @@ func TestRealContainerSession(t *testing.T) {
 			}
 			time.Sleep(500 * time.Millisecond)
 		}
-		if first.Status != "done" || strings.Contains(strings.ToUpper(first.AnswerMD), "NONE") {
+		if first.Status != "done" || !strings.Contains(first.AnswerMD, "mcp__") {
 			t.Errorf("first message had no MCP tools: %s %q", first.Status, first.AnswerMD)
 		}
 	}

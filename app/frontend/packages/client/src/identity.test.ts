@@ -15,7 +15,7 @@ const NOT_SESSION = [
   'createSession', 'describePaths', 'describeAttachments', 'search', 'clipboardFiles', 'pinned', 'setPreferences', 'setResumeCutOff', 'setSmartBookmark', 'setAutoSummary',
   'setDecisionKey', 'hasDecisionKey', 'testDecisionModel', 'testNotification', 'usage', 'usageReport', 'updateStatus', 'checkForUpdates', 'installUpdate', 'containers',
   'installWSL', 'stopContainers', 'buildContainer', 'removeContainer', 'saveContainer', 'suggestedContainers', 'importContainer', 'removeContainerConfig',
-  'startContainerSignIn', 'finishContainerSignIn', 'cancelContainerSignIn', 'signOutContainers',
+  'startContainerSignIn', 'finishContainerSignIn', 'cancelContainerSignIn', 'signOutContainers', 'signOutGuests',
   'startContainerAccountSignIn', 'finishContainerAccountSignIn', 'cancelContainerAccountSignIn',
   'signOutContainerAccount', 'theme', 'openFolder', 'revealFile', 'editors', 'transcripts', 'importTranscript',
   'openURL', 'copyText', 'remoteStatus', 'setRemoteAccess', 'startPairing', 'cancelPairing', 'answerPairing',

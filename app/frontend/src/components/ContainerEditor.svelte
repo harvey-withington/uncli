@@ -2,7 +2,7 @@
   import type { Backend, ContainerBase, ContainerInfo, ContainerProfile, StepRisks } from '@goodegg/uncli-chat/lib/api'
   import { untrack, type Snippet } from 'svelte'
   import { flaggedIn, whyKey } from '../lib/suggestions'
-  import { addPackages, idFor, MAX_STEP, problems, same, tidy, validPackage } from '../lib/containers'
+  import { addPackages, cantRunOn, idFor, listText, MAX_LABEL, MAX_STEP, packagesOn, problems, same, tidy, validPackage } from '../lib/containers'
   import { useApp } from '../lib/context'
   import { t } from '@goodegg/uncli-chat/lib/i18n.svelte'
   import ContainerFolders from './ContainerFolders.svelte'
@@ -49,6 +49,21 @@
   $effect(() => {
     if (isNew) draft.id = idFor(draft.label, taken)
   })
+
+  const base = $derived(bases.find(b => b.id === draft.base))
+  const notFor = $derived(cantRunOn(app.boot?.providers ?? [], base?.system))
+  // Set when the Linux was changed for another kind, which may name the
+  // packages differently: the ones UNCLI knows are renamed.
+  let renames = $state<string>()
+  function setBase(id: string) {
+    const system = bases.find(b => b.id === id)?.system
+    if (system && system !== base?.system) {
+      const to = packagesOn(draft.packages, system)
+      draft.packages = to.packages
+      renames = to.renamed.map(([a, b]) => `${a} → ${b}`).join(', ')
+    }
+    draft.base = id
+  }
 
   const wrong = $derived(problems(draft))
   const unsaved = $derived(isNew || importing || !same(draft, start))
@@ -122,7 +137,7 @@
     <label for="{uid}-name">{t('containerEdit.name')}</label>
     <div>
       <!-- svelte-ignore a11y_autofocus -->
-      <input id="{uid}-name" class="input" bind:value={draft.label} autofocus={isNew} data-autofocus={importing ? '' : undefined} maxlength="60" />
+      <input id="{uid}-name" class="input" bind:value={draft.label} autofocus={isNew} data-autofocus={importing ? '' : undefined} maxlength={MAX_LABEL} />
       {#if isNew && draft.label.trim()}<span class="hint">{t('containerEdit.id', { id: draft.id })}</span>{/if}
     </div>
 
@@ -130,9 +145,10 @@
     <input id="{uid}-desc" class="input" bind:value={draft.description} placeholder={t('containerEdit.descriptionHint')} />
 
     <label for="{uid}-base">{t('containerEdit.base')}</label>
-    <select id="{uid}-base" class="select" bind:value={draft.base}>
+    <select id="{uid}-base" class="select" value={draft.base} onchange={e => setBase(e.currentTarget.value)}>
       {#each bases as b (b.id)}<option value={b.id}>{b.label}</option>{/each}
     </select>
+    {#if notFor.length}<span class="hint warn" role="status">{t('containers.notFor', { clis: listText(notFor, 'disjunction') })}</span>{/if}
 
     <label for="{uid}-pkg">{t('containerEdit.packages')}</label>
     <div>
@@ -142,7 +158,10 @@
         {/each}
         <input id="{uid}-pkg" bind:value={typed} onkeydown={onPackageKey} onblur={addTyped} placeholder={draft.packages.length ? '' : t('containerEdit.packagesHint')} aria-invalid={typedBad} aria-describedby="{uid}-pkg-hint" />
       </div>
-      <span class="hint" id="{uid}-pkg-hint" class:err={typedBad}>{typedBad ? t('containerEdit.badPackage') : t('containerEdit.packagesNote')}</span>
+      <span class="hint" id="{uid}-pkg-hint" class:err={typedBad}>{typedBad ? t('containerEdit.badPackage') : t('containerEdit.packagesNote', { linux: base?.label ?? '' })}</span>
+      {#if renames !== undefined && draft.packages.length}
+        <span class="hint warn" role="status">{renames ? t('containerEdit.renamed', { linux: base?.label ?? '', list: renames }) : ''} {t('containerEdit.otherNames', { linux: base?.label ?? '' })}</span>
+      {/if}
     </div>
 
     <span class="label">{t('containerEdit.setup')}</span>

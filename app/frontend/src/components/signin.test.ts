@@ -102,7 +102,7 @@ describe('A turn whose sign-in failed in a container', () => {
     await fireEvent.click(within(box).getByRole('button', { name: 'Sign in for containers' }))
     const settings = within(await screen.findByRole('dialog', { name: 'Settings' }))
     expect(settings.getByRole('tab', { name: 'AI Providers', selected: true })).toBeInTheDocument()
-    expect(settings.getByText(/Sign in for containers|Sign in with your whole/)).toBeInTheDocument()
+    expect(settings.getAllByText(/Sign in for containers|Sign in with your whole/).length).toBeGreaterThan(0)
     expect(signIn).not.toHaveBeenCalled()
     // Send again is still there for afterwards.
     expect(within(box).getByRole('button', { name: 'Send again' })).toBeInTheDocument()

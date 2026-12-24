@@ -2,8 +2,8 @@
   import type { ContainerInfo, ContainerSource } from '@goodegg/uncli-chat/lib/api'
   import { bytes } from '@goodegg/uncli-chat/lib/format'
   import { useApp } from '../lib/context'
-  import { i18n, t } from '@goodegg/uncli-chat/lib/i18n.svelte'
-  import { blank, idFor, profileOf } from '../lib/containers'
+  import { t } from '@goodegg/uncli-chat/lib/i18n.svelte'
+  import { blank, cantRunOn, copyOf, idFor, listText, profileOf, signedInForContainers, usable } from '../lib/containers'
   import ContainerEditor from './ContainerEditor.svelte'
   import ImportFromProject from './ImportFromProject.svelte'
   import Icon from '@goodegg/uncli-chat/components/Icon.svelte'
@@ -19,7 +19,8 @@
   const app = useApp()
   const info = $derived(app.containers)
   let installing = $state(false)
-  // The container being edited, or 'new'; one at a time.
+  // The container being edited, 'new', or 'copy:<id>' for a new one like
+  // it; one at a time.
   let editing = $state('')
   const ids = $derived(info?.containers.map(c => c.id) ?? [])
   // Containers whose Build was just clicked: they show "Starting…" at once,
@@ -42,8 +43,7 @@
       starting[c.id] = false
     }
   }
-  // Containers run the first provider only (for now).
-  const providers = $derived((app.boot?.providers ?? []).slice(0, 1))
+  const providers = $derived(usable(app.boot?.providers ?? []))
 
   $effect(() => {
     void app.loadContainers()
@@ -104,7 +104,7 @@
       (c.folders?.length ?? 0) > 0 && t(c.folders?.length === 1 ? 'containers.share.folders.one' : 'containers.share.folders.other', { n: c.folders?.length ?? 0 }),
     ].filter((x): x is string => !!x)
     if (!what.length) return ''
-    return t('containers.shares', { what: new Intl.ListFormat(i18n.locale, { type: 'conjunction' }).format(what) })
+    return t('containers.shares', { what: listText(what) })
   }
 
   // Where an imported container came from, when, and from which paired
@@ -166,6 +166,7 @@
             <span class="detail" title={c.packages.join(' ')}>{[c.baseLabel, ...c.packages].join(' · ')}</span>
             {#if shares(c)}<span class="shares">{shares(c)}</span>{/if}
             {#if c.network === 'internet'}<span class="shares">{t('containers.internetOnly')}</span>{/if}
+            {#if cantRunOn(providers, c.system).length}<span class="shares">{t('containers.notFor', { clis: listText(cantRunOn(providers, c.system), 'disjunction') })}</span>{/if}
             {#if c.from}<span class="shares">{fromLine(c.from)}</span>{/if}
             {#if c.missing?.length}<span class="missing" role="note"><Icon name="triangle-alert" size={13} />{t('containers.missing', { list: c.missing.join(', ') })}</span>{/if}
             {#if c.copies}<span class="shares">{t(c.copies === 1 ? 'containers.copy' : 'containers.copies', { n: c.copies, size: bytes(c.copyBytes ?? 0) })}</span>{/if}
@@ -182,6 +183,9 @@
           <button class="btn small ghost icon" onclick={() => (editing = editing === c.id ? '' : c.id)} aria-label={t('containerEdit.title', { label: c.label })} aria-expanded={editing === c.id} title={t('containerEdit.edit')}>
             <Icon name="pencil" size={14} />
           </button>
+          <button class="btn small ghost icon" onclick={() => (editing = editing === `copy:${c.id}` ? '' : `copy:${c.id}`)} aria-label={t('containerEdit.copyTitle', { label: c.label })} aria-expanded={editing === `copy:${c.id}`} title={t('containerEdit.copy')}>
+            <Icon name="copy" size={14} />
+          </button>
           {#if c.built && !busy(c)}
             <button class="btn small ghost icon" onclick={() => remove(c)} aria-label={t('containers.removeTitle', { label: c.label })} title={t('containers.remove')}>
               <Icon name="trash" size={14} />
@@ -191,6 +195,10 @@
         {#if editing === c.id}
           <li class="editing">
             <ContainerEditor start={profileOf(c)} container={c} bases={info.bases ?? []} taken={ids.filter(x => x !== c.id)} onclose={() => (editing = '')} />
+          </li>
+        {:else if editing === `copy:${c.id}`}
+          <li class="editing">
+            <ContainerEditor start={copyOf(c, t('containerEdit.copyOf', { label: c.label }), ids)} bases={info.bases ?? []} taken={ids} onclose={() => (editing = '')} />
           </li>
         {/if}
       {/each}
@@ -207,14 +215,13 @@
       <ImportFromProject />
     </div>
     <div class="signin">
-      {#each providers as p (p.id)}
+      {#each providers.filter(p => p.containers) as p (p.id)}
+        {@const ok = signedInForContainers(p, info)}
         <p class="muted">
-          {#if info.signedIn}<Icon name="check" size={14} />{:else}<Icon name="circle-alert" size={14} />{/if}
-          {t(info.signedIn ? 'containers.providerSignedIn' : 'containers.providerNotSignedIn', { cli: p.name })}
+          {#if ok}<Icon name="check" size={14} />{:else}<Icon name="circle-alert" size={14} />{/if}
+          {t(!ok ? 'containers.providerNotSignedIn' : p.containers?.signIn === 'optional' && !info.signIns?.[p.id] ? 'containers.providerOptional' : 'containers.providerSignedIn', { cli: p.name })}
+          {#if !ok}<button class="btn small" onclick={() => app.openSettings(`provider-containers-${p.id}`)} aria-label={t('containers.signInThereFor', { cli: p.name })}>{t('containers.signInThere')}</button>{/if}
         </p>
-        {#if !info.signedIn}
-          <button class="btn small" onclick={() => app.openSettings('provider-containers')}>{t('containers.signInThere')}</button>
-        {/if}
       {/each}
     </div>
   {/if}

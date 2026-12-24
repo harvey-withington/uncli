@@ -35,6 +35,7 @@ type cliProvider struct {
 	// models as a conversation starts), for a CLI whose sign-in check
 	// doesn't list them; kept in the store (reportedKey). nil: not read yet.
 	reported []core.ModelInfo
+	guests   map[string]core.Installer // its builds for containers, by system (guests.go)
 }
 
 func reportedKey(id string) string { return "cli." + id + ".models" }

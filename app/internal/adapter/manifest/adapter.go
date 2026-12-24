@@ -28,6 +28,8 @@ type Adapter struct {
 	// a CLI is never started otherwise. nil: allowed (tests).
 	Allowed func() error
 
+	guest *core.GuestPlace // where it runs in a container; nil: on this computer
+
 	models *regexp.Regexp
 	signed *regexp.Regexp
 }
@@ -50,7 +52,10 @@ func (a *Adapter) Installer() core.Installer { return a.installer }
 func (a *Adapter) StatePaths() []string {
 	var out []string
 	for _, p := range a.M.StatePaths {
-		out = append(out, filepath.FromSlash(a.expand(p, nil)))
+		if p = a.expand(p, nil); a.guest == nil {
+			p = filepath.FromSlash(p)
+		}
+		out = append(out, p)
 	}
 	return out
 }
@@ -104,9 +109,9 @@ func (a *Adapter) attachments() []string {
 	return types
 }
 
-// expand fills {state} and the given names.
+// expand fills {state}, as the CLI sees it, and the given names.
 func (a *Adapter) expand(s string, more map[string]string) string {
-	m := map[string]string{"state": a.StateDir}
+	m := map[string]string{"state": a.statePath()}
 	for k, v := range more {
 		m[k] = v
 	}
@@ -125,6 +130,11 @@ func (a *Adapter) env(extra map[string]string) map[string]string {
 	env := map[string]string{}
 	for k, v := range a.M.Env {
 		env[k] = a.expand(v, nil) // {state}
+	}
+	if a.guest != nil && a.M.Container != nil {
+		for k, v := range a.M.Container.Env {
+			env[k] = a.expand(v, nil)
+		}
 	}
 	for k, v := range extra {
 		env[k] = v
@@ -219,7 +229,7 @@ func (a *Adapter) writeFiles(files map[string]any, lookup func(string) (string, 
 		lookup = func(string) (string, bool) { return "", false }
 	}
 	for rel, content := range files {
-		path := filepath.FromSlash(a.expand(rel, nil))
+		path := filepath.FromSlash(a.expand(rel, map[string]string{"state": a.StateDir}))
 		var b []byte
 		if s, ok := content.(string); ok {
 			b = []byte(expand(s, lookup))
@@ -274,7 +284,7 @@ func (a *Adapter) ParseAuthStatus(out []byte) (core.AuthInfo, error) {
 
 // anyFile says whether any of the files is there ({state} expanded).
 func (a *Adapter) anyFile(paths []string) bool {
-	for _, p := range a.expandAll(paths, nil) {
+	for _, p := range a.expandAll(paths, map[string]string{"state": a.StateDir}) {
 		if st, err := os.Stat(p); err == nil && !st.IsDir() {
 			return true
 		}

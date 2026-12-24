@@ -132,6 +132,9 @@ func (s *Service) DeleteSession(ctx context.Context, sessionID string) error {
 	if verr == nil && v.OwnCopy {
 		_ = s.removeCopy(ctx, v.RuntimeRef, sessionID)
 	}
+	if verr == nil {
+		s.forgetGuestState(ctx, v.Session)
+	}
 	return nil
 }
 

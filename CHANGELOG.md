@@ -15,7 +15,10 @@ publishes a version's section as its release notes, so each heading is
 - **Every CLI gets its session's instructions.** A Chat or Co-work session on a plugin's CLI was never told how to behave in one, such as where to put the documents it makes. It's now told with the first message.
 - **goose says when it needs setting up**, with the way to its sign-in, instead of an internal error.
 - **A CLI that never answers is checked.** Signed out, Kilo Code says nothing at all, so a chat waited for good. When a CLI is silent for a minute, UNCLI checks that it's signed in, and if not, ends the turn with the way to sign in.
-- **New session says why there's no container to choose.** Containers only run the first provider's sessions so far. Choosing another CLI hid "Run in"; it's now shown, disabled, with the reason.
+- **Containers run any CLI.** They only ran Claude Code. The Antigravity CLI runs in them now too, and so can any plugin whose CLI has a Linux build and says it can. Each signs in once for every container, under Settings → AI Providers, apart from its sign-in on the PC. New session lists your containers whichever CLI you choose, and says why when one can't run it.
+- **Ubuntu containers.** Most CLIs have no build for Alpine Linux, so there's now a Sandbox and an Isolated on Ubuntu 26.04, and new containers start on it. The Alpine ones are still there, marked as such, and their sessions carry on unchanged. Each container names the CLIs it can't run.
+- **Copy a container.** The copy button beside a container starts a new one with the same packages, setup steps and shares. Choose another Linux and UNCLI renames the packages it knows by another name there.
+- **A new CLI version needs no container rebuild.** Every container shares one copy of each CLI, kept outside them, and older Linux copies are removed.
 
 ## 0.28.0-alpha
 

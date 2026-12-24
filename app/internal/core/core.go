@@ -234,6 +234,46 @@ type QuestionAnswerer interface {
 	WithAnswers(input json.RawMessage, answers map[string]string) (json.RawMessage, error)
 }
 
+// GuestAdapter is an adapter whose CLI can run in a container (decision
+// 0052): its own Linux build, given to the container from UNCLI's cache.
+// Optional; without it the provider's sessions run on this computer only.
+type GuestAdapter interface {
+	// GuestInstaller fetches the CLI's build for a container's Linux system
+	// (GuestUbuntu, GuestAlpine), or says why there's none.
+	GuestInstaller(system string) (Installer, error)
+	// GuestSignIn says how the CLI is signed in there.
+	GuestSignIn() GuestSignIn
+	// InGuest is the adapter for one CLI at that place: it writes the CLI's
+	// files on this computer and gives the CLI its own paths.
+	InGuest(p GuestPlace) Adapter
+}
+
+// The Linux systems a container can run.
+const (
+	GuestUbuntu = "ubuntu"
+	GuestAlpine = "alpine"
+)
+
+// GuestSignIn: how a CLI is signed in in a container. One that keeps its
+// state in a folder of UNCLI's (OwnState) is signed in once for all of
+// them: Files are what its sign-in leaves there (relative, with forward
+// slashes), and it starts without them only when Optional. Any other is the
+// app's to sign in, in its own way: with a token in TokenEnv, say.
+type GuestSignIn struct {
+	TokenEnv string
+	OwnState bool
+	Files    []string
+	Optional bool
+}
+
+// GuestPlace is where a CLI runs in a container.
+type GuestPlace struct {
+	State      string // the CLI's state folder, on this computer
+	GuestState string // the same folder, where the CLI sees it
+	Workdir    string // the session's folder, where the CLI sees it
+	ShareMCP   bool   // the container has the user's own MCP servers that can run there
+}
+
 // StatePather is an adapter whose CLI keeps files of its own outside the
 // session folder (plans, memory, todo lists): writing there is the CLI's
 // bookkeeping, not a change to the user's files. Optional.

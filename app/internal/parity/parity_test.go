@@ -19,7 +19,7 @@ import (
 	"github.com/harvey-withington/uncli/app/internal/core"
 	"github.com/harvey-withington/uncli/app/internal/hub"
 	"github.com/harvey-withington/uncli/app/internal/remote"
-	"github.com/harvey-withington/uncli/app/internal/session"
+	"github.com/harvey-withington/uncli/app/internal/runtime/wsl"
 )
 
 type nopEmitter struct{}
@@ -52,9 +52,8 @@ var features = []feature{
 		})
 		return p.ID != "antigravity" || lists // Claude Code's are its aliases
 	}},
-	{"run in a container", func(w world, p app.Provider) bool {
-		_, _, err := w.svc.CreateSessionWith(session.NewSession{Profile: "chat", Provider: p.ID, Container: "no-such-container"})
-		return err == nil || !strings.Contains(err.Error(), "containers can only run")
+	{"run in a container", func(_ world, p app.Provider) bool {
+		return p.Containers != nil && slices.Contains(p.Containers.Systems, wsl.Ubuntu)
 	}},
 	{"quick tasks", func(w world, p app.Provider) bool {
 		prefs := w.svc.Preferences()

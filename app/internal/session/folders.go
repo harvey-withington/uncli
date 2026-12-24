@@ -58,7 +58,7 @@ func (m *Manager) checkFolders(rec store.Session, folders []store.Folder) ([]sto
 	if err != nil {
 		return nil, err
 	}
-	if _, ok := rt.(foldered); !ok {
+	if _, ok := rt.(guested); !ok {
 		return nil, errors.New("more folders are for a session in a container; on this computer it can reach them already")
 	}
 	if len(folders) > maxFolders {
@@ -139,7 +139,7 @@ func (s *Session) startLocked(ctx context.Context, rt core.Runtime, cmd core.Com
 // Caller holds s.mu.
 func (s *Session) foldersBrief(rt core.Runtime) string {
 	g, ok := rt.(guested)
-	if _, shows := rt.(foldered); !ok || !shows {
+	if !ok {
 		return ""
 	}
 	var parts []string

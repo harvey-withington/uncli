@@ -523,6 +523,10 @@ func (a *API) CancelContainerSignIn() { a.svc.CancelContainerSignIn() }
 
 func (a *API) SignOutContainers() error { return a.svc.SignOutContainers() }
 
+// SignOutGuests signs a provider that signs in once for every container
+// (ProviderContainers.SignIn) out of them.
+func (a *API) SignOutGuests(id string) error { return a.svc.SignOutGuests(id) }
+
 // The full account sign-in for containers that share connectors.
 func (a *API) StartContainerAccountSignIn() (string, error) {
 	return a.svc.StartContainerAccountSignIn(a.ctx())

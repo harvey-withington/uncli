@@ -14,16 +14,17 @@
   // decisions 0034, 0051) it signs in that PC's CLI, and offers the link to
   // open here rather than saying it was opened.
   interface Props {
-    provider: string // its id
+    provider: string // its id, or its sign-in for containers' (lib/containers inContainers)
     label: string
     primary?: boolean
+    blocked?: boolean // it can't start yet; what's around it says why
     onsignedin?: () => void
     active?: boolean // bindable: the user is signing in
     backend?: Backend // the CLI's PC: the window's by default, a paired server's for its sessions
   }
 
   const chat = useChat()
-  let { provider, label, primary = false, onsignedin, active = $bindable(false), backend = chat.backend }: Props = $props()
+  let { provider, label, primary = false, blocked = false, onsignedin, active = $bindable(false), backend = chat.backend }: Props = $props()
   // The window opens the link itself; anywhere else, it's offered to open.
   const opened = $derived(atServer(chat.backend) && backend === chat.backend)
   function openPage() {
@@ -135,7 +136,7 @@
       </form>
     {/if}
   {:else}
-    <button class="btn small" class:primary onclick={start} disabled={step === 'starting'}>
+    <button class="btn small" class:primary onclick={start} disabled={blocked || step === 'starting'}>
       {#if step === 'starting'}<Icon name="loader" spin size={13} />{:else}<Icon name="log-in" size={13} />{/if}{label}
     </button>
   {/if}
