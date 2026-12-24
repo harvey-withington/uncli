@@ -28,12 +28,13 @@
   const provider = $derived(providerOf(chat.boot, session?.adapter))
   // The container the session runs in, by its name; '' on this machine.
   const container = $derived(session?.runtimeRef ? chat.containers?.containers.find(c => c.id === session.runtimeRef)?.label ?? session.runtimeRef : '')
-  // Only the first provider signs in by link and code from here
-  // (Service.SignIn): on the PC the session runs on, which may be a paired
-  // server's, or the phone's PC (decision 0034).
-  const here = $derived(!container && provider?.signIn === 'link' && provider.id === chat.boot?.providers[0]?.id)
+  // Signed in from here, on the PC the session runs on, which may be a
+  // paired server's, or the phone's PC (decisions 0034, 0051). Not a CLI
+  // that signs in only in a terminal: that's opened at its own PC.
+  const here = $derived(!container && (provider?.signIn === 'link' || provider?.signIn === 'device'))
   const server = $derived(parseRef(page.sessionId).server)
   const itsPC = $derived(server === LOCAL ? chat.backend : chat.backend.peer(server))
+  const atPC = $derived(!container && !here && !(chat.openSettings && server === LOCAL))
   const latest = $derived(chat.pages[page.sessionId]?.at(-1)?.id === page.id)
   let signedIn = $state(false)
   let signingIn = $state(false) // the code is being asked for: Send again waits
@@ -56,6 +57,7 @@
   <p class="what"><Icon name="key-round" size={14} />{t('signinFailed.what', names)}</p>
   {#if errorDetail(page.error)}<p class="detail">{errorDetail(page.error)}</p>{/if}
   {#if container}<p class="detail">{t(chat.openSettings ? 'signinFailed.container' : 'signinFailed.containerAtPC', { ...names, container })}</p>{/if}
+  {#if atPC}<p class="detail">{t('signinFailed.atPC', names)}</p>{/if}
   <div class="actions">
     {#if signedIn}
       <span class="ok"><Icon name="check" size={14} />{t('signinFailed.signedIn', names)}</span>
@@ -66,9 +68,9 @@
       </button>
     {:else if container}
       <!-- At the PC only (the phone sets nothing up): the line above says where. -->
-    {:else if here}
-      <CodeSignIn label={t('signinFailed.signIn')} primary backend={itsPC} onsignedin={() => { signedIn = true; signingIn = false }} bind:active={signingIn} />
-    {:else if provider && chat.openSettings}
+    {:else if here && provider}
+      <CodeSignIn provider={provider.id} label={t('signinFailed.signIn')} primary backend={itsPC} onsignedin={() => { signedIn = true; signingIn = false }} bind:active={signingIn} />
+    {:else if provider && chat.openSettings && server === LOCAL}
       {@const open = chat.openSettings}
       <button class="btn small primary" onclick={() => open(`provider-${provider.id}`)}>
         <Icon name="log-in" size={13} />{t('signinFailed.signInSettings')}

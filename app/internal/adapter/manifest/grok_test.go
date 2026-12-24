@@ -88,3 +88,17 @@ func TestACPHostToolsOff(t *testing.T) {
 		t.Error("hostTools: false was ignored")
 	}
 }
+
+// deviceCode: none (Cursor) is a link to approve with no code: read once
+// the whole link is there.
+func TestDeviceSignInWithoutACode(t *testing.T) {
+	a := grokAdapter(t)
+	a.M.Status.DeviceURL, a.M.Status.DeviceCode = `https://cursor\.com/loginDeepControl\S+`, "none"
+	const link = "https://cursor.com/loginDeepControl?challenge=abc&mode=login"
+	if _, _, ok := a.DeviceSignIn([]byte("Open " + link)); ok {
+		t.Error("a link that may still be coming was taken")
+	}
+	if url, code, ok := a.DeviceSignIn([]byte("Open " + link + "\nWaiting…")); !ok || url != link || code != "" {
+		t.Errorf("got %q, %q, %v", url, code, ok)
+	}
+}

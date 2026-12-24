@@ -157,8 +157,8 @@ Rules for what UNCLI is, which a change must keep:
   remotely. Two exceptions: a project's suggested containers can be
   imported and built on a paired server from the desktop (decision 0033),
   so those methods are on the list, but the phone's screens still don't
-  offer them; and the first provider's CLI can be signed in again from any
-  paired device, the phone included (decision 0034), since a sign-in that
+  offer them; and any provider's CLI can be signed in from any paired
+  device, the phone included (decisions 0034, 0051), since a sign-in that
   expires away from the PC would otherwise end the user's use of UNCLI.
   Decide each feature's phone exposure explicitly; raise a possible
   exception rather than assuming one.

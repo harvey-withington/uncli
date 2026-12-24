@@ -171,13 +171,13 @@ type Service struct {
 	transcripts   *core.TranscriptLocation // where saved conversations are read from; nil: the CLI's own (tests set it)
 
 	signInMu        sync.Mutex
-	containerSignIn *containerSignIn              // setup-token waiting for its code
-	accountLogin    *accountSignIn                // the full account sign-in waiting for its code
-	watching        map[string]bool               // providers whose terminal sign-in is being watched for
-	devices         map[string]*local.Interactive // device sign-ins in progress, by provider
+	containerSignIn *containerSignIn // setup-token waiting for its code
+	accountLogin    *accountSignIn   // the full account sign-in waiting for its code
+	watching        map[string]bool  // providers whose terminal sign-in is being watched for
 
-	loginMu sync.Mutex
-	login   *local.Interactive
+	loginMu   sync.Mutex
+	logins    map[string]*login // sign-ins in progress, by provider (signin.go)
+	loginErrs map[string]string // how each provider's last one failed, if it did
 }
 
 // New starts the desktop app's service.
@@ -269,12 +269,7 @@ func NewWith(paths Paths, emit Emitter, opts Options) (*Service, error) {
 
 func (s *Service) Close() {
 	s.endLife()
-	s.CancelSignIn()
-	s.signInMu.Lock()
-	for id := range s.devices {
-		defer s.CancelDeviceSignIn(id)
-	}
-	s.signInMu.Unlock()
+	s.stopSignIns()
 	s.Sessions.Close()
 	s.CancelContainerSignIn()
 	s.CancelContainerAccountSignIn()
@@ -325,80 +320,6 @@ func (s *Service) InstallCLI(ctx context.Context) (CLIStatus, error) {
 	return s.InstallProvider(ctx, s.Adapter.ID())
 }
 
-// SignInStart is the result of starting sign-in: either a link for the
-// user to open, or the news that the CLI signed in by itself.
-type SignInStart struct {
-	URL      string    `json:"url,omitempty"`
-	SignedIn bool      `json:"signedIn"`
-	Status   CLIStatus `json:"status"`
-}
-
-// SignIn starts the CLI's sign-in. Without a terminal the CLI uses its
-// paste-the-code flow: it prints a link and waits for the code the page
-// shows, which SubmitLoginCode hands back. If the machine is already signed
-// in elsewhere the CLI may finish on its own; "auth status" decides.
-// Every attempt is logged to <config>/logs/signin.log.
-func (s *Service) SignIn(ctx context.Context) (SignInStart, error) {
-	bin, _, err := s.binary(ctx)
-	if err != nil {
-		return SignInStart{}, err
-	}
-	s.CancelSignIn()
-	cmd := s.Adapter.LoginCommand(bin)
-	p, err := local.StartInteractive(cmd)
-	if err != nil {
-		s.logSignIn("start failed: %v", err)
-		return SignInStart{}, err
-	}
-	s.loginMu.Lock()
-	s.login = p
-	s.loginMu.Unlock()
-	s.logSignIn("started %s %s", bin, strings.Join(cmd.Args, " "))
-
-	deadline := time.After(60 * time.Second)
-	for {
-		if u, ok := s.Adapter.LoginURL(p.Output()); ok {
-			s.logSignIn("link shown")
-			go s.watchSignIn(p)
-			return SignInStart{URL: u}, nil
-		}
-		select {
-		case <-p.Done():
-			s.logSignIn("exited before a link: %v\noutput: %q", p.Err(), p.Output())
-			st := s.CLIStatus(ctx, true)
-			s.emitStatus(st)
-			if st.LoggedIn {
-				return SignInStart{SignedIn: true, Status: st}, nil
-			}
-			return SignInStart{}, fmt.Errorf("the CLI's sign-in stopped without showing a link (%s). Details are in %s",
-				describeExit(p), s.signInLogPath())
-		case <-deadline:
-			s.logSignIn("no link after 60 s; output: %q", p.Output())
-			s.CancelSignIn()
-			return SignInStart{}, fmt.Errorf("sign-in didn't start within a minute. Details are in %s", s.signInLogPath())
-		case <-ctx.Done():
-			s.CancelSignIn()
-			return SignInStart{}, ctx.Err()
-		case <-time.After(100 * time.Millisecond):
-		}
-	}
-}
-
-// watchSignIn notices when the CLI finishes sign-in on its own (before any
-// code is pasted) and tells the UI.
-func (s *Service) watchSignIn(p *local.Interactive) {
-	<-p.Done()
-	s.loginMu.Lock()
-	mine := s.login == p
-	s.loginMu.Unlock()
-	if !mine { // SubmitLoginCode or CancelSignIn took it over
-		return
-	}
-	s.logSignIn("exited on its own: %v\noutput: %q", p.Err(), p.Output())
-	st := s.CLIStatus(context.Background(), true)
-	s.emitStatus(st)
-}
-
 func describeExit(p *local.Interactive) string {
 	out := strings.TrimSpace(string(p.Output()))
 	msg := "it exited"
@@ -428,86 +349,13 @@ func (s *Service) logSignIn(format string, args ...any) {
 	fmt.Fprintf(f, "%s %s\n", time.Now().Format(time.RFC3339), fmt.Sprintf(format, args...))
 }
 
-// SubmitLoginCode passes the code from the sign-in page to the CLI and
-// confirms the result with "auth status": the CLI prints "Login
-// successful." and exits 0 even for a code it rejects.
-func (s *Service) SubmitLoginCode(ctx context.Context, code string) (CLIStatus, error) {
-	code = strings.TrimSpace(code)
-	if code == "" {
-		return CLIStatus{}, errors.New("paste the code from the sign-in page")
-	}
-	s.loginMu.Lock()
-	p := s.login
-	s.loginMu.Unlock()
-	finished := p == nil
-	if p != nil {
-		select {
-		case <-p.Done():
-			finished = true
-		default:
-		}
-	}
-	if finished {
-		// The CLI already stopped (it may have signed in on its own).
-		st := s.CLIStatus(ctx, true)
-		s.emitStatus(st)
-		if st.LoggedIn {
-			return st, nil
-		}
-		return st, errors.New("that sign-in attempt has ended; press Sign in to start again")
-	}
-	before := len(p.Output())
-	s.logSignIn("code submitted (%d characters)", len(code))
-	if err := p.Send(code); err != nil {
-		s.logSignIn("couldn't write the code: %v", err)
-		return CLIStatus{}, fmt.Errorf("couldn't pass the code to the CLI: %w", err)
-	}
-	select {
-	case <-p.Done():
-	case <-time.After(90 * time.Second):
-		s.CancelSignIn()
-		return CLIStatus{}, errors.New("the CLI didn't finish signing in within 90 seconds")
-	case <-ctx.Done():
-		return CLIStatus{}, ctx.Err()
-	}
-	s.loginMu.Lock()
-	if s.login == p {
-		s.login = nil
-	}
-	s.loginMu.Unlock()
-	st := s.CLIStatus(ctx, true)
-	s.emitStatus(st)
-	s.logSignIn("after the code: exit %v, signed in %v; output: %q", p.Err(), st.LoggedIn, p.Output()[before:])
-	if !st.LoggedIn {
-		msg := "the code wasn't accepted"
-		if out := string(p.Output()); len(out) > before {
-			if l := loginProblem(out[before:]); l != "" {
-				msg = l
-			}
-		}
-		return st, errors.New(msg)
-	}
-	return st, nil
-}
-
-// CancelSignIn stops a sign-in in progress, if any.
-func (s *Service) CancelSignIn() {
-	s.loginMu.Lock()
-	p := s.login
-	s.login = nil
-	s.loginMu.Unlock()
-	if p != nil {
-		p.Kill()
-	}
-}
-
 // loginProblem picks the CLI's complaint out of its output, skipping the
 // "Login successful." it prints regardless.
 func loginProblem(out string) string {
 	lines := strings.Split(strings.TrimSpace(out), "\n")
 	for i := len(lines) - 1; i >= 0; i-- {
 		l := strings.TrimSpace(lines[i])
-		if l != "" && !strings.Contains(l, "Login successful") && !strings.HasPrefix(l, "Paste code") {
+		if l != "" && !strings.Contains(l, "Login successful") && !strings.HasPrefix(l, "Paste code") && !strings.HasPrefix(l, "Paste the authorization code") {
 			return l
 		}
 	}

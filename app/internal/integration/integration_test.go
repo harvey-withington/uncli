@@ -334,7 +334,7 @@ func TestSignInFlow(t *testing.T) {
 	if st := svc.CLIStatus(ctx, true); st.LoggedIn || st.Error != "" {
 		t.Fatalf("empty config should read as signed out, got %+v", st)
 	}
-	start, err := svc.SignIn(ctx)
+	start, err := svc.StartSignIn(ctx, "claude", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -345,7 +345,7 @@ func TestSignInFlow(t *testing.T) {
 	if !strings.HasPrefix(start.URL, "https://") || !strings.Contains(start.URL, "oauth/authorize") {
 		t.Fatalf("sign-in link = %q", start.URL)
 	}
-	st, err := svc.SubmitLoginCode(ctx, "not-a-real-code")
+	st, err := svc.FinishSignIn(ctx, "claude", "not-a-real-code")
 	if (err == nil) != st.LoggedIn {
 		t.Fatalf("verdict and status disagree: %+v %v", st, err)
 	}

@@ -5,84 +5,95 @@
   import { atServer } from '../lib/remoteonly'
   import Icon from './Icon.svelte'
 
-  // Signing the first provider's CLI in again, by link and code, where it's
-  // needed: a turn its sign-in failed, or Settings. The page at the link
-  // shows a code to paste back. Signed in, the backend restarts the
-  // provider's idle sessions at their next message (Manager.Reconnect), so
-  // they use the new sign-in. Away from the PC (the phone, or a paired
-  // server's CLI from the desktop; decision 0034) it signs in that PC's CLI,
-  // and offers the link to open here rather than saying it was opened.
+  // Signing a provider's CLI in where it's needed: a turn its sign-in
+  // failed, Settings, first run. The page at the link either shows a code to
+  // paste back, or is approved, with a code to compare if it has one. Signed
+  // in, the backend says so (the provider's status) and restarts the
+  // provider's idle sessions at their next message (Manager.Reconnect).
+  // Away from the PC (the phone, or a paired server's CLI from the desktop;
+  // decisions 0034, 0051) it signs in that PC's CLI, and offers the link to
+  // open here rather than saying it was opened.
   interface Props {
+    provider: string // its id
     label: string
     primary?: boolean
     onsignedin?: () => void
-    active?: boolean // bindable: a code is being asked for
+    active?: boolean // bindable: the user is signing in
     backend?: Backend // the CLI's PC: the window's by default, a paired server's for its sessions
   }
 
   const chat = useChat()
-  let { label, primary = false, onsignedin, active = $bindable(false), backend = chat.backend }: Props = $props()
-  // Another PC's CLI: its status isn't the one this window shows.
-  const elsewhere = $derived(backend !== chat.backend)
+  let { provider, label, primary = false, onsignedin, active = $bindable(false), backend = chat.backend }: Props = $props()
   // The window opens the link itself; anywhere else, it's offered to open.
-  const opened = $derived(atServer(chat.backend) && !elsewhere)
+  const opened = $derived(atServer(chat.backend) && backend === chat.backend)
   function openPage() {
     if (!chat.openLink?.(url)) void chat.backend.openURL(url)
   }
-  let step = $state<'idle' | 'starting' | 'code' | 'verifying'>('idle')
+  let step = $state<'idle' | 'starting' | 'code' | 'verifying' | 'approve'>('idle')
+  const signing = $derived(step !== 'idle' && step !== 'starting')
   $effect(() => {
-    active = step === 'code' || step === 'verifying'
+    active = signing
   })
   let url = $state('')
-  let code = $state('')
+  let code = $state('') // pasted back
+  let compare = $state('') // shown on the page to approve
   let error = $state('')
   const clean = (e: unknown) => String(e).replace(/^Error:\s*/, '')
+
+  function end(problem = '') {
+    error = problem
+    step = 'idle'
+    code = ''
+    if (!problem) onsignedin?.()
+  }
 
   async function start() {
     step = 'starting'
     error = ''
     try {
-      const s = await backend.signIn()
-      if (s.signedIn) {
-        if (!elsewhere) chat.cli = s.status
-        step = 'idle'
-        onsignedin?.()
-        return
-      }
+      const s = await backend.signIn(provider)
+      if (s.signedIn) return end()
       url = s.url ?? ''
-      step = 'code'
+      compare = s.code ?? ''
+      step = s.approve ? 'approve' : 'code'
     } catch (e) {
-      error = clean(e)
-      step = 'idle'
+      end(clean(e))
     }
   }
+
+  // Waiting for the page to be approved, which may be on another device.
+  const APPROVE_POLL_MS = 2000
+  $effect(() => {
+    if (step !== 'approve') return
+    const timer = setInterval(async () => {
+      const s = await backend.signInProgress(provider).catch(() => null) // unreachable for now: ask again
+      if (!s || s.waiting || step !== 'approve') return
+      end(s.status.loggedIn && !s.error ? '' : s.error || t('setup.signin.notApproved'))
+    }, APPROVE_POLL_MS)
+    return () => clearInterval(timer)
+  })
 
   async function finish() {
     step = 'verifying'
     error = ''
     try {
-      const st = await backend.submitLoginCode(code)
-      if (!elsewhere) chat.cli = st
-      step = 'idle'
-      code = ''
-      onsignedin?.()
+      await backend.submitLoginCode(provider, code)
+      end()
     } catch (e) {
-      error = clean(e)
-      step = 'idle' // the CLI ends the attempt after one code: a new one needs a new link
-      code = ''
+      end(clean(e)) // the CLI ends the attempt after one code: a new one needs a new link
     }
   }
 
   async function cancel() {
-    await backend.cancelSignIn().catch(() => {})
     step = 'idle'
     code = ''
+    await backend.cancelSignIn(provider).catch(() => {})
   }
 </script>
 
-<!-- Asking for the code, it takes the row, so the code fits. -->
-<div class="code-signin" class:wide={step === 'code' || step === 'verifying'}>
-  {#if step === 'code' || step === 'verifying'}
+<!-- Signing in, it takes the row, so the code fits. -->
+<div class="code-signin" class:wide={signing}>
+  {#if signing}
     {#if opened}
       <p class="opened">
         {t('setup.signin.opened')}
@@ -95,25 +106,34 @@
         <button class="btn small" onclick={openPage}><Icon name="external-link" size={13} />{t('setup.signin.openPage')}</button>
         <button class="link" onclick={() => chat.backend.copyText(url)}>{t('setup.signin.copyLink')}</button>
       </p>
-      <p class="hint">{t('setup.signin.pasteHint')}</p>
+      {#if step !== 'approve'}<p class="hint">{t('setup.signin.pasteHint')}</p>{/if}
     {/if}
-    <form class="row" onsubmit={e => { e.preventDefault(); void finish() }}>
-      <!-- svelte-ignore a11y_autofocus -->
-      <input
-        class="input"
-        bind:value={code}
-        placeholder={t('setup.signin.codePlaceholder')}
-        aria-label={t('setup.signin.codeLabel')}
-        autofocus
-        disabled={step === 'verifying'}
-        spellcheck="false"
-        autocomplete="off"
-      />
-      <button class="btn small primary" type="submit" disabled={!code.trim() || step === 'verifying'}>
-        {#if step === 'verifying'}<Icon name="loader" spin size={13} />{/if}{t('setup.signin.finish')}
-      </button>
-      <button class="btn small ghost" type="button" onclick={cancel} disabled={step === 'verifying'}>{t('common.cancel')}</button>
-    </form>
+    {#if step === 'approve'}
+      <div class="approve" role="status">
+        <span class="hint">{t(compare ? 'setup.signin.approveCode' : 'setup.signin.approve')}</span>
+        {#if compare}<code class="compare">{compare}</code>{/if}
+        <span class="hint"><Icon name="loader" spin size={13} />{t('setup.signin.waiting')}</span>
+      </div>
+      <button class="btn small ghost" type="button" onclick={cancel}>{t('common.cancel')}</button>
+    {:else}
+      <form class="row" onsubmit={e => { e.preventDefault(); void finish() }}>
+        <!-- svelte-ignore a11y_autofocus -->
+        <input
+          class="input"
+          bind:value={code}
+          placeholder={t('setup.signin.codePlaceholder')}
+          aria-label={t('setup.signin.codeLabel')}
+          autofocus
+          disabled={step === 'verifying'}
+          spellcheck="false"
+          autocomplete="off"
+        />
+        <button class="btn small primary" type="submit" disabled={!code.trim() || step === 'verifying'}>
+          {#if step === 'verifying'}<Icon name="loader" spin size={13} />{/if}{t('setup.signin.finish')}
+        </button>
+        <button class="btn small ghost" type="button" onclick={cancel} disabled={step === 'verifying'}>{t('common.cancel')}</button>
+      </form>
+    {/if}
   {:else}
     <button class="btn small" class:primary onclick={start} disabled={step === 'starting'}>
       {#if step === 'starting'}<Icon name="loader" spin size={13} />{:else}<Icon name="log-in" size={13} />{/if}{label}
@@ -146,6 +166,26 @@
     margin: 0;
     font-size: var(--text-xs);
     color: var(--text-muted);
+  }
+  .approve {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-2);
+    padding: var(--space-3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+  }
+  .approve .hint {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+  }
+  .compare {
+    font-family: var(--mono);
+    font-size: var(--text-lg);
+    letter-spacing: 0.08em;
+    user-select: all;
   }
   .row {
     display: flex;

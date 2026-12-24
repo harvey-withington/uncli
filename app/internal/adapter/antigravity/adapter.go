@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 
@@ -194,13 +195,20 @@ func ParseModels(out []byte) []core.ModelInfo {
 	return ms
 }
 
-// LoginCommand: the CLI signs in only in its own terminal interface, and
-// shares the sign-in with the Antigravity app through the OS keyring.
+// LoginCommand prints a link and takes the code its page shows on stdin
+// (1.6.1). The sign-in is kept in the OS keyring, shared with the
+// Antigravity app.
 func (a *Adapter) LoginCommand(bin string) core.Command {
-	return core.Command{Path: bin, Args: []string{a.stateArg()}, Env: childEnv(nil)}
+	return core.Command{Path: bin, Args: []string{a.stateArg(), "login", "--no-browser"}, Env: childEnv(nil)}
 }
 
-func (a *Adapter) LoginURL([]byte) (string, bool) { return "", false }
+// loginURLRE is the whole link: the line it's on has ended.
+var loginURLRE = regexp.MustCompile(`https://accounts\.google\.com/\S+[?&]\S+\s`)
+
+func (a *Adapter) LoginURL(out []byte) (string, bool) {
+	u := strings.TrimSpace(string(loginURLRE.Find(out)))
+	return u, u != ""
+}
 
 // The driver writes the turns and controls; these are for the core's
 // interface, which a DriverAdapter's session doesn't use.

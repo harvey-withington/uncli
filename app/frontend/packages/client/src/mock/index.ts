@@ -249,7 +249,7 @@ const MOCK_PROVIDERS: Provider[] = [
     },
   },
   {
-    id: 'antigravity', label: 'Antigravity CLI', name: 'Antigravity CLI', agent: 'Antigravity', account: 'Google', signIn: 'elsewhere',
+    id: 'antigravity', label: 'Antigravity CLI', name: 'Antigravity CLI', agent: 'Antigravity', account: 'Google', signIn: 'link',
     capabilities: {
       partialStreaming: true, resume: true, liveModelSwitch: false, interrupt: false, approvals: true, hookApprovals: true,
       attachments: [...FILES, ...RECORDINGS], usageReporting: true, thinkingEvents: false, slashPassthrough: false, hostTools: true, sharedTools: true, mcpSignIn: true, mcpOwnAuth: true,
@@ -384,7 +384,10 @@ export function mockBackend(opts: { cli?: Partial<CLIStatus>; signInFailed?: boo
   const providers: Provider[] = structuredClone(MOCK_PROVIDERS)
   if (new URLSearchParams(location.search).has('plugins')) providers.push(...structuredClone(MOCK_PLUGINS))
   const plugin = (id: string) => providers.find(p => p.id === id)?.plugin
-  let example: CLIStatus = { provider: 'example-cli', installed: false, version: '0.4.2', pinned: '0.4.2', custom: false, loggedIn: false }
+  // ?example=signedout: the plugin whose CLI signs in in a terminal, enabled and installed.
+  const exampleOut = new URLSearchParams(location.search).get('example') === 'signedout'
+  if (exampleOut && plugin('example-cli')) plugin('example-cli')!.enabled = true
+  let example: CLIStatus = { provider: 'example-cli', installed: exampleOut, version: '0.4.2', pinned: '0.4.2', custom: false, loggedIn: false }
   let grok: CLIStatus = { provider: 'grok', installed: true, version: '1.0.50', pinned: '1.0.50', custom: false, loggedIn: false }
   const statusOf = (id: string): CLIStatus => {
     if (id === 'antigravity') return agy
@@ -393,6 +396,19 @@ export function mockBackend(opts: { cli?: Partial<CLIStatus>; signInFailed?: boo
     return { ...cli, provider: 'claude' }
   }
   let h: Handlers | null = null
+  let approving = false // a sign-in waiting for its page to be approved
+  const signedIn = (id: string): CLIStatus => {
+    const model = (value: string, displayName: string) => [{ value, resolved: value, displayName, description: '', effortLevels: [] }]
+    if (id === 'antigravity') agy = { ...agy, loggedIn: true, models: agyModels }
+    else if (id === 'grok') grok = { ...grok, loggedIn: true, models: model('grok-4.7', 'grok-4.7') }
+    else if (id === 'example-cli') example = { ...example, loggedIn: true, models: model('example-large', 'Example Large') }
+    else {
+      cli = { ...cli, loggedIn: true }
+      h?.cliStatus(cli)
+    }
+    h?.providerStatus?.(statusOf(id))
+    return statusOf(id)
+  }
   const containers = mockContainers(c => h?.containersChanged?.(c))
   const remote = mockRemote({
     status: s => h?.remoteStatus?.(s),
@@ -544,17 +560,28 @@ export function mockBackend(opts: { cli?: Partial<CLIStatus>; signInFailed?: boo
       h?.cliStatus(cli)
       return cli
     },
-    async signIn() {
-      return { url: 'https://claude.com/cai/oauth/authorize?code=true&client_id=mock', signedIn: false, status: cli }
+    // Grok's is approved on its page, by itself; the others take a code back.
+    async signIn(id) {
+      const status = statusOf(id)
+      if (id === 'grok') {
+        approving = true
+        setTimeout(() => {
+          if (!approving) return
+          approving = false
+          signedIn(id)
+        }, 800)
+        return { url: 'https://accounts.x.ai/oauth2/device?user_code=ABCD-1234', code: 'ABCD-1234', approve: true, signedIn: false, status }
+      }
+      const url = id === 'antigravity' ? 'https://accounts.google.com/o/oauth2/auth?client_id=mock' : 'https://claude.com/cai/oauth/authorize?code=true&client_id=mock'
+      return { url, signedIn: false, status }
     },
-    async submitLoginCode(code) {
+    async submitLoginCode(id, code) {
       await new Promise(r => setTimeout(r, 300))
       if (code.trim() !== 'good-code') throw new Error('Invalid code. Please make sure the full code was copied.')
-      cli = { ...cli, loggedIn: true }
-      h?.cliStatus(cli)
-      return cli
+      return signedIn(id)
     },
-    async cancelSignIn() {},
+    async signInProgress(id) { return { waiting: approving, status: statusOf(id) } },
+    async cancelSignIn() { approving = false },
     async setCLIVersion(v) { cli = { ...cli, version: v || cli.pinned }; return cli },
     async cliChannels() { return { stable: '2.1.354', latest: '2.1.355' } },
     async providerStatus(id) { return statusOf(id) },
@@ -581,23 +608,9 @@ export function mockBackend(opts: { cli?: Partial<CLIStatus>; signInFailed?: boo
       return agy
     },
     async signInTerminal(id) {
-      if (id !== 'antigravity') return
-      setTimeout(() => {
-        agy = { ...agy, loggedIn: true, models: agyModels }
-        h?.providerStatus?.(agy)
-      }, 600)
+      if (id === 'example-cli') setTimeout(() => signedIn(id), 600)
     },
     async revealCLI() {},
-    async startDeviceSignIn(id) {
-      setTimeout(() => {
-        if (id === 'grok') {
-          grok = { ...grok, loggedIn: true, models: [{ value: 'grok-4.7', resolved: 'grok-4.7', displayName: 'grok-4.7', description: '', effortLevels: [] }] }
-          h?.providerStatus?.(grok)
-        }
-      }, 800)
-      return { url: 'https://accounts.x.ai/oauth2/device?user_code=ABCD-1234', code: 'ABCD-1234' }
-    },
-    async cancelDeviceSignIn() {},
     async enablePlugin(id, hash) {
       const p = plugin(id)
       if (!p || p.error) throw new Error(`no plugin ${id}`)

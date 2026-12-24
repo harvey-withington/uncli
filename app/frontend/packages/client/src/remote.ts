@@ -6,7 +6,7 @@
 // server's own screen is refused here, and the UI shows it disabled with
 // the reason (lib/remoteonly.ts).
 import { text } from './text.js'
-import type { AttachmentRef, Backend, CLIStatus, DeviceSignIn, Handlers, SignInStart, Upload } from './types.js'
+import type { AttachmentRef, Backend, CLIStatus, Handlers, SignInStart, SignInState, Upload } from './types.js'
 
 // RemoteOnlyError is a call that only the server's own window can make.
 export class RemoteOnlyError extends Error {
@@ -70,8 +70,6 @@ export function remoteBackend(tr: Transport): Backend {
     ? {
         installCLI: () => call<CLIStatus>('InstallCLI'),
         installProvider: (pid: string) => call<CLIStatus>('InstallProvider', pid),
-        startDeviceSignIn: (pid: string) => call<DeviceSignIn>('StartDeviceSignIn', pid),
-        cancelDeviceSignIn: (pid: string) => call<void>('CancelDeviceSignIn', pid),
       }
     : {}
 
@@ -85,12 +83,13 @@ export function remoteBackend(tr: Transport): Backend {
     cliChannels: () => call('CLIChannels'),
     providerChannels: pid => call('ProviderChannels', pid),
     installCLI: only('installCLI'),
-    // Signing the first provider's CLI in again, on the server (decision
-    // 0034). Its link isn't opened here: after an await, a browser takes
-    // that for a popup, so the sign-in offers it to click.
-    signIn: () => call<SignInStart>('SignIn'),
-    submitLoginCode: (code: string) => call<CLIStatus>('SubmitLoginCode', code),
-    cancelSignIn: () => call<void>('CancelSignIn'),
+    // Signing a provider's CLI in, on the server (decisions 0034, 0051).
+    // Its link isn't opened here: after an await, a browser takes that for
+    // a popup, so the sign-in offers it to click.
+    signIn: pid => call<SignInStart>('StartSignIn', pid),
+    submitLoginCode: (pid, code) => call<CLIStatus>('FinishSignIn', pid, code),
+    signInProgress: pid => call<SignInState>('SignInProgress', pid),
+    cancelSignIn: pid => call<void>('StopSignIn', pid),
     setCLIVersion: only('setCLIVersion'),
     installProvider: only('installProvider'),
     setProviderVersion: only('setProviderVersion'),
@@ -105,8 +104,6 @@ export function remoteBackend(tr: Transport): Backend {
     pluginReportURL: only('pluginReportURL'),
     signInTerminal: only('signInTerminal'),
     revealCLI: only('revealCLI'),
-    startDeviceSignIn: only('startDeviceSignIn'),
-    cancelDeviceSignIn: async () => {},
     pickFolder: only('pickFolder'),
     createSession: (p, d, m, c, prov, sh, o) => (o?.meta || o?.title || o?.folders?.length || o?.worktree || o?.ownCopy ? call('CreateSessionWith', p, d, m, c, prov, sh, o) : call('CreateSession', p, d, m, c, prov, sh)),
     setShares: (s, sh) => call('SetShares', s, sh),

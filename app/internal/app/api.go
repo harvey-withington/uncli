@@ -46,11 +46,13 @@ func (a *API) CLIStatus(fresh bool) CLIStatus { return a.svc.CLIStatus(a.ctx(), 
 
 func (a *API) InstallCLI() (CLIStatus, error) { return a.svc.InstallCLI(a.ctx()) }
 
-func (a *API) SubmitLoginCode(code string) (CLIStatus, error) {
-	return a.svc.SubmitLoginCode(a.ctx(), code)
+func (a *API) FinishSignIn(id, code string) (CLIStatus, error) {
+	return a.svc.FinishSignIn(a.ctx(), id, code)
 }
 
-func (a *API) CancelSignIn() { a.svc.CancelSignIn() }
+func (a *API) SignInProgress(id string) SignInState { return a.svc.SignInProgress(a.ctx(), id) }
+
+func (a *API) StopSignIn(id string) { a.svc.StopSignIn(id) }
 
 func (a *API) SetCLIVersion(version string) (CLIStatus, error) {
 	return a.svc.SetCLIVersion(a.ctx(), version)
@@ -79,8 +81,6 @@ func (a *API) ProviderChannels(id string) (map[string]string, error) {
 // SignInTerminal opens a provider's CLI in a terminal window to sign in
 // (for CLIs that sign in only there); UNCLI notices when it has.
 func (a *API) SignInTerminal(id string) error { return a.svc.SignInTerminal(a.ctx(), id) }
-
-func (a *API) CancelDeviceSignIn(id string) { a.svc.CancelDeviceSignIn(id) }
 
 // RevealCLI shows a provider's CLI binary in its folder.
 func (a *API) RevealCLI(id string) error { return a.svc.RevealCLI(a.ctx(), id) }

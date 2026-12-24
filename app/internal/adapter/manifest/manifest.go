@@ -30,7 +30,7 @@ type Manifest struct {
 	Account string `yaml:"account"` // the account it signs in with
 	// SignIn: elsewhere (its own interface, which UNCLI opens in a terminal
 	// window, or the provider's app) or device (a link and a code, approved
-	// on any device; status.login prints them).
+	// on any device; status.login prints them, or a link alone).
 	SignIn string `yaml:"signin"`
 	// Protocol: lines (the default: a line a turn, events by the rules below)
 	// or acp (the Agent Client Protocol; decision 0014).

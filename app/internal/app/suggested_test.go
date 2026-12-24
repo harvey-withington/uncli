@@ -111,7 +111,7 @@ func TestSignedInFromADevice(t *testing.T) {
 	n := &notes{}
 	svc.notifier = n
 	svc.SignedInFrom("TROPIX", CLIStatus{Provider: "claude", LoggedIn: true, Email: "you@example.com"})
-	if len(n.shown) != 1 || n.shown[0].Body != "TROPIX signed Claude Code in again on this PC, as you@example.com." {
+	if len(n.shown) != 1 || n.shown[0].Body != "TROPIX signed Claude Code in on this PC, as you@example.com." {
 		t.Errorf("notes = %+v", n.shown)
 	}
 }

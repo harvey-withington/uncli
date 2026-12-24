@@ -37,7 +37,7 @@ export function tabOf(section: string): SettingsTab | null {
 // The phone's Settings has the desktop's tabs, in the same order, less
 // those with nothing a phone may change (Approvals, Containers): General
 // (appearance, summaries, Smart Bookmark), Application (notifications,
-// updates), AI Providers (signing the PC's CLI in again) and Remote access
+// updates), AI Providers (signing the PC's CLIs in) and Remote access
 // (this device and its pairing).
 export const PHONE_TABS: SettingsTab[] = ['general', 'application', 'providers', 'remote']
 

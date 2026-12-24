@@ -371,7 +371,7 @@ var (
 )
 
 // DeviceSignIn finds the link and code a device sign-in printed, once it
-// has printed both.
+// has printed both; deviceCode: none is a link with no code to compare.
 func (a *Adapter) DeviceSignIn(out []byte) (url, code string, ok bool) {
 	if a.M.SignIn != "device" {
 		return "", "", false
@@ -380,6 +380,13 @@ func (a *Adapter) DeviceSignIn(out []byte) (url, code string, ok bool) {
 	ure, cre := defaultURLRE, defaultCodeRE
 	if a.M.Status.DeviceURL != "" {
 		ure = regexp.MustCompile(a.M.Status.DeviceURL)
+	}
+	if a.M.Status.DeviceCode == "none" {
+		at := ure.FindStringIndex(s)
+		if at == nil || at[1] == len(s) { // the rest of the link may be still to come
+			return "", "", false
+		}
+		return s[at[0]:at[1]], "", true
 	}
 	if a.M.Status.DeviceCode != "" {
 		cre = regexp.MustCompile(a.M.Status.DeviceCode)

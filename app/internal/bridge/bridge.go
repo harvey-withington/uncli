@@ -234,26 +234,15 @@ func Run(assets fs.FS, opts Options) error {
 	})
 }
 
-// SignIn starts the CLI's sign-in and opens its link in the user's default
-// browser (the CLI can't reliably do that without a terminal). The link is
-// returned too, so the UI can offer it again.
-func (a *App) SignIn() (app.SignInStart, error) {
-	start, err := a.svc.SignIn(a.ctx)
+// StartSignIn starts a provider's sign-in and opens its link in the user's
+// default browser (a CLI can't reliably do that without a terminal). The
+// link is returned too, so the UI can offer it again.
+func (a *App) StartSignIn(id string) (app.SignInStart, error) {
+	start, err := a.svc.StartSignIn(a.ctx, id, "")
 	if err == nil && start.URL != "" {
 		wruntime.BrowserOpenURL(a.ctx, start.URL)
 	}
 	return start, err
-}
-
-// StartDeviceSignIn starts a provider's device sign-in and opens its link
-// in the browser; the code is returned for the UI to show (it can be
-// approved on any device).
-func (a *App) StartDeviceSignIn(id string) (app.DeviceSignIn, error) {
-	d, err := a.svc.StartDeviceSignIn(a.ctx, id)
-	if err == nil && d.URL != "" {
-		wruntime.BrowserOpenURL(a.ctx, d.URL)
-	}
-	return d, err
 }
 
 func (a *App) PickFolder(title string) (string, error) {

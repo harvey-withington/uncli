@@ -3,7 +3,7 @@
   import { useChat } from '../lib/chatcontext'
   import { bytes } from '../lib/format'
   import { t } from '../lib/i18n.svelte'
-  import { atServer } from '../lib/remoteonly'
+  import CodeSignIn from './CodeSignIn.svelte'
   import Icon from './Icon.svelte'
 
   // First run: download UNCLI's own copy of the first provider's CLI, then
@@ -18,13 +18,10 @@
   const app = useChat()
   // This UNCLI's first provider's names, not the page's: a host's page may
   // show chats on more than one.
-  const names = $derived(namesOf(providerOf(app.boot)))
+  const provider = $derived(providerOf(app.boot))
+  const names = $derived(namesOf(provider))
   let installing = $state(false)
-  // Sign-in: the CLI prints a link (opened in the browser for you) and
-  // waits for the code the page shows after signing in.
-  let signin = $state<'idle' | 'starting' | 'code' | 'verifying'>('idle')
-  let url = $state('')
-  let code = $state('')
+  let signingIn = $state(false)
   let error = $state('')
 
   const installed = $derived(!!app.cli?.installed)
@@ -41,53 +38,6 @@
     } finally {
       installing = false
     }
-  }
-
-  async function signIn() {
-    signin = 'starting'
-    error = ''
-    try {
-      const start = await app.backend.signIn()
-      if (start.signedIn) {
-        app.cli = start.status
-        signin = 'idle'
-        return
-      }
-      url = start.url ?? ''
-      signin = 'code'
-    } catch (e) {
-      error = clean(e)
-      signin = 'idle'
-    }
-  }
-
-  // The app's window opens the sign-in link itself; a host's page can't
-  // after waiting for the server (the browser takes that for a popup), so
-  // it offers a button. The host's openLink sees it first (a desktop app
-  // opens it in the user's browser, not its webview).
-  const opened = $derived(atServer(app.backend))
-  function openPage() {
-    if (!app.openLink?.(url)) void app.backend.openURL(url)
-  }
-
-  async function submit() {
-    if (!code.trim()) return
-    signin = 'verifying'
-    error = ''
-    try {
-      app.cli = await app.backend.submitLoginCode(code)
-    } catch (e) {
-      error = clean(e)
-      // The CLI ends the attempt after one code; trying again needs a new link.
-      signin = 'idle'
-      code = ''
-    }
-  }
-
-  async function cancel() {
-    await app.backend.cancelSignIn().catch(() => {})
-    signin = 'idle'
-    code = ''
   }
 
   async function recheck() {
@@ -132,45 +82,10 @@
           <h2>{t('setup.signin.title', names)}</h2>
           <p>{t('setup.signin.body', names)}</p>
           {#if installed}
-            {#if signin === 'code' || signin === 'verifying'}
-              {#if opened}
-                <p class="opened">
-                  {t('setup.signin.opened')}
-                  <button class="link" onclick={openPage}>{t('setup.signin.openAgain')}</button>
-                  ·
-                  <button class="link" onclick={() => app.backend.copyText(url)}>{t('setup.signin.copyLink')}</button>
-                </p>
-              {:else}
-                <p class="opened">
-                  <button class="btn primary" onclick={openPage}><Icon name="external-link" size={14} />{t('setup.signin.openPage')}</button>
-                  <button class="link" onclick={() => app.backend.copyText(url)}>{t('setup.signin.copyLink')}</button>
-                </p>
-              {/if}
-              <form class="row" onsubmit={e => { e.preventDefault(); submit() }}>
-                <!-- svelte-ignore a11y_autofocus -->
-                <input
-                  class="input code"
-                  bind:value={code}
-                  placeholder={t('setup.signin.codePlaceholder')}
-                  aria-label={t('setup.signin.codeLabel')}
-                  autofocus
-                  disabled={signin === 'verifying'}
-                  spellcheck="false"
-                  autocomplete="off"
-                />
-                <button class="btn primary" type="submit" disabled={!code.trim() || signin === 'verifying'}>
-                  {#if signin === 'verifying'}<Icon name="loader" spin size={14} />{/if}{t('setup.signin.finish')}
-                </button>
-                <button class="btn ghost" type="button" onclick={cancel} disabled={signin === 'verifying'}>{t('common.cancel')}</button>
-              </form>
-            {:else}
-              <div class="row">
-                <button class="btn primary" onclick={signIn} disabled={signin === 'starting'}>
-                  {#if signin === 'starting'}<Icon name="loader" spin size={14} />{t('setup.signin.starting')}{:else}<Icon name="log-in" size={14} />{t('setup.signin.button')}{/if}
-                </button>
-                <button class="btn ghost" onclick={recheck}>{t('setup.signin.recheck')}</button>
-              </div>
-            {/if}
+            <div class="row">
+              <CodeSignIn provider={provider?.id ?? ''} label={t('setup.signin.button')} primary bind:active={signingIn} />
+              {#if !signingIn}<button class="btn small ghost" onclick={recheck}>{t('setup.signin.recheck')}</button>{/if}
+            </div>
           {/if}
         </div>
       </li>
@@ -278,20 +193,6 @@
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-2);
-  }
-  .link {
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--accent);
-    font-size: inherit;
-    text-decoration: underline;
-    text-underline-offset: 2px;
-  }
-  .code {
-    flex: 1 1 12em; /* wraps the buttons below it when narrow */
-    min-width: 0;
-    font-family: var(--mono);
   }
   .progress {
     height: 6px;

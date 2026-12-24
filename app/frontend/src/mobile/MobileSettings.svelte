@@ -9,8 +9,6 @@
   import type { Snippet } from 'svelte'
   import { useShell } from '@goodegg/uncli-chat/lib/shell.svelte'
   import { PHONE_TABS, loadSettingsTab, nextTab, saveSettingsTab, type SettingsTab } from '../lib/settings'
-  import { providerOf } from '@goodegg/uncli-chat/lib/api'
-  import { useApp } from '../lib/context'
 
   const shell = useShell()
 
@@ -18,7 +16,7 @@
   // along the top: General (its look, summaries and Smart Bookmark, the
   // PC's preferences it may change), Application (what it's told about:
   // notifications, from the slot; the PC's updates, decision 0025), AI
-  // Providers (the PC's CLI sign-in: Sign in again, decision 0034) and
+  // Providers (signing the PC's CLIs in, decision 0051) and
   // Remote access (this device and the server it's paired with, its
   // nickname, and Forget this device, which drops its token here; the
   // server keeps it listed until it's revoked there). The server's
@@ -37,11 +35,7 @@
 
   let { server, nickname, onrename, deviceName, version, onforget, onclose, notifications }: Props = $props()
 
-  const app = useApp()
-  // AI Providers only when the PC's CLI signs in by link, which the phone can do.
-  const shown = (link: boolean) => PHONE_TABS.filter(k => k !== 'providers' || link)
-  const tabs = $derived(shown(providerOf(app.boot)?.signIn === 'link'))
-  let tab = $state<SettingsTab>(loadSettingsTab(shown(providerOf(app.boot)?.signIn === 'link')))
+  let tab = $state<SettingsTab>(loadSettingsTab(PHONE_TABS))
   let panel: HTMLElement | undefined = $state()
 
   function choose(next: SettingsTab) {
@@ -52,7 +46,7 @@
 
   // ← / → / Home / End move between the tabs (one tab stop).
   function onkeydown(e: KeyboardEvent) {
-    const next = nextTab(tabs, tab, e.key, true)
+    const next = nextTab(PHONE_TABS, tab, e.key, true)
     if (!next) return
     e.preventDefault()
     choose(next)
@@ -67,7 +61,7 @@
 
 <Modal title={t('mobile.settings')} width={480} {onclose}>
   <div class="tabs" role="tablist" aria-label={t('settings.tabs')} tabindex="-1" {onkeydown}>
-    {#each tabs as k (k)}
+    {#each PHONE_TABS as k (k)}
       <button
         role="tab"
         data-tab={k}

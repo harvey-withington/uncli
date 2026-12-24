@@ -40,14 +40,8 @@ type feature struct {
 
 var features = []feature{
 	{"sign in inside UNCLI", func(_ world, p app.Provider) bool { return p.SignIn == "link" || p.SignIn == "device" }},
-	{"sign in from the phone", func(w world, p app.Provider) bool {
-		switch p.SignIn {
-		case "link": // SignIn takes no provider: it's the first one's
-			return slices.Contains(remote.RPCMethods(), "SignIn") && p.ID == w.svc.Providers()[0].ID
-		case "device":
-			return slices.Contains(remote.RPCMethods(), "StartDeviceSignIn")
-		}
-		return false
+	{"sign in from the phone", func(_ world, p app.Provider) bool {
+		return (p.SignIn == "link" || p.SignIn == "device") && slices.Contains(remote.RPCMethods(), "StartSignIn")
 	}},
 	{"choose a model before the first chat", func(w world, p app.Provider) bool {
 		if m := w.manifests[p.ID]; m != nil {

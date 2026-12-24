@@ -323,7 +323,7 @@ func (s *Service) SignedInFrom(device string, st CLIStatus) {
 		as = ", as " + st.Email
 	}
 	s.showNote(notify.Note{Key: "signin-" + st.Provider, Title: name + " signed in",
-		Body: fmt.Sprintf("%s signed %s in again on this PC%s.", device, name, as)})
+		Body: fmt.Sprintf("%s signed %s in on this PC%s.", device, name, as)})
 }
 
 func (s *Service) showNote(n notify.Note) {

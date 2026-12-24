@@ -252,19 +252,46 @@ describe('the phone app', () => {
     await screen.findByRole('list', { name: 'Sessions' })
     await fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
     await fireEvent.click(screen.getByRole('tab', { name: 'AI Providers' }))
-    const section = within(document.getElementById('settings-signin') as HTMLElement)
+    const section = within(document.getElementById('settings-signin-claude') as HTMLElement)
     expect(section.getByRole('heading', { name: 'Claude Code on the PC' })).toBeInTheDocument()
     expect(section.getByText(/Signed in as you@example\.com/)).toBeInTheDocument()
 
     await fireEvent.click(section.getByRole('button', { name: 'Sign in again' }))
-    expect(signIn).toHaveBeenCalled()
+    expect(signIn).toHaveBeenCalledWith('claude')
     // Nothing was opened for the phone: it offers the page, then takes the code.
     expect(section.queryByText('Sign-in opened in your browser.')).toBeNull()
     await fireEvent.click(await section.findByRole('button', { name: 'Open the sign-in page' }))
     expect(open).toHaveBeenCalled()
     await fireEvent.input(section.getByRole('textbox', { name: 'Code from the sign-in page' }), { target: { value: 'good-code' } })
     await fireEvent.click(section.getByRole('button', { name: 'Finish sign-in' }))
-    await waitFor(() => expect(finish).toHaveBeenCalledWith('good-code'))
+    await waitFor(() => expect(finish).toHaveBeenCalledWith('claude', 'good-code'))
+  })
+
+  it('signs in every CLI the PC has, and says where for one that only signs in in a terminal (decision 0051)', async () => {
+    history.replaceState(null, '', '/?plugins&example=signedout')
+    const backend = phoneBackend()
+    const signIn = vi.spyOn(backend, 'signIn')
+    const open = vi.spyOn(backend, 'openURL')
+    render(MobileApp, { props: { backend } })
+    await screen.findByRole('list', { name: 'Sessions' })
+    await fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
+    await fireEvent.click(screen.getByRole('tab', { name: 'AI Providers' }))
+    expect(within(await screen.findByRole('region', { name: 'Antigravity CLI on the PC' })).getByRole('button', { name: 'Sign in again' })).toBeInTheDocument()
+
+    const grok = within(await screen.findByRole('region', { name: 'Grok Build on the PC' }))
+    await fireEvent.click(grok.getByRole('button', { name: 'Sign in' }))
+    expect(signIn).toHaveBeenCalledWith('grok')
+    expect(await grok.findByText('ABCD-1234')).toBeInTheDocument()
+    await fireEvent.click(grok.getByRole('button', { name: 'Open the sign-in page' }))
+    expect(open).toHaveBeenCalled()
+    // Approved there: it says so by itself.
+    expect(await grok.findByText('Signed in with your Grok account.', {}, { timeout: 3000 })).toBeInTheDocument()
+    await waitFor(() => expect(grok.queryByText('ABCD-1234')).toBeNull(), { timeout: 4000 })
+
+    const example = within(screen.getByRole('region', { name: 'Example CLI on the PC' }))
+    expect(example.getByText(/signs in only in a terminal, so sign in at the PC/)).toBeInTheDocument()
+    expect(example.queryByRole('button')).toBeNull()
+    history.replaceState(null, '', '/')
   })
 
   it('shows the PC\u2019s nickname instead of its address once one is set', async () => {

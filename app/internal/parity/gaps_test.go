@@ -51,13 +51,11 @@ var seenToAsk = map[string]string{
 // adds an entry here isn't done (the conventions skill).
 var gaps = map[string][]gap{
 	"sign in inside UNCLI": {
-		{todo, "its help has login --no-browser, which prints a link and takes the code back", []string{"antigravity"}},
-		{todo, "NO_BROWSER=true prints a link and asks for the code", []string{"gemini"}},
-		{unchecked, "signs in in a terminal; whether it can print a link instead", []string{"cline", "cursor", "goose", "kilo", "opencode", "qwen-code"}},
+		{todo, "NO_BROWSER=true prints a link and asks for the code, but only in a terminal (0.73.0 exits 41 without one): UNCLI needs a pseudo-terminal for it", []string{"gemini"}},
+		{todo, "its sign-in asks for a model provider and its API key: UNCLI needs a form for it", []string{"cline", "goose", "kilo", "opencode", "qwen-code"}},
 	},
 	"sign in from the phone": {
-		{todo, "UNCLI can sign these in with a code; a paired device isn't allowed to start it (decision 0034)", []string{"codex", "copilot", "grok"}},
-		{todo, "needs signing in inside UNCLI first", but(others, "codex", "copilot", "grok")},
+		{todo, "needs signing in inside UNCLI first", []string{"cline", "gemini", "goose", "kilo", "opencode", "qwen-code"}},
 	},
 	"choose a model before the first chat": {
 		{unchecked, "listed once a conversation has started; whether a command lists them", but(plugins, "gemini", "grok")},

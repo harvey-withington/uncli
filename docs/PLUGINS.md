@@ -143,8 +143,11 @@ turn:
 ### status and models
 
 `signin: device` runs `status.login` hidden and shows the link and code it
-prints (Settings → AI Providers → Sign in); the code can be approved on any
-device. `status.args` runs the CLI to check its sign-in. `status.login` is how to
+prints (Settings → AI Providers → Sign in, here or on a paired phone); it can
+be approved on any device. `status.deviceUrl` and `status.deviceCode` are
+patterns for the two; a CLI that prints a link with no code to compare says
+`deviceCode: none`. The command must run without a terminal, and not open a
+browser itself: UNCLI does. `status.args` runs the CLI to check its sign-in. `status.login` is how to
 start it for the user to sign in: UNCLI opens it in a terminal window
 (Settings → AI Providers → Sign in in a terminal) and notices when the
 sign-in lands. It's signed in when the

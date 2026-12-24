@@ -34,9 +34,14 @@
   let busy = $state(false)
   let checking = $state(false)
   let opened = $state(false) // the CLI's sign-in is open in a terminal window
-  let device = $state<{ url: string; code: string } | null>(null) // a device sign-in waiting for approval
-  let starting = $state(false)
   const pinned = $derived(status?.pinned ?? '')
+  // Signs in only in a terminal window of its own, not by link from here.
+  const terminal = $derived(provider.signIn !== 'link' && provider.signIn !== 'device')
+  const accountLine = $derived.by(() => {
+    if (status?.email) return t('settings.signedIn', { email: status.email, plan: status.subscription ?? '' })
+    if (status?.loggedIn) return t(provider.signIn === 'device' ? 'settings.deviceSignedIn' : 'settings.signedInElsewhere', names)
+    return t(terminal ? 'settings.signInElsewhere' : provider.signIn === 'device' ? 'settings.deviceSignIn' : 'settings.notSignedIn', names)
+  })
   const isPinned = $derived(!version || version === pinned)
   const containers = $derived(app.boot?.platform === 'windows' && first ? app.containers : null)
   // A sign-in runs inside a built container, and not one being built: a
@@ -132,25 +137,6 @@
     })
   }
 
-  async function deviceSignIn() {
-    starting = true
-    await run(async () => {
-      const d = await app.backend.startDeviceSignIn(provider.id)
-      device = d.code ? d : null
-    })
-    starting = false
-  }
-
-  async function cancelDevice() {
-    device = null
-    await run(() => app.backend.cancelDeviceSignIn(provider.id))
-  }
-
-  // Signed in: the code has done its job.
-  $effect(() => {
-    if (status?.loggedIn) device = null
-  })
-
   async function check() {
     checking = true
     await run(async () => update(await app.backend.providerStatus(provider.id, true)))
@@ -216,63 +202,34 @@
 
     <div id={sid('account')} class="part">
       <h4>{t('settings.account')}</h4>
-      {#if provider.signIn === 'device'}
-        <p class="muted">
-          {#if status?.loggedIn}<Icon name="check" size={14} />{/if}
-          {t(status?.loggedIn ? 'settings.deviceSignedIn' : 'settings.deviceSignIn', names)}
-        </p>
-        {#if device}
-          <div class="device" role="status">
-            <span class="muted small">{t('settings.deviceApprove', names)}</span>
-            <code class="code">{device.code}</code>
-            <span class="muted small"><Icon name="loader" spin size={13} />{t('settings.deviceWaiting')}</span>
-          </div>
-        {/if}
-        <div class="buttons">
-          {#if !status?.loggedIn && !device}
-            <button class="btn small primary" onclick={deviceSignIn} disabled={starting}>
-              {#if starting}<Icon name="loader" spin size={13} />{:else}<Icon name="log-in" size={13} />{/if}{t('settings.deviceStart')}
-            </button>
-          {/if}
-          {#if device}
-            <button class="btn small" onclick={() => device && app.backend.openURL(device.url)}><Icon name="external-link" size={13} />{t('settings.deviceOpen')}</button>
-            <button class="btn small ghost" onclick={cancelDevice}>{t('common.cancel')}</button>
-          {/if}
-          <button class="btn small" onclick={check} disabled={checking}>
-            {#if checking}<Icon name="loader" spin size={13} />{/if}{t('settings.checkAgain')}
-          </button>
-        </div>
-      {:else if provider.signIn === 'elsewhere'}
-        <p class="muted">
-          {#if status?.loggedIn}<Icon name="check" size={14} />{/if}
-          {t(status?.loggedIn ? 'settings.signedInElsewhere' : 'settings.signInElsewhere', names)}
-        </p>
-        {#if status?.error}<p class="note">{status.error}</p>{/if}
-        {#if opened && !status?.loggedIn}
-          <p class="muted" role="status"><Icon name="loader" spin size={14} />{t('settings.signInOpened', names)}</p>
-        {/if}
-        {#if status?.loggedIn}<p class="muted small">{t('settings.signInElsewhereAgain', names)}</p>{/if}
-        <div class="buttons">
-          <!-- Always there: a CLI can seem signed in and still be refused. -->
+      <p class="muted">
+        {#if status?.loggedIn}<Icon name="check" size={14} />{/if}
+        {accountLine}
+      </p>
+      {#if status?.error}<p class="note">{status.error}</p>{/if}
+      {#if opened && !status?.loggedIn}
+        <p class="muted" role="status"><Icon name="loader" spin size={14} />{t('settings.signInOpened', names)}</p>
+      {/if}
+      <!-- Signing in is always there: a CLI can seem signed in and still be
+           refused, since it checks only that a sign-in is saved. -->
+      {#if status?.loggedIn}
+        <p class="muted small">{t(terminal ? 'settings.signInElsewhereAgain' : 'settings.signInAgain.hint', names)}</p>
+      {/if}
+      <div class="buttons">
+        {#if terminal}
           <button class="btn small" class:primary={!opened && !status?.loggedIn} onclick={signInTerminal}>
             <Icon name="terminal" size={13} />{t(status?.loggedIn ? 'settings.signInAgain.link' : opened ? 'settings.signInAgain' : 'settings.signInTerminal')}
           </button>
-          <button class="btn small" onclick={check} disabled={checking}>
-            {#if checking}<Icon name="loader" spin size={13} />{/if}{t('settings.checkAgain')}
-          </button>
-          <button class="btn small ghost" onclick={() => run(() => app.backend.revealCLI(provider.id))}>
-            <Icon name="folder-open" size={13} />{t('settings.showCLI', names)}
-          </button>
-        </div>
-      {:else}
-        <p class="muted">{status?.email ? t('settings.signedIn', { email: status.email, plan: status.subscription ?? '' }) : t('settings.notSignedIn', names)}</p>
-        {#if first && provider.signIn === 'link'}
-          <!-- A sign-in can look fine here and still fail: the CLI checks
-               only that one is saved, not that it still works. -->
-          <p class="muted small">{t('settings.signInAgain.hint', names)}</p>
-          <CodeSignIn label={t(status?.loggedIn ? 'settings.signInAgain.link' : 'setup.signin.button')} primary={!status?.loggedIn} />
+        {:else}
+          <CodeSignIn provider={provider.id} label={t(status?.loggedIn ? 'settings.signInAgain.link' : 'setup.signin.button')} primary={!status?.loggedIn} />
         {/if}
-      {/if}
+        <button class="btn small" onclick={check} disabled={checking}>
+          {#if checking}<Icon name="loader" spin size={13} />{/if}{t('settings.checkAgain')}
+        </button>
+        <button class="btn small ghost" onclick={() => run(() => app.backend.revealCLI(provider.id))}>
+          <Icon name="folder-open" size={13} />{t('settings.showCLI', names)}
+        </button>
+      </div>
     </div>
   {/if}
 
@@ -328,26 +285,6 @@
   h4 {
     margin: 0 0 var(--space-1);
     font-size: var(--text-md);
-  }
-  .device {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: var(--space-1);
-    margin: 0 0 var(--space-3);
-    padding: var(--space-3);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-  }
-  .device .muted {
-    margin: 0;
-  }
-  .code {
-    font-family: var(--mono);
-    font-size: var(--text-lg);
-    font-weight: 600;
-    letter-spacing: 0.08em;
-    user-select: all;
   }
   .buttons {
     display: flex;

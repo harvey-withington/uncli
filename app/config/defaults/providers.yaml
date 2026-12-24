@@ -6,8 +6,9 @@
 #   agent: who acts in a session ("{agent} prompts you before…")
 #   account: the account it signs in with ("Sign in to {account}")
 #   signin:  link (UNCLI opens the CLI's sign-in link and takes the code
-#            back) or elsewhere (the provider's own app or terminal, whose
-#            sign-in the CLI shares)
+#            back), device (its link is approved, on any device) or
+#            elsewhere (the provider's own app or terminal, whose sign-in
+#            the CLI shares)
 providers:
   - id: claude
     name: Claude Code
@@ -18,4 +19,4 @@ providers:
     name: Antigravity CLI
     agent: Antigravity
     account: Google
-    signin: elsewhere
+    signin: link

@@ -67,11 +67,11 @@ func TestGrokAsAPlugin(t *testing.T) {
 	}
 
 	// A device sign-in shows its link and code (left unapproved).
-	d, err := svc.StartDeviceSignIn(ctx, "grok")
+	d, err := svc.StartSignIn(ctx, "grok", "")
 	if err != nil || !strings.HasPrefix(d.URL, "https://accounts.x.ai/") || len(d.Code) != 9 {
 		t.Fatalf("device sign-in = %+v, %v", d, err)
 	}
-	svc.CancelDeviceSignIn("grok")
+	svc.StopSignIn("grok")
 
 	// Signed in with the sign-in made beforehand.
 	b, err := os.ReadFile(auth)

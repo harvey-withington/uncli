@@ -173,25 +173,26 @@ describe('httpBackend', () => {
     const fetch = vi.fn(async (_url: string, init: RequestInit) => {
       const { method } = JSON.parse(init.body as string)
       methods.push(method)
-      return reply({ jsonrpc: '2.0', id: 1, result: method === 'SignIn' ? { url: 'https://claude.ai/oauth?x=1', signedIn: false, status: {} } : {} })
+      return reply({ jsonrpc: '2.0', id: 1, result: method === 'StartSignIn' ? { url: 'https://claude.ai/oauth?x=1', signedIn: false, status: {} } : {} })
     })
     const opened = vi.spyOn(window, 'open').mockReturnValue(null)
     const host = httpBackend({ base: '/uncli', token: () => null, setup: true, fetch: fetch as never })
     await host.installCLI()
-    await host.signIn()
-    await host.submitLoginCode('abc')
-    expect(methods).toEqual(['InstallCLI', 'SignIn', 'SubmitLoginCode'])
+    await host.signIn('grok')
+    await host.submitLoginCode('grok', 'abc')
+    expect(methods).toEqual(['InstallCLI', 'StartSignIn', 'FinishSignIn'])
     // Opened after an await, a browser would block it as a popup.
     expect(opened).not.toHaveBeenCalled()
     opened.mockRestore()
-    // A phone can't install a CLI, but can sign the PC's in again (decision 0034).
+    // A phone can't install a CLI, but can sign any of the PC's in (decision 0051).
     const phone = httpBackend({ base: '', token: () => 'tok', fetch: fetch as never })
     await expect(phone.installCLI()).rejects.toBeInstanceOf(RemoteOnlyError)
     methods.length = 0
-    await phone.signIn()
-    await phone.submitLoginCode('abc')
-    await phone.cancelSignIn()
-    expect(methods).toEqual(['SignIn', 'SubmitLoginCode', 'CancelSignIn'])
+    await phone.signIn('grok')
+    await phone.submitLoginCode('grok', 'abc')
+    await phone.signInProgress('grok')
+    await phone.cancelSignIn('grok')
+    expect(methods).toEqual(['StartSignIn', 'FinishSignIn', 'SignInProgress', 'StopSignIn'])
   })
 
   it('refuses what only works at the server', async () => {

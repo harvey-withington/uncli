@@ -43,8 +43,11 @@ var rpcMethods = []string{
 	// The containers a project suggests: imported and built here, said so
 	// on this PC (decision 0033).
 	"SuggestedContainers", "ImportContainer", "BuildContainer",
-	// Signing the first provider's CLI in again, by link and code, when its
-	// sign-in expires away from the PC; said so on this PC (decision 0034).
+	// Signing any provider's CLI in, by link and code, when its sign-in
+	// expires away from the PC; said so on this PC (decisions 0034, 0051).
+	"StartSignIn", "FinishSignIn", "SignInProgress", "StopSignIn",
+	// The same for the first provider only, as a UNCLI before 0051 paired
+	// with this one asks for it.
 	"SignIn", "SubmitLoginCode", "CancelSignIn",
 	// Sessions.
 	"CreateSession", "CreateSessionWith", "GitRepo", "Pages", "Send", "SendWith", "Queue", "Unqueue", "SendQueued", "Interrupt", "Restart", "Focus", "Rename", "Delete", "DeleteWith",
@@ -97,29 +100,26 @@ func EmbeddedMethods() []string {
 
 // setupMethods install the CLIs and sign in to them, for a host's own
 // UNCLI. Not SignInTerminal: it opens a terminal on the server's screen.
-var setupMethods = []string{"InstallCLI", "InstallProvider", "SignIn", "SubmitLoginCode", "CancelSignIn",
-	"StartDeviceSignIn", "CancelDeviceSignIn"}
+var setupMethods = []string{"InstallCLI", "InstallProvider", "StartSignIn", "FinishSignIn", "SignInProgress", "StopSignIn"}
 
-// SignIn starts the first provider's sign-in. The page opens the link in
-// its user's browser; the CLI waits for the code past this request.
-func (c *client) SignIn() (app.SignInStart, error) { return c.svc.SignIn(context.Background()) }
+// StartSignIn starts a provider's sign-in. The page opens the link in its
+// user's browser; the CLI waits for the code, or for the link to be
+// approved, past this request. When a paired device signs a CLI in, this PC
+// says who did, and as which account (decision 0034): a sign-in to another
+// account would send the sessions there.
+func (c *client) StartSignIn(id string) (app.SignInStart, error) {
+	return c.svc.StartSignIn(context.Background(), id, c.device.Name)
+}
 
-// SubmitLoginCode finishes the sign-in with the code the page showed. From
-// a paired device, this PC says who signed its CLI in, and as which
-// account (decision 0034): a sign-in to another account would send the
-// sessions there.
+// SignIn, SubmitLoginCode and CancelSignIn sign in the first provider, for
+// an older UNCLI paired with this one.
+func (c *client) SignIn() (app.SignInStart, error) { return c.StartSignIn("") }
+
 func (c *client) SubmitLoginCode(code string) (app.CLIStatus, error) {
-	st, err := c.svc.SubmitLoginCode(context.Background(), code)
-	if err == nil && st.LoggedIn && c.device.Name != "" {
-		c.svc.SignedInFrom(c.device.Name, st)
-	}
-	return st, err
+	return c.svc.FinishSignIn(context.Background(), "", code)
 }
 
-// StartDeviceSignIn starts a provider's device sign-in, as SignIn does.
-func (c *client) StartDeviceSignIn(id string) (app.DeviceSignIn, error) {
-	return c.svc.StartDeviceSignIn(context.Background(), id)
-}
+func (c *client) CancelSignIn() { c.svc.StopSignIn("") }
 
 var rpcNames = func() map[string]bool {
 	m := map[string]bool{}

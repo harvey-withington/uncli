@@ -19,13 +19,13 @@ var pinnedMethods = []string{
 	"AnswerApproval", "AnswerAsk", "AnswerElicitation", "ApplyFolderTemplate", "Archive", "ArtifactFiles", "ArtifactLink",
 	"Bootstrap", "BuildContainer", "CLIChannels", "CLIStatus", "CallViewTool", "CancelSignIn", "CheckForUpdates", "Commands", "Containers",
 	"CreateSession", "CreateSessionWith", "Delete", "DeleteSafeEntry", "DeleteWith", "Editors", "ExplainCommand", "ExplainPage", "ExplainSize",
-	"Focus", "FolderTemplate", "GitRepo", "HasDecisionKey", "ImportContainer", "ImportTranscript", "InstallUpdate", "Interrupt", "KnownTools",
+	"FinishSignIn", "Focus", "FolderTemplate", "GitRepo", "HasDecisionKey", "ImportContainer", "ImportTranscript", "InstallUpdate", "Interrupt", "KnownTools",
 	"ListFolder", "MCPCallback", "MCPCancel", "MCPReconnect", "MCPSignIn",
 	"MCPSignOut", "MCPToggle", "MakeFolder", "MarkSafe", "MoveSafeEntry", "PageChanges", "Pages", "Pinned",
 	"PreviewClasses", "ProviderChannels", "ProviderStatus", "PushKey", "PushState", "PushSubscribe", "PushUnsubscribe", "Queue", "ReadArtifact", "ReadView",
 	"Rename", "Restart", "SafeList", "Search", "Send", "SendQueued", "SendWith", "SessionAllowlist", "SetAutoSummary", "SetBookmark",
 	"SetMode", "SetModel", "SetPinned", "SetPushNotifications", "SetResumeCutOff", "SetSafeEntry", "SetSafeLabel",
-	"SetShares", "SetSmartBookmark", "SetSortOrder", "SetUnattended", "SetViewContext", "SignIn", "SubmitLoginCode", "SuggestedContainers", "SummarisePage", "Teach", "TestPush",
+	"SetShares", "SetSmartBookmark", "SetSortOrder", "SetUnattended", "SetViewContext", "SignIn", "SignInProgress", "StartSignIn", "StopSignIn", "SubmitLoginCode", "SuggestedContainers", "SummarisePage", "Teach", "TestPush",
 	"ToggleModifier", "Transcripts", "Unqueue", "UpdateStatus", "UploadLink", "Usage", "UsageReport",
 	"WatchFiles", "WatchRead",
 }
@@ -44,7 +44,7 @@ func TestRPCMethods(t *testing.T) {
 	for _, m := range []string{"OpenFolder", "OpenFile", "OpenPath", "RevealFile", "RevealCLI",
 		"SetPreferences", "SetDecisionKey", "TestDecisionModel", "TestNotification",
 		"InstallCLI", "InstallProvider", "SetCLIVersion", "SetProviderVersion",
-		"SignInTerminal", "CancelDeviceSignIn", "EnablePlugin", "DisablePlugin",
+		"SignInTerminal", "EnablePlugin", "DisablePlugin",
 		"InstallWSL", "StopContainers", "SaveContainer", "RemoveContainer",
 		"RemoveContainerConfig", "StartContainerSignIn", "SignOutContainers", "Theme",
 		"ArtifactPath", "ClipboardFiles", "DescribePaths", "DescribeAttachments"} {
@@ -64,7 +64,7 @@ func TestEmbeddedMethods(t *testing.T) {
 			t.Errorf("%s is offered but the client has no such method", m)
 		}
 	}
-	for _, m := range []string{"InstallCLI", "SignIn", "SubmitLoginCode", "StartDeviceSignIn", "Send", "AnswerApproval"} {
+	for _, m := range []string{"InstallCLI", "StartSignIn", "FinishSignIn", "SignInProgress", "StopSignIn", "Send", "AnswerApproval"} {
 		if !slices.Contains(got, m) {
 			t.Errorf("a host's page can't call %s", m)
 		}
@@ -74,10 +74,10 @@ func TestEmbeddedMethods(t *testing.T) {
 			t.Errorf("%s must not be offered to a host's page", m)
 		}
 	}
-	// Devices still can't install the CLIs or sign in the others; they can
-	// sign the first in again by link and code (decision 0034).
+	// Devices still can't install the CLIs; they can sign any in (decision
+	// 0051).
 	for _, m := range setupMethods {
-		again := m == "SignIn" || m == "SubmitLoginCode" || m == "CancelSignIn"
+		again := !strings.HasPrefix(m, "Install")
 		if rpcNames[m] != again {
 			t.Errorf("%s reachable from a device: %v, want %v", m, rpcNames[m], again)
 		}

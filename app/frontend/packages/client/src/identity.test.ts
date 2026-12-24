@@ -8,10 +8,10 @@ const SERVER = 'deviant.tail2ebd58.ts.net:9871'
 // Every method that doesn't take a session id first. A new Backend method
 // must be added here or to SESSION_FIRST, so none slips through unmapped.
 const NOT_SESSION = [
-  'subscribe', 'bootstrap', 'cliStatus', 'installCLI', 'signIn', 'submitLoginCode', 'cancelSignIn', 'setCLIVersion',
+  'subscribe', 'bootstrap', 'cliStatus', 'installCLI', 'signIn', 'submitLoginCode', 'signInProgress', 'cancelSignIn', 'setCLIVersion',
   'cliChannels', 'providerStatus', 'installProvider', 'setProviderVersion', 'providerChannels', 'enablePlugin',
   'reloadPlugins', 'pluginHub', 'installHubPlugin', 'removePlugin', 'pluginShareURL', 'pluginReportURL',
-  'disablePlugin', 'signInTerminal', 'revealCLI', 'startDeviceSignIn', 'cancelDeviceSignIn', 'pickFolder',
+  'disablePlugin', 'signInTerminal', 'revealCLI', 'pickFolder',
   'createSession', 'describePaths', 'describeAttachments', 'search', 'clipboardFiles', 'pinned', 'setPreferences', 'setResumeCutOff', 'setSmartBookmark', 'setAutoSummary',
   'setDecisionKey', 'hasDecisionKey', 'testDecisionModel', 'testNotification', 'usage', 'usageReport', 'updateStatus', 'checkForUpdates', 'installUpdate', 'containers',
   'installWSL', 'stopContainers', 'buildContainer', 'removeContainer', 'saveContainer', 'suggestedContainers', 'importContainer', 'removeContainerConfig',

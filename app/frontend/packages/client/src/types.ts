@@ -756,17 +756,12 @@ export interface Provider {
   name: string // the CLI: in setup and settings
   agent: string // who acts in a session
   account: string // the account it signs in with
-  // How its CLI signs in: through a link UNCLI opens, or elsewhere (the
+  // How its CLI signs in: link (its page gives a code to paste back),
+  // device (its page is approved, on any device) or elsewhere (the
   // provider's own app or terminal, whose sign-in the CLI shares).
-  signIn?: 'link' | 'elsewhere' | 'device' // device: a link and a code, approved on any device
+  signIn?: 'link' | 'elsewhere' | 'device'
   capabilities?: Capabilities
   plugin?: PluginInfo // a provider plugin (decision 0013)
-}
-
-// A device sign-in: the link to open and the code to approve there.
-export interface DeviceSignIn {
-  url: string
-  code: string
 }
 
 // A provider plugin: a CLI described by a provider.yaml in UNCLI's config
@@ -867,11 +862,22 @@ export interface CLIStatus {
   models?: ModelInfo[] // for CLIs whose sign-in check lists the account's models
 }
 
-// Starting sign-in gives a link (already opened in the browser), or says
-// the CLI signed in by itself.
+// Starting a sign-in gives a link (already opened in the app's own window),
+// or says the CLI signed in by itself. approve: the page is approved, with
+// nothing to paste back; code is what it shows to compare, if anything.
 export interface SignInStart {
   url?: string
+  code?: string
+  approve?: boolean
   signedIn: boolean
+  status: CLIStatus
+}
+
+// How a sign-in is getting on: waiting for the user, or ended, with what
+// went wrong if it did.
+export interface SignInState {
+  waiting: boolean
+  error?: string
   status: CLIStatus
 }
 
@@ -1105,9 +1111,11 @@ export interface Backend {
   bootstrap(): Promise<Bootstrap>
   cliStatus(fresh: boolean): Promise<CLIStatus>
   installCLI(): Promise<CLIStatus>
-  signIn(): Promise<SignInStart>
-  submitLoginCode(code: string): Promise<CLIStatus>
-  cancelSignIn(): Promise<void>
+  // Signing any provider's CLI in, by its id (its signIn is link or device).
+  signIn(id: string): Promise<SignInStart>
+  submitLoginCode(id: string, code: string): Promise<CLIStatus>
+  signInProgress(id: string): Promise<SignInState>
+  cancelSignIn(id: string): Promise<void>
   setCLIVersion(version: string): Promise<CLIStatus>
   cliChannels(): Promise<Record<string, string>>
   // Any provider's CLI, by its id: status (with the account's models, for
@@ -1119,8 +1127,6 @@ export interface Backend {
   enablePlugin(id: string, hash: string): Promise<void> // as its manifest is now
   signInTerminal(id: string): Promise<void> // opens a CLI that signs in elsewhere in a terminal window; its status follows by itself
   revealCLI(id: string): Promise<void> // shows a provider's CLI binary in its folder
-  startDeviceSignIn(id: string): Promise<DeviceSignIn> // the link (already opened) and the code to approve; status follows by itself
-  cancelDeviceSignIn(id: string): Promise<void>
   disablePlugin(id: string): Promise<void>
   // Plugins: read the plugins folder again (one added by hand), the hub's
   // list (refresh: read it from the hub afresh), install or update one from

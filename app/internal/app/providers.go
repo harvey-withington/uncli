@@ -19,7 +19,8 @@ type Provider struct {
 	Agent   string `yaml:"agent" json:"agent"`     // who acts in a session: Claude
 	Account string `yaml:"account" json:"account"` // the account it signs in with: Claude
 	// SignIn is how the CLI signs in: "link" (UNCLI opens its link and takes
-	// the code back) or "elsewhere" (in the provider's own app or terminal,
+	// the code back), "device" (its link is approved, on any device) or
+	// "elsewhere" (in the provider's own app or terminal,
 	// whose sign-in the CLI shares).
 	SignIn       string            `yaml:"signin" json:"signIn"`
 	Capabilities core.Capabilities `yaml:"-" json:"capabilities"`

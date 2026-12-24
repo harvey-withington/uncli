@@ -60,6 +60,7 @@ func TestEveryRealProvider(t *testing.T) {
 					t.Skipf("NOT CHECKED: %s isn't downloaded", p.Name)
 				}
 				t.Logf("%s %s, signed in: %v %s", p.Name, st.Version, st.LoggedIn, st.Error)
+				realSignIn(t, svc, p, st.LoggedIn)
 				work := filepath.Join(config, "work", p.ID)
 				v, _, err := svc.CreateSessionWith(session.NewSession{Profile: "code", Workdir: work, Provider: p.ID})
 				if err != nil {
@@ -75,6 +76,29 @@ func TestEveryRealProvider(t *testing.T) {
 			})
 		}
 	})
+}
+
+// realSignIn: a CLI UNCLI says it can sign in shows its link, and stopping
+// there leaves the sign-in it has as it was. Nothing is approved.
+func realSignIn(t *testing.T, svc *app.Service, p app.Provider, signedIn bool) {
+	t.Helper()
+	if p.SignIn != "link" && p.SignIn != "device" {
+		return
+	}
+	ctx := context.Background()
+	start, err := svc.StartSignIn(ctx, p.ID, "")
+	if err != nil {
+		t.Fatalf("sign-in: %v", err)
+	}
+	if !start.SignedIn && !strings.HasPrefix(start.URL, "https://") || start.Approve != (p.SignIn == "device") && !start.SignedIn {
+		t.Fatalf("sign-in = %+v", start)
+	}
+	host, _, _ := strings.Cut(strings.TrimPrefix(start.URL, "https://"), "/")
+	t.Logf("sign-in link at %s, a code to compare: %v", host, start.Code != "")
+	svc.StopSignIn(p.ID)
+	if st := svc.ProviderStatus(ctx, p.ID, true); !start.SignedIn && st.LoggedIn != signedIn {
+		t.Fatalf("signed in %v before a sign-in that was stopped, %v after", signedIn, st.LoggedIn)
+	}
 }
 
 // realPath: told how to behave, asked before a write, and what's denied

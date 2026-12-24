@@ -37,7 +37,7 @@ var debts = map[string]int{
 	"internal/app/hostproviders.go": 1,
 	"internal/app/import.go":        3,
 	"internal/app/plugins.go":       2,
-	"internal/app/service.go":       25,
+	"internal/app/service.go":       23,
 	"internal/app/tasks.go":         3,
 	"internal/profile/profile.go":   1,
 	// Sessions: the first provider's models, and containers refused to the rest.
@@ -46,14 +46,13 @@ var debts = map[string]int{
 	"internal/session/manager_access.go": 1,
 	"internal/session/session.go":        1,
 	// The frontend: sign-in, models and containers offered for the first provider.
-	"frontend/packages/chat/src/components/SignInFailed.svelte": 1,
-	"frontend/packages/chat/src/embed/element.svelte.ts":        1,
-	"frontend/packages/chat/src/locales/en.json":                1,
-	"frontend/packages/chat/src/stores/chat.svelte.ts":          2,
-	"frontend/packages/client/src/chat/client.ts":               2,
-	"frontend/src/components/NewSessionDialog.svelte":           5,
-	"frontend/src/components/ProviderSection.svelte":            2,
-	"frontend/src/stores/place.svelte.ts":                       2,
+	"frontend/packages/chat/src/embed/element.svelte.ts": 1,
+	"frontend/packages/chat/src/locales/en.json":         1,
+	"frontend/packages/chat/src/stores/chat.svelte.ts":   2,
+	"frontend/packages/client/src/chat/client.ts":        2,
+	"frontend/src/components/NewSessionDialog.svelte":    5,
+	"frontend/src/components/ProviderSection.svelte":     2,
+	"frontend/src/stores/place.svelte.ts":                2,
 }
 
 // exempt are the places a CLI's name belongs, and why.
