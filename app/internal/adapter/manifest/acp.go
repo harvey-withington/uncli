@@ -443,9 +443,23 @@ func (d *acp) tool(u any) *acpTool {
 	}
 	if v := get(u, "locations"); v != nil {
 		b, _ := json.Marshal(v)
+		t.locations = nil
 		_ = json.Unmarshal(b, &t.locations)
+		for i := range t.locations {
+			t.locations[i].Path = nativePath(t.locations[i].Path)
+		}
 	}
 	return t
+}
+
+// nativePath is a path an agent gave, as Windows writes it when it's a file
+// URL's path (the Antigravity CLI 1.6.1 reports /C:/dir/file once a call is
+// done, and C:\dir\file before): one file must have one name.
+func nativePath(p string) string {
+	if len(p) > 3 && p[0] == '/' && p[2] == ':' && p[3] == '/' && (p[1]|0x20 >= 'a' && p[1]|0x20 <= 'z') {
+		return strings.ReplaceAll(p[1:], "/", `\`)
+	}
+	return p
 }
 
 // metaTool finds an agent's description of its own tool in _meta: an
@@ -573,8 +587,8 @@ func (d *acp) finish(id string, t *acpTool, ok bool, u any, raw []byte) []core.E
 				out = append(out, s)
 			}
 		case "diff":
-			if ok && str(c, "path") != "" {
-				f := core.FileTouched{Path: str(c, "path"), How: "edit"}
+			if path := nativePath(str(c, "path")); ok && path != "" {
+				f := core.FileTouched{Path: path, How: "edit"}
 				if old := get(c, "oldText"); old == nil || old == "" {
 					f.How = "write" // a new file (null, or empty as Grok sends it)
 				}

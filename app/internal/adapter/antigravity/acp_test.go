@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	plugin "github.com/harvey-withington/uncli/app/internal/adapter/manifest"
+	"github.com/harvey-withington/uncli/app/internal/attach"
 	"github.com/harvey-withington/uncli/app/internal/core"
 )
 
@@ -246,6 +247,32 @@ func TestACPTools(t *testing.T) {
 	res := ofKind[core.TurnResult](r.events, core.EvTurnResult)
 	if len(res) != 1 || res[0].IsError || res[0].Usage.InputTokens == 0 || res[0].Usage.OutputTokens == 0 {
 		t.Errorf("results = %+v", res)
+	}
+}
+
+// The CLI writes a finished call's path as /C:/dir/file; the page lists the
+// file as Windows names it, as the approval card did.
+func TestACPWindowsPaths(t *testing.T) {
+	r := playACP(t, "tools-allow")
+	files := ofKind[core.FileTouched](r.events, core.EvFileTouched)
+	if len(files) != 1 || files[0].Path != `C:\uncli-spike\colour.txt` {
+		t.Errorf("touched %+v", files)
+	}
+	for _, a := range r.asked {
+		if strings.HasPrefix(a.Action.Path, "/") {
+			t.Errorf("card's path %q", a.Action.Path)
+		}
+	}
+}
+
+// It takes every file UNCLI attaches: over ACP each format was played to the
+// model (1.6.1).
+func TestCapabilitiesAttachments(t *testing.T) {
+	c := New(nil, t.TempDir()).Capabilities()
+	for _, mediaType := range attach.Types() {
+		if !c.Takes(mediaType) {
+			t.Errorf("%s isn't taken", mediaType)
+		}
 	}
 }
 

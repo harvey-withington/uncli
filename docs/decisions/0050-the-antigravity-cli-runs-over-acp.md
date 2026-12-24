@@ -17,12 +17,14 @@ UNCLI ran the Antigravity CLI headless (`--output-format stream-json`) with `--d
 - `--mode` and `--model` don't set the session's mode or model in ACP mode: session/new reports `default` and the account's default model. `session/set_mode` and `session/set_model` do.
 - A sub-agent (`invoke_subagent`) is a tool call of its own, and its tools ask as the session's own calls, with nothing linking them to it.
 - MCP servers in `<gemini_dir>/config/mcp_config.json` are loaded with `mcpServers: []`, so a session's state folder (decision 0045) still carries them. An MCP call arrives as `call_mcp_tool` with `ServerName`, `ToolName` and `Arguments`, and `kind: "execute"`.
+- On Windows a finished call's file is given as a file URL's path (`/C:/dir/file`), though the call itself was asked about as `C:\dir\file`.
+- It takes embedded files in a prompt (`embeddedContext`): images, a PDF, text, and every audio and video format UNCLI attaches (decision 0046) were read or heard by a Gemini model (checked 2026-12-24).
 
 ## Decision
 
 The built-in Antigravity provider runs `agy --gemini_dir=<state> [--model m] [--effort e] acp` and speaks ACP through UNCLI's ACP driver (`internal/adapter/manifest`), with an embedded manifest (`internal/adapter/antigravity/acp.yaml`) for its tool names and usage. The adapter writes the ask rules into the shared `antigravity-cli/settings.json`, keeping the rest of the file, and removes the `config/hooks.json` an older UNCLI wrote. The hook adapter's parser, hook answers and instructions hook are gone. The pin moves to 1.6.1.
 
-The ACP driver sets the agent's `plan` mode with `session/set_mode` for a session in plan mode, when the agent offers one. It never sets a mode that runs edits or commands without asking (`accept-edits`, `auto`), which would leave UNCLI's approvals out. It names an approval card's tool as its action does, so an MCP call is `mcp__<server>__<tool>` there too: the user's safe list and a host's tool policy see the same name for it as with Claude Code.
+The ACP driver sets the agent's `plan` mode with `session/set_mode` for a session in plan mode, when the agent offers one. It never sets a mode that runs edits or commands without asking (`accept-edits`, `auto`), which would leave UNCLI's approvals out. It names an approval card's tool as its action does, so an MCP call is `mcp__<server>__<tool>` there too: the user's safe list and a host's tool policy see the same name for it as with Claude Code. It writes a `/C:/dir/file` path as `C:\dir\file`, so a file has one name on its card, on the page and in what changed.
 
 Fixtures for 1.6.1 are recorded over ACP by `uncli-record -cli antigravity`, from the fixtures it defines (not replayed from 1.5.23's, whose protocol differs). The 1.5.23 hook fixtures stay as the plugin hook protocol's.
 
