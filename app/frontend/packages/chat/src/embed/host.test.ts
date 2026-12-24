@@ -569,7 +569,7 @@ describe('setting up the CLI', () => {
     expect(opened).not.toHaveBeenCalled()
   })
 
-  it('is offered by a host’s own UNCLI, and never on a phone', () => {
+  it('is offered by a host’s own UNCLI and the paired phone’s app, not by a bare connection', () => {
     expect(canSetUp(mountedBackend('/uncli'))).toBe(true)
     expect(canSetUp(httpBackend({ base: 'https://pc.example:9871', token: () => 'tok' }))).toBe(false)
     expect(canSetUp(mockBackend())).toBe(true)

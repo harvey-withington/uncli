@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Preferences } from '@goodegg/uncli-chat/lib/api'
   import { useApp } from '../lib/context'
+  import { wentBackText } from '../lib/update'
   import { relativeTime } from '@goodegg/uncli-chat/lib/format'
   import { t } from '@goodegg/uncli-chat/lib/i18n.svelte'
   import Icon from '@goodegg/uncli-chat/components/Icon.svelte'
@@ -33,6 +34,7 @@
   }
   const u = $derived(app.update)
   const busy = $derived(u?.state === 'checking' || u?.state === 'downloading' || u?.state === 'installing')
+  const wentBack = $derived(busy ? '' : wentBackText(u))
   const line = $derived.by(() => {
     if (!u) return ''
     if (u.dev) return t('update.devBuild')
@@ -74,6 +76,9 @@
       />{t('settings.resumeCutOff')}
     </label>
     <p class="muted hint" id="phone-resume-hint">{t('settings.resumeCutOffHint')}</p>
+  {/if}
+  {#if wentBack}
+    <p class="line err" role="status"><Icon name="triangle-alert" size={13} /><span>{wentBack}</span></p>
   {/if}
   {#if line}
     <p class="line" class:err={u?.state === 'error' || (u?.available && !!u.blocked)} role="status">

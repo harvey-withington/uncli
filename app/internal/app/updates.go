@@ -57,6 +57,9 @@ type UpdateStatus struct {
 	// administrator, a PowerShell policy; README, "Updates"), found when a
 	// check finds a newer release: the UI offers the release page instead.
 	Blocked string `json:"blocked,omitempty"`
+	// WentBack: the last update didn't work here, so the PC put this version
+	// back by itself (decision 0053).
+	WentBack *update.Back `json:"wentBack,omitempty"`
 }
 
 type updates struct {
@@ -67,7 +70,7 @@ type updates struct {
 	// the step that hands the installer over.
 	url     string
 	client  *http.Client
-	install func(installer string) error
+	install func(installer, version string) error
 	blocked func(ctx context.Context) string // why Update now can't work here, or ""
 }
 
@@ -82,6 +85,13 @@ func (s *Service) initUpdates() {
 		return update.Blocked(ctx)
 	}
 	s.updates.status = UpdateStatus{Current: buildinfo.Version, Dev: buildinfo.Dev(), State: UpdateIdle}
+}
+
+// UpdateWentBack records that the last update was undone, to show it.
+func (s *Service) UpdateWentBack(b *update.Back) {
+	s.updates.mu.Lock()
+	defer s.updates.mu.Unlock()
+	s.updates.status.WentBack = b
 }
 
 // UpdateStatus is the update status now.
@@ -182,7 +192,7 @@ func (s *Service) InstallUpdate(ctx context.Context) (UpdateStatus, error) {
 		return s.failUpdate(err)
 	}
 	s.setUpdate(func(u *UpdateStatus) { u.State = UpdateInstalling })
-	if err := s.updates.install(path); err != nil {
+	if err := s.updates.install(path, rel.Version); err != nil {
 		return s.failUpdate(err)
 	}
 	return s.UpdateStatus(), nil

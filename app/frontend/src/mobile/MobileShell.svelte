@@ -38,7 +38,6 @@
   // The side panel covers the page on a phone: it starts closed.
   app.outline.open = false
   let failed = $state('')
-  let settingsOpen = $state(false)
   // The server as shown: its nickname when it has one, else its address.
   let nickname = $state(loadNickname())
   const label = $derived(nickname || server)
@@ -237,7 +236,7 @@
          Below 1200 px the side panel takes the list's place while it's
          open, so the answer keeps a readable width. -->
     <div class="split" class:panel-open={open && app.outline.open}>
-      <div class="home list"><MobileHome server={label} onsettings={() => (settingsOpen = true)} /></div>
+      <div class="home list"><MobileHome server={label} onsettings={() => (app.settingsOpen = true)} /></div>
       <div class="pane">
         {#if open && app.current}
           <MobileSession session={app.current} onback={back} />
@@ -249,13 +248,13 @@
   {:else if open && app.current}
     <MobileSession session={app.current} onback={back} />
   {:else}
-    <div class="home"><MobileHome server={label} onsettings={() => (settingsOpen = true)} /></div>
+    <div class="home"><MobileHome server={label} onsettings={() => (app.settingsOpen = true)} /></div>
   {/if}
 </div>
 {#if app.newSessionOpen}{#key app.newSessionSeq}<NewSessionDialog />{/key}{/if}
 {#if app.importOpen}<ImportDialog />{/if}
-{#if settingsOpen}
-  <MobileSettings {server} {nickname} onrename={rename} {deviceName} version={version?.app ?? ''} {onforget} onclose={() => (settingsOpen = false)}>
+{#if app.settingsOpen}
+  <MobileSettings {server} {nickname} onrename={rename} {deviceName} version={version?.app ?? ''} {onforget} onclose={() => (app.settingsOpen = false)}>
     {#snippet notifications()}<PushSection />{/snippet}
   </MobileSettings>
 {/if}

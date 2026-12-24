@@ -48,7 +48,7 @@
   const backend = $derived.by(() => {
     if (given) return given
     if (!token) return null
-    return withServer(httpBackend({ base: '', token: () => token, unauthorized: () => forget(true) }), server)
+    return withServer(httpBackend({ base: '', token: () => token, unauthorized: () => forget(true), setup: true }), server)
   })
 </script>
 

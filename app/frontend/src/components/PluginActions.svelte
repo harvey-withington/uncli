@@ -4,7 +4,6 @@
   import { useApp } from '../lib/context'
   import { t } from '@goodegg/uncli-chat/lib/i18n.svelte'
   import { namesOf } from '@goodegg/uncli-chat/lib/api'
-  import { atServer } from '@goodegg/uncli-chat/lib/remoteonly'
   import Icon from '@goodegg/uncli-chat/components/Icon.svelte'
   import { useShell } from '@goodegg/uncli-chat/lib/shell.svelte'
 
@@ -26,7 +25,7 @@
 
   // Offline, the hub's own screen says why it couldn't be read.
   onMount(() => {
-    if (!app.hub && atServer(app.backend)) void app.loadHub(true).catch(() => {})
+    if (!app.hub) void app.loadHub(true).catch(() => {})
   })
 
   async function install() {
@@ -40,9 +39,24 @@
     updating = false
   }
 
-  async function open(url: Promise<string>) {
+  // The hub's forms, asked for ahead: a phone's browser opens a page only
+  // straight from a tap, not after waiting for the PC to say which.
+  type Form = 'works' | 'broken' | 'share'
+  let forms = $state<Partial<Record<Form, string>>>({})
+  $effect(() => {
+    const id = provider.id
+    void provider.plugin?.hash
+    void app.statusOf(id)?.version // a report names it
+    if (!usable) return
+    const get = (form: Form, url: Promise<string>) => void url.then(u => (forms[form] = u), e => shell.toast(String(e), 'error'))
+    get('works', app.backend.pluginReportURL(id, true))
+    get('broken', app.backend.pluginReportURL(id, false))
+    get('share', app.backend.pluginShareURL(id))
+  })
+
+  async function open(form: Form) {
     try {
-      await app.backend.openURL(await url)
+      await app.backend.openURL(forms[form] ?? '')
     } catch (e) {
       shell.toast(String(e), 'error')
     }
@@ -69,9 +83,9 @@
   {#if usable}<p class="muted">{t('plugin.reportHint')}</p>{/if}
   <div class="buttons">
     {#if usable}
-      <button class="btn small" onclick={() => open(app.backend.pluginReportURL(provider.id, true))}><Icon name="thumbs-up" size={13} />{t('plugin.works')}</button>
-      <button class="btn small" onclick={() => open(app.backend.pluginReportURL(provider.id, false))}><Icon name="thumbs-down" size={13} />{t('plugin.doesntWork')}</button>
-      <button class="btn small" onclick={() => open(app.backend.pluginShareURL(provider.id))} title={t('plugin.shareHint')}><Icon name="share-2" size={13} />{t('plugin.share')}</button>
+      <button class="btn small" onclick={() => open('works')} disabled={!forms.works}><Icon name="thumbs-up" size={13} />{t('plugin.works')}</button>
+      <button class="btn small" onclick={() => open('broken')} disabled={!forms.broken}><Icon name="thumbs-down" size={13} />{t('plugin.doesntWork')}</button>
+      <button class="btn small" onclick={() => open('share')} disabled={!forms.share} title={t('plugin.shareHint')}><Icon name="share-2" size={13} />{t('plugin.share')}</button>
     {/if}
     <button class="btn small ghost danger" onclick={remove}><Icon name="trash" size={13} />{t('plugin.remove')}</button>
   </div>

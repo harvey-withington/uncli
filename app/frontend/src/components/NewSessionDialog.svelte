@@ -250,7 +250,7 @@
       {#if !ready}
         <p class="hint setup">
           {t(status?.installed ? 'newSession.providerSignIn' : 'newSession.providerInstall', names)}
-          <button class="btn small" onclick={() => { app.newSessionOpen = false; app.openSettings(`provider-${provider}`) }} disabled={!here} title={here ? undefined : onlyAtServer()}>{t('newSession.setUp')}</button>
+          <button class="btn small" onclick={() => { app.newSessionOpen = false; app.openSettings(`provider-${provider}`) }} disabled={where !== LOCAL} title={where === LOCAL ? undefined : onlyAtServer()}>{t('newSession.setUp')}</button>
         </p>
       {/if}
     {/if}
@@ -268,7 +268,7 @@
       {/if}
     {/if}
     <!-- A project's containers, on the PC the session starts on: this one or
-         a paired server (decision 0033). Not on the phone: setup stays at a PC. -->
+         a paired server (decision 0033). The phone doesn't offer them yet. -->
     {#if needsFolder && folder && place.boot?.platform === 'windows' && atServer(app.backend)}
       <SuggestedContainers {folder} {place} {provider} bind:container refresh={imported} onimport={(s, repo, name) => (importing = { s, repo, name })} />
     {/if}

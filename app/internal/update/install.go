@@ -26,10 +26,10 @@ func Dir() (string, error) {
 	return filepath.Join(base, "UNCLI", "update"), nil
 }
 
-// Install hands installer to the install script, which quits UNCLI, installs
+// Install hands installer, for version, to the install script, which quits UNCLI, installs
 // it and starts UNCLI again. It returns once the script has started its
 // task, a few seconds before UNCLI quits.
-func Install(installer string) error {
+func Install(installer, version string) error {
 	dir, err := Dir()
 	if err != nil {
 		return err
@@ -41,7 +41,7 @@ func Install(installer string) error {
 	if err := os.WriteFile(script, installScript, 0o600); err != nil {
 		return err
 	}
-	out, err := runScript(script, installer)
+	out, err := runScript(script, installer, version)
 	if err == nil {
 		return nil
 	}

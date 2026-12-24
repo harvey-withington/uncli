@@ -68,6 +68,27 @@ describe('updates', () => {
     expect(install).not.toHaveBeenCalled()
   })
 
+  it('say when the PC went back to the version before, until dismissed, and can be tried again', async () => {
+    scenario('wentback')
+    const backend = mockBackend()
+    const install = vi.spyOn(backend, 'installUpdate')
+    const said = "UNCLI 0.4.0-alpha didn't work: paired devices couldn't reach it. The PC went back to 0.3.0-alpha by itself."
+    const { unmount } = render(App, { props: { backend } })
+    expect(await screen.findByText(said)).toBeInTheDocument()
+    await fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByRole('dialog', { name: 'Update to UNCLI 0.4.0-alpha?' })).toBeInTheDocument()
+    expect(install).not.toHaveBeenCalled()
+    await fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    await fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
+    expect(screen.queryByText(said)).toBeNull()
+    expect(screen.getByText('UNCLI 0.4.0-alpha is available.')).toBeInTheDocument() // still offered
+    expect(within(await openUpdates()).getByText(said)).toBeInTheDocument()
+    unmount()
+    render(App, { props: { backend: mockBackend() } })
+    expect(await screen.findByText('UNCLI 0.4.0-alpha is available.')).toBeInTheDocument()
+    expect(screen.queryByText(said)).toBeNull()
+  })
+
   it('say a development build is updated another way', async () => {
     scenario('dev')
     render(App, { props: { backend: mockBackend() } })
@@ -100,7 +121,7 @@ describe('the phone’s Settings', () => {
 })
 
 describe('the phone, updating the PC', () => {
-  it('warns that UNCLI may be unusable until you’re back at the PC, and only then updates', async () => {
+  it('asks first, saying the PC goes back by itself if the new version can’t be reached', async () => {
     scenario('available')
     const base = mockBackend()
     const install = vi.spyOn(base, 'installUpdate')
@@ -108,18 +129,18 @@ describe('the phone, updating the PC', () => {
     render(MobileApp, { props: { backend } })
     await fireEvent.click(await screen.findByRole('button', { name: 'Update now' }))
     const ask = await screen.findByRole('dialog', { name: 'Update to UNCLI 0.4.0-alpha?' })
-    expect(within(ask).getByText(/UNCLI can't be used from here until you're back at the PC/)).toBeInTheDocument()
+    expect(within(ask).getByText(/can't be reached from here, the PC goes back to this one by itself/)).toBeInTheDocument()
     expect(install).not.toHaveBeenCalled()
     await fireEvent.click(within(ask).getByRole('button', { name: 'Update now' }))
     await waitFor(() => expect(install).toHaveBeenCalled())
   })
 
-  it('doesn’t give the warning at the PC itself', async () => {
+  it('doesn’t say it at the PC itself', async () => {
     scenario('available')
     render(App, { props: { backend: mockBackend() } })
     await fireEvent.click(await screen.findByRole('button', { name: 'Update now' }))
     const ask = await screen.findByRole('dialog', { name: 'Update to UNCLI 0.4.0-alpha?' })
-    expect(within(ask).queryByText(/back at the PC/)).toBeNull()
+    expect(within(ask).queryByText(/not at the PC/)).toBeNull()
   })
 })
 

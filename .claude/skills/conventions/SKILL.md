@@ -151,17 +151,18 @@ Rules for what UNCLI is, which a change must keep:
   layout fit it rather than shortening it; the masculine branding is
   deliberate (BRUV = brother, UNCLI = uncle), so don't suggest neutral
   rewordings.
-- **The phone is for prompting.** Setup and configuration (containers,
-  terminals, `.uncli` imports, CLI setup) stay on the desktop: off the
-  remote server's allowlist, and shown disabled with `onlyAtServer`
-  remotely. Two exceptions: a project's suggested containers can be
-  imported and built on a paired server from the desktop (decision 0033),
-  so those methods are on the list, but the phone's screens still don't
-  offer them; and any provider's CLI can be signed in from any paired
-  device, the phone included (decisions 0034, 0051), since a sign-in that
-  expires away from the PC would otherwise end the user's use of UNCLI.
-  Decide each feature's phone exposure explicitly; raise a possible
-  exception rather than assuming one.
+- **The phone does what the desktop does** (Harvey, 2026-12-25, replacing
+  "the phone is for prompting"): people use UNCLI away from the PC for weeks
+  and can't get back to it to fix things. Build every feature for the phone
+  too, setup, plugins, containers and devices included. A small screen is
+  work, not a reason to leave something out. The only exception is what
+  Windows itself asks on the PC's screen (an administrator prompt), shown
+  disabled with the reason; for what opens on that screen (a folder, a
+  terminal), give the phone its own way to do the same. Protect a risky
+  change with a safeguard (a warning, the phone's own unlock, the PC told
+  which device did it), not by leaving it out. Screens and calls that
+  predate this are still PC-only (`rpcMethods` in
+  `internal/remote/client.go`, `only()` in the client's `remote.ts`).
 - **Embedding is local** (decision 0027): each host runs its own UNCLI
   core behind its own server. Don't reintroduce host pairing, CORS or
   session scoping. When a decision quietly supersedes part of the brief,

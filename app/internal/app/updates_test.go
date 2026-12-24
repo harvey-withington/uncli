@@ -52,7 +52,7 @@ func TestUpdatesFindAndInstallANewerRelease(t *testing.T) {
 	srv := releaseServer(t, []byte("installer bytes"))
 	s.updates.url, s.updates.client = srv.URL+"/releases", srv.Client()
 	var handed string
-	s.updates.install = func(p string) error { handed = p; return nil }
+	s.updates.install = func(p, _ string) error { handed = p; return nil }
 
 	st, err := s.CheckForUpdates(context.Background())
 	if err != nil || !st.Available || st.Latest == nil || st.Latest.Version != "0.4.0-alpha" || st.Current != "0.3.0-alpha" || st.CheckedAt == 0 {
@@ -138,7 +138,7 @@ func TestUpdatesSayWhyUpdateNowCantWorkHere(t *testing.T) {
 	initTestUpdates(s, "UNCLI is running as administrator")
 	srv := releaseServer(t, []byte("installer bytes"))
 	s.updates.url, s.updates.client = srv.URL+"/releases", srv.Client()
-	s.updates.install = func(string) error { t.Error("handed an installer over"); return nil }
+	s.updates.install = func(string, string) error { t.Error("handed an installer over"); return nil }
 
 	st, err := s.CheckForUpdates(context.Background())
 	if err != nil || !st.Available || st.Blocked != "UNCLI is running as administrator" {

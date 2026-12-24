@@ -27,6 +27,7 @@ import (
 	"github.com/harvey-withington/uncli/app/internal/notify"
 	"github.com/harvey-withington/uncli/app/internal/push"
 	"github.com/harvey-withington/uncli/app/internal/remote"
+	"github.com/harvey-withington/uncli/app/internal/update"
 )
 
 // App is bound to the frontend as window.go.bridge.App: the app's API
@@ -41,6 +42,8 @@ type App struct {
 	mu       sync.Mutex
 	pending  []func(context.Context) // events emitted before the window exists
 	quitting atomic.Bool             // Quit was chosen: closing the window ends the app
+
+	marking sync.Mutex // one ready mark written at a time
 }
 
 func (a *App) Emit(name string, data any) {
@@ -148,7 +151,7 @@ func Run(assets fs.FS, opts Options) error {
 		pusher = nil
 	}
 	a.remote = remote.New(remote.Config{API: app.NewAPI(svc, nil), Service: svc, Hub: hub, Store: svc.Store, PWA: pwa, Push: pusher,
-		Certs: &remote.Tailscale{}, OnStatus: func(st remote.Status) { a.Emit(EvtRemoteStatus, st) },
+		Certs: &remote.Tailscale{}, OnStatus: a.remoteChanged,
 		OnPairRequest: func(p remote.PairRequest) {
 			// Someone is at the server to approve: bring the window up.
 			if svc.ShowWindow != nil {
@@ -162,10 +165,12 @@ func Run(assets fs.FS, opts Options) error {
 	svc.SetRemoteNotes(func(n notify.Note, approval bool) { go a.remote.Notify(n, approval) })
 	defer svc.Close()
 	defer a.remote.Close()
+	if dir, err := update.Dir(); err == nil && os.Getenv("UNCLI_DATA_DIR") == "" {
+		svc.UpdateWentBack(update.WentBack(dir))
+	}
 	a.peers = a.newPeers()
 	defer a.peers.Close()
 	if !opts.Quit {
-		go a.remote.Start()
 		go a.peers.Start()
 	}
 
@@ -215,6 +220,7 @@ func Run(assets fs.FS, opts Options) error {
 			// Turns the last quit or crash cut off carry on, if the user
 			// asked for that (app/resume.go).
 			go svc.ResumeCutOff()
+			go a.start()
 			if err := svc.KeepInTray(); err != nil {
 				// Without a tray icon there'd be no way back to a hidden
 				// window, so closing it quits instead.

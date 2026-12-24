@@ -4,24 +4,21 @@
   import { useApp } from '../lib/context'
   import { t } from '@goodegg/uncli-chat/lib/i18n.svelte'
   import { relativeTime } from '@goodegg/uncli-chat/lib/format'
-  import { atServer, onlyAtServer } from '@goodegg/uncli-chat/lib/remoteonly'
   import Icon from '@goodegg/uncli-chat/components/Icon.svelte'
   import { useShell } from '@goodegg/uncli-chat/lib/shell.svelte'
 
   // Settings → AI Providers → Plugin hub (decision 0039): the community's
   // provider plugins, with how each has been reported to work as it is now.
   // Installing one adds it above, disabled until the user enables it.
-  // Setup, so the desktop's alone: shown disabled on a paired device.
+  // On a paired phone too (decision 0054).
   const app = useApp()
   const shell = useShell()
-  const here = $derived(atServer(app.backend))
   const listing = $derived(app.hub)
   let refreshing = $state(false)
   let reloading = $state(false)
   let installing = $state('') // the plugin being installed
 
   async function load(refresh: boolean) {
-    if (!here) return
     if (refresh) refreshing = true
     try {
       await app.loadHub(refresh)
@@ -72,19 +69,17 @@
   <h3 id="hub-title">{t('hub.title')}</h3>
   <p class="muted">{t('hub.intro')}</p>
   <div class="bar">
-    <button class="btn small" onclick={() => load(true)} disabled={!here || refreshing} title={here ? undefined : onlyAtServer()}>
+    <button class="btn small" onclick={() => load(true)} disabled={refreshing}>
       <Icon name={refreshing ? 'loader' : 'rotate-ccw'} spin={refreshing} size={13} />{t('hub.refresh')}
     </button>
-    <button class="btn small" onclick={reload} disabled={!here || reloading} title={here ? t('hub.reloadHint') : onlyAtServer()}>
+    <button class="btn small" onclick={reload} disabled={reloading} title={t('hub.reloadHint')}>
       <Icon name={reloading ? 'loader' : 'folder-search'} spin={reloading} size={13} />{t('hub.reload')}
     </button>
     {#if listing}
       <button class="btn small ghost" onclick={() => listing && app.backend.openURL(listing.repo)}><Icon name="external-link" size={13} />{t('hub.openRepo')}</button>
     {/if}
   </div>
-  {#if !here}
-    <p class="muted small">{onlyAtServer()}</p>
-  {:else if listing}
+  {#if listing}
     <p class="muted small" role="status">{when}</p>
     {#if listing.error}<p class="note" role="alert">{t('hub.failed', { error: listing.error })}</p>{/if}
     {#if !listing.plugins.length}

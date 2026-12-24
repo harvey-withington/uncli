@@ -125,12 +125,13 @@ func (s *Service) guest(provider, container string) (guest, error) {
 	}
 	inst, err := c.guestInstaller(b.System)
 	if err != nil {
-		return guest{}, fmt.Errorf("%s can't run in %s: %w", s.providerName(c.adapter.ID()), p.Label, err)
+		return guest{}, fmt.Errorf("%s can't run in %s: %w", s.ProviderName(c.adapter.ID()), p.Label, err)
 	}
 	return guest{c: c, adapter: c.adapter.(core.GuestAdapter), profile: p, system: b.System, inst: inst, version: s.versionOf(c)}, nil
 }
 
-func (s *Service) providerName(id string) string {
+// ProviderName is a provider's CLI by name, or its id if there's none.
+func (s *Service) ProviderName(id string) string {
 	for _, p := range s.Providers() {
 		if p.ID == id {
 			return p.Name
@@ -194,7 +195,7 @@ func (g guests) CLI(rec store.Session) (session.GuestCLI, error) {
 	bin, ok := x.inst.Path(x.version)
 	if !ok {
 		go func() { _, _ = x.ready(s.life) }()
-		return session.GuestCLI{}, fmt.Errorf("%s is being downloaded for containers", s.providerName(x.c.adapter.ID()))
+		return session.GuestCLI{}, fmt.Errorf("%s is being downloaded for containers", s.ProviderName(x.c.adapter.ID()))
 	}
 	own := ""
 	if rec.OwnCopy {

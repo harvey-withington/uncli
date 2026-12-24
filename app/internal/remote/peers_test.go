@@ -164,7 +164,7 @@ func TestPeerPairsAndDrives(t *testing.T) {
 	if _, err := pr.peers.Call(context.Background(), st.Key, "Rename", raw("nope", "x")); err == nil {
 		t.Error("renaming an unknown session should fail")
 	}
-	if _, err := pr.peers.Call(context.Background(), st.Key, "InstallCLI", nil); err == nil || !strings.Contains(err.Error(), "doesn't offer") {
+	if _, err := pr.peers.Call(context.Background(), st.Key, "SignInTerminal", raw("claude")); err == nil || !strings.Contains(err.Error(), "doesn't offer") {
 		t.Errorf("a method the server keeps to itself = %v", err)
 	}
 

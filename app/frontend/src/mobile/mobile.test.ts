@@ -11,7 +11,7 @@ const SERVER = serverKey(location.origin) // the app is this page's server's
 // The phone app on the mock, as the server's sessions (keys qualified as
 // that server's) and, for what only remote clients get, as an HTTP client.
 function phoneBackend(): Backend {
-  return { ...withServer(mockBackend(), SERVER), kind: 'http' }
+  return { ...withServer(mockBackend(), SERVER), kind: 'http', canSetUp: true }
 }
 
 afterEach(() => {
@@ -62,6 +62,7 @@ describe('the phone app', () => {
     const first = within(list).getAllByRole('button', { name: /Fix the flaky parser test/ })[0]!
     await fireEvent.click(first)
     expect(await screen.findByRole('heading', { name: 'Fix the flaky parser test' })).toBeInTheDocument()
+    expect(screen.getByTitle('Git branch: fix/flaky-parser')).toBeInTheDocument()
     expect(location.hash).toContain(encodeURIComponent(`${SERVER}~`))
     // Away from the server, a photo or file is sent to it first.
     expect(screen.getByRole('button', { name: 'Attach a photo or file' })).toBeInTheDocument()
@@ -252,8 +253,8 @@ describe('the phone app', () => {
     await screen.findByRole('list', { name: 'Sessions' })
     await fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
     await fireEvent.click(screen.getByRole('tab', { name: 'AI Providers' }))
-    const section = within(document.getElementById('settings-signin-claude') as HTMLElement)
-    expect(section.getByRole('heading', { name: 'Claude Code on the PC' })).toBeInTheDocument()
+    const section = within(document.getElementById('settings-provider-claude') as HTMLElement)
+    expect(section.getByRole('heading', { name: 'Claude Code' })).toBeInTheDocument()
     expect(section.getByText(/Signed in as you@example\.com/)).toBeInTheDocument()
 
     await fireEvent.click(section.getByRole('button', { name: 'Sign in again' }))
@@ -276,21 +277,69 @@ describe('the phone app', () => {
     await screen.findByRole('list', { name: 'Sessions' })
     await fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
     await fireEvent.click(screen.getByRole('tab', { name: 'AI Providers' }))
-    expect(within(await screen.findByRole('region', { name: 'Antigravity CLI on the PC' })).getByRole('button', { name: 'Sign in again' })).toBeInTheDocument()
+    expect(within(await screen.findByRole('region', { name: /^Antigravity CLI/ })).getByRole('button', { name: 'Sign in again' })).toBeInTheDocument()
 
-    const grok = within(await screen.findByRole('region', { name: 'Grok Build on the PC' }))
+    const grok = within(await screen.findByRole('region', { name: /^Grok Build/ }))
     await fireEvent.click(grok.getByRole('button', { name: 'Sign in' }))
     expect(signIn).toHaveBeenCalledWith('grok')
     expect(await grok.findByText('ABCD-1234')).toBeInTheDocument()
     await fireEvent.click(grok.getByRole('button', { name: 'Open the sign-in page' }))
     expect(open).toHaveBeenCalled()
     // Approved there: it says so by itself.
-    expect(await grok.findByText('Signed in with your Grok account.', {}, { timeout: 3000 })).toBeInTheDocument()
+    expect(await grok.findByText(/Signed in with your Grok account\./, {}, { timeout: 3000 })).toBeInTheDocument()
     await waitFor(() => expect(grok.queryByText('ABCD-1234')).toBeNull(), { timeout: 4000 })
 
-    const example = within(screen.getByRole('region', { name: 'Example CLI on the PC' }))
+    const example = within(screen.getByRole('region', { name: /^Example CLI/ }))
     expect(example.getByText(/signs in only in a terminal, so sign in at the PC/)).toBeInTheDocument()
-    expect(example.queryByRole('button')).toBeNull()
+    expect(example.queryByRole('button', { name: /terminal/ })).toBeNull()
+    history.replaceState(null, '', '/')
+  })
+
+  it('installs, enables and removes a plugin, and changes a CLI\u2019s version (decision 0054)', async () => {
+    history.replaceState(null, '', '/?plugins')
+    const backend = phoneBackend()
+    const enable = vi.spyOn(backend, 'enablePlugin')
+    const version = vi.spyOn(backend, 'setProviderVersion')
+    render(MobileApp, { props: { backend } })
+    await screen.findByRole('list', { name: 'Sessions' })
+    await fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
+    await fireEvent.click(screen.getByRole('tab', { name: 'Plugins' }))
+    const row = (await screen.findByText('Codex')).closest('li') as HTMLElement
+    await fireEvent.click(within(row).getByRole('button', { name: 'Install' }))
+    await waitFor(() => expect(within(row).getByText('Installed')).toBeInTheDocument())
+
+    await fireEvent.click(screen.getByRole('tab', { name: 'AI Providers' }))
+    const codex = within(await screen.findByRole('region', { name: /^Codex/ }))
+    await fireEvent.click(codex.getByRole('button', { name: 'Enable Codex' }))
+    await fireEvent.click(within(await screen.findByRole('dialog', { name: /Enable Codex/ })).getByRole('button', { name: 'Enable Codex' }))
+    await waitFor(() => expect(enable).toHaveBeenCalledWith('codex', 'codex-2'))
+    await fireEvent.click(codex.getByRole('button', { name: 'Remove' }))
+    await fireEvent.click(within(await screen.findByRole('dialog', { name: 'Remove Codex?' })).getByRole('button', { name: 'Remove' }))
+    await waitFor(() => expect(screen.queryByRole('region', { name: /^Codex/ })).toBeNull())
+
+    const agy = within(screen.getByRole('region', { name: /^Antigravity CLI/ }))
+    await fireEvent.input(agy.getByRole('textbox', { name: /version/i }), { target: { value: '1.5.0' } })
+    await fireEvent.click(agy.getByRole('button', { name: 'Use this version' }))
+    await waitFor(() => expect(version).toHaveBeenCalledWith('antigravity', '1.5.0'))
+    // Its folder would open on the PC's screen, so it isn't offered here.
+    expect(agy.queryByRole('button', { name: /in its folder/ })).toBeNull()
+    history.replaceState(null, '', '/')
+  })
+
+  it('takes up a plugin changed on another device', async () => {
+    history.replaceState(null, '', '/?plugins')
+    const backend = phoneBackend()
+    let h: Handlers | null = null
+    const subscribe = backend.subscribe.bind(backend)
+    backend.subscribe = x => { h = x; return subscribe(x) }
+    render(MobileApp, { props: { backend } })
+    await screen.findByRole('list', { name: 'Sessions' })
+    await fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
+    await fireEvent.click(screen.getByRole('tab', { name: 'AI Providers' }))
+    expect(await screen.findByRole('region', { name: /^Grok Build/ })).toBeInTheDocument()
+    const { providers } = await backend.bootstrap()
+    h!.providersChanged?.(providers.filter(p => p.id !== 'grok'))
+    await waitFor(() => expect(screen.queryByRole('region', { name: /^Grok Build/ })).toBeNull())
     history.replaceState(null, '', '/')
   })
 
@@ -330,7 +379,7 @@ describe('the phone app', () => {
     await screen.findByRole('list', { name: 'Sessions' })
     await fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
     const tabs = screen.getAllByRole('tab')
-    expect(tabs.map(x => x.textContent)).toEqual(['General', 'Application', 'AI Providers', 'Remote access'])
+    expect(tabs.map(x => x.textContent)).toEqual(['General', 'Application', 'AI Providers', 'Plugins', 'Remote access'])
     expect(screen.getByRole('tab', { name: 'General' })).toHaveAttribute('aria-selected', 'true')
     expect(screen.getByRole('heading', { name: 'Appearance' })).toBeInTheDocument()
     await fireEvent.keyDown(screen.getByRole('tab', { name: 'General' }), { key: 'ArrowRight' })

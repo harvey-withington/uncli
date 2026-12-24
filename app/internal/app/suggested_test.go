@@ -226,3 +226,16 @@ func TestSuggestedContainersProblems(t *testing.T) {
 		t.Errorf("invalid: %+v", s)
 	}
 }
+
+// A device that changes how the CLIs are set up is named on this PC; a
+// host's own page, which has no name, isn't announced (decision 0054).
+func TestSetUpFromADevice(t *testing.T) {
+	svc := editService(t)
+	n := &notes{}
+	svc.notifier = n
+	svc.SetUpFrom("TROPIX", "codex", "installed Codex 2.14.0")
+	svc.SetUpFrom("", "codex", "installed Codex 2.14.0")
+	if len(n.shown) != 1 || n.shown[0].Body != "TROPIX installed Codex 2.14.0 on this PC." {
+		t.Errorf("notes = %+v", n.shown)
+	}
+}

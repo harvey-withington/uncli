@@ -51,6 +51,7 @@ export function wailsBackend(): Backend {
         rt.EventsOn('cli:progress', d => h.cliProgress(d as never)),
         rt.EventsOn('cli:status', d => h.cliStatus(d as never)),
         rt.EventsOn('provider:status', d => h.providerStatus?.(d as never)),
+        rt.EventsOn('providers:changed', d => h.providersChanged?.(d as never)),
         rt.EventsOn('containers:changed', d => h.containersChanged?.(d as never)),
         rt.EventsOn('notify:open', d => h.notifyOpen?.(String(d ?? ''))),
         rt.EventsOn('remote:status', d => h.remoteStatus?.(d as never)),

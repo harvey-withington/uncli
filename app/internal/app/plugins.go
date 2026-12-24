@@ -214,6 +214,7 @@ func (s *Service) setPluginEnabled(id, hash string) error {
 		c.auth, c.models = nil, nil // checked afresh
 		c.mu.Unlock()
 	}
+	s.emit.Emit(EvtProviders, s.Providers())
 	return nil
 }
 
@@ -283,7 +284,9 @@ func (s *Service) ReloadPlugins() []Provider {
 	if s.Sessions != nil {
 		s.Sessions.SetOthers(s.otherAdapters())
 	}
-	return s.Providers()
+	ps := s.Providers()
+	s.emit.Emit(EvtProviders, ps)
+	return ps
 }
 
 func (s *Service) pluginIn(ps []*plugin, id string) (*plugin, bool) {

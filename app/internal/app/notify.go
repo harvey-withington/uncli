@@ -313,7 +313,7 @@ func (s *Service) notifyClicked(sessionID string) {
 // CLI in, and as which account (decision 0034).
 func (s *Service) SignedInFrom(device string, st CLIStatus) {
 	provider, contained := inContainers(st.Provider)
-	name, where := s.providerName(provider), "on this PC"
+	name, where := s.ProviderName(provider), "on this PC"
 	if contained {
 		where = "for this PC's containers"
 	}
@@ -323,6 +323,17 @@ func (s *Service) SignedInFrom(device string, st CLIStatus) {
 	}
 	s.showNote(notify.Note{Key: "signin-" + st.Provider, Title: name + " signed in",
 		Body: fmt.Sprintf("%s signed %s in %s%s.", device, name, where, as)})
+}
+
+// SetUpFrom says, on this PC, what a paired device changed in how its CLIs
+// are set up (decision 0054): did is the change ("installed Codex 1.2").
+// Nothing for a host's own page, which has no device name.
+func (s *Service) SetUpFrom(device, provider, did string) {
+	if device == "" {
+		return
+	}
+	s.showNote(notify.Note{Key: "setup-" + provider, Title: "AI providers",
+		Body: fmt.Sprintf("%s %s on this PC.", device, did)})
 }
 
 func (s *Service) showNote(n notify.Note) {

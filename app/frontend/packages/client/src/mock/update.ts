@@ -2,7 +2,8 @@
 // that's up to date. ?update=available has 0.4.0-alpha out; ?update=failed
 // has it out and a long install error, unbroken runs and all (one seen on a
 // work PC); ?update=blocked has it out where Update now can't work (a
-// PowerShell policy); ?update=dev is a development build. Installing runs through
+// PowerShell policy); ?update=wentback has it out, tried and undone (decision
+// 0053); ?update=dev is a development build. Installing runs through
 // downloading and installing, then stays there, as UNCLI would quit.
 import type { UpdateStatus } from '../types.js'
 
@@ -20,7 +21,9 @@ export function mockUpdate(emit: (s: UpdateStatus) => void) {
         ? { ...newer, state: 'error', error: longError }
         : scenario === 'blocked'
           ? { ...newer, blocked: "Group Policy sets Windows PowerShell's execution policy to AllSigned on this PC, so UNCLI's install script can't run" }
-          : { current: '0.3.0-alpha', dev: false, state: 'idle', available: false }
+          : scenario === 'wentback'
+            ? { ...newer, wentBack: { version: '0.4.0-alpha', why: 'unreachable', at: '2026-11-03T09:00:00Z' } }
+            : { current: '0.3.0-alpha', dev: false, state: 'idle', available: false }
   const set = (next: Partial<UpdateStatus>) => {
     status = { ...status, ...next }
     emit(structuredClone(status))

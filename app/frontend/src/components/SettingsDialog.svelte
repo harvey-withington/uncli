@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { tick } from 'svelte'
   import { useApp } from '../lib/context'
   import { t } from '@goodegg/uncli-chat/lib/i18n.svelte'
   import Modal from '@goodegg/uncli-chat/components/Modal.svelte'
@@ -20,7 +19,7 @@
   import StartupSection from './StartupSection.svelte'
   import UpdateSection from './UpdateSection.svelte'
   import type { Preferences } from '@goodegg/uncli-chat/lib/api'
-  import { loadSettingsTab, nextTab, saveSettingsTab, tabOf, tabsFor, type SettingsTab } from '../lib/settings'
+  import { loadSettingsTab, nextTab, saveSettingsTab, showSection, tabsFor, type SettingsTab } from '../lib/settings'
   import { useShell } from '@goodegg/uncli-chat/lib/shell.svelte'
 
   const shell = useShell()
@@ -48,9 +47,7 @@
     const at = app.settingsAt
     if (!at) return
     app.settingsAt = ''
-    const to = tabOf(at)
-    if (to && tabs.includes(to)) choose(to)
-    void tick().then(() => document.getElementById(`settings-${at}`)?.scrollIntoView?.({ block: 'start' }))
+    showSection(at, tabs, choose)
   })
 
   // ↑ / ↓ / Home / End move between the tabs (one tab stop).

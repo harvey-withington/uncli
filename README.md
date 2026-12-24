@@ -53,6 +53,11 @@ Update now. The others only show by trying: Update now then says what went
 wrong, and `%LocalAppData%\UNCLI\update\update.log` has each step. Wherever
 Update now doesn't work, installing the new release by hand does the same.
 
+After an update UNCLI has 2 minutes to show it's running, and that paired
+devices can reach it if they could before. If it can't, the PC puts the
+version before back by itself and says why (decision 0053), so updating from
+a phone doesn't leave you without it.
+
 On first run UNCLI downloads its own copy of Claude Code (the version this
 release is tested with, about 240 MB, checked against Anthropic's published
 checksum) and asks you to sign in with your Claude account in the browser.

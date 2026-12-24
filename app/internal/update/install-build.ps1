@@ -15,10 +15,14 @@ outside UNCLI too. Either way, that copy:
 
   1. installs silently (per-user, so no UAC prompt);
   2. waits for every running UNCLI to exit;
-  3. starts the newly installed UNCLI, and checks it stays up;
-  4. if it doesn't, or the install failed, starts whichever UNCLI is
-     installed (the per-user one, else an older one in Program Files),
-     so a PC reached from a phone is never left without it.
+  3. starts the newly installed UNCLI, and waits for it to say it's up
+     (ready.json), and that paired devices can reach it if they could reach
+     the one before (decision 0053);
+  4. if it doesn't, puts the previous one back, starts that, and leaves
+     word of it (went-back.json) for UNCLI to show;
+  5. if the install failed, starts whichever UNCLI is installed (the
+     per-user one, else an older one in Program Files), so a PC reached
+     from a phone is never left without it.
 
 Everything is logged to %LOCALAPPDATA%\UNCLI\update\update.log. Remote
 access is a saved setting, so paired devices reconnect once UNCLI is back.
@@ -47,7 +51,12 @@ param(
   [string]$Installer = (Join-Path $PSScriptRoot '..\..\build\bin\uncli-amd64-installer.exe'),
   [int]$Delay = 20,
   [switch]$DryRun,
-  [switch]$Run # internal: set when the scheduled task runs this copy
+  [string]$Version = '', # the version being installed, to name if it's undone
+  [switch]$Run, # internal: set when the scheduled task runs this copy
+  # Internal, for the script's own test: the program's name, and seconds to wait.
+  [string]$Name = 'uncli',
+  [int]$ReadyWait = 120,
+  [int]$UpWait = 20
 )
 
 $ErrorActionPreference = 'Stop'
@@ -56,8 +65,11 @@ $Staged = Join-Path $UpdateDir 'uncli-setup.exe'
 $StagedScript = Join-Path $UpdateDir 'install-build.ps1'
 $LogFile = Join-Path $UpdateDir 'update.log'
 $TaskName = 'UNCLI update'
-$UserExe = Join-Path $env:LOCALAPPDATA 'Programs\UNCLI\uncli.exe'
-$MachineExe = Join-Path $env:ProgramFiles 'Good Egg Software\UNCLI\uncli.exe'
+$UserExe = Join-Path $env:LOCALAPPDATA "Programs\UNCLI\$Name.exe"
+$MachineExe = Join-Path $env:ProgramFiles "Good Egg Software\UNCLI\$Name.exe"
+$PreviousExe = Join-Path $UpdateDir 'previous\uncli.exe'
+$ReadyFile = Join-Path $UpdateDir 'ready.json'
+$WentBackFile = Join-Path $UpdateDir 'went-back.json'
 
 function Log([string]$msg) {
   $line = '{0}  {1}' -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $msg
@@ -65,7 +77,7 @@ function Log([string]$msg) {
   Write-Host $line
 }
 
-function Get-Uncli { @(Get-Process -Name 'uncli' -ErrorAction SilentlyContinue) }
+function Get-Uncli { @(Get-Process -Name $Name -ErrorAction SilentlyContinue) }
 
 # Wait-NoUncli waits up to $seconds for every UNCLI to exit; true once none runs.
 function Wait-NoUncli([int]$seconds) {
@@ -77,22 +89,80 @@ function Wait-NoUncli([int]$seconds) {
   return $true
 }
 
-# Start-Uncli starts exe and checks it's still running 20 seconds later
-# (UNCLI keeps running in the tray, so a live process means it's up).
-function Start-Uncli([string]$exe) {
-  if (-not (Test-Path $exe)) { Log "Not there: $exe"; return $false }
+# Read-Ready is what a running UNCLI last said of itself, or null.
+function Read-Ready {
+  try { Get-Content -Raw -Path $ReadyFile -ErrorAction Stop | ConvertFrom-Json } catch { $null }
+}
+
+# Test-SaysReady: whether exe is a version that says when it's up. One from
+# before that (an old build, installed by hand) only has to keep running.
+function Test-SaysReady([string]$exe) {
+  try { [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($exe)).Contains('ready.json') } catch { $true }
+}
+
+# Start-Uncli starts exe and says how it went: '' when it's up. A new
+# version has to say so itself ($proof), and that paired devices can reach
+# it if $reachable; one that was here before only has to keep running (it
+# stays in the tray, so a live process means it's up).
+function Start-Uncli([string]$exe, [bool]$proof, [bool]$reachable) {
+  if (-not (Test-Path $exe)) { Log "Not there: $exe"; return 'exited' }
   Log "Starting $exe"
+  Remove-Item $ReadyFile -Force -ErrorAction SilentlyContinue
   try {
     Start-Process -FilePath $exe -WorkingDirectory (Split-Path $exe) | Out-Null
   } catch {
     Log "Couldn't start it: $($_.Exception.Message)"
-    return $false
+    return 'exited'
   }
-  Start-Sleep -Seconds 20
-  $up = @(Get-Uncli | Where-Object { $_.Path -eq $exe })
-  if ($up.Count -gt 0) { Log "Running (pid $($up[0].Id))."; return $true }
-  Log 'It exited again.'
-  return $false
+  $began = Get-Date
+  $said = $null
+  while ($true) {
+    Start-Sleep -Milliseconds 500
+    $up = @(Get-Uncli | Where-Object { $_.Path -eq $exe })
+    $after = ((Get-Date) - $began).TotalSeconds
+    if ($up.Count -eq 0) {
+      if ($after -lt 5) { continue } # not there yet
+      Log 'It exited again.'
+      return 'exited'
+    }
+    if (-not $proof) {
+      if ($after -ge $UpWait) { Log "Running (pid $($up[0].Id))."; return '' }
+      continue
+    }
+    $r = Read-Ready
+    if ($r -and ($up.Id -contains $r.pid)) {
+      $said = $r
+      if ($r.reachable -or -not $reachable) { Log "Up (pid $($r.pid), reachable by paired devices: $($r.reachable))."; return '' }
+    }
+    if ($after -ge $ReadyWait) {
+      if ($said) { Log "It's up, but paired devices can't reach it, as they could before."; return 'unreachable' }
+      Log "It's running, but hasn't said it's up in $ReadyWait seconds."
+      return 'silent'
+    }
+  }
+}
+
+# Undo-Update puts the previous version back and starts it: true once it's up.
+function Undo-Update([string]$why) {
+  if (-not (Test-Path $PreviousExe)) { Log 'No previous version kept to go back to.'; return $false }
+  Log "Going back to the previous version ($why)."
+  # The one that doesn't work is asked to quit, then stopped: it's the one
+  # this script started. Its data is saved as it goes.
+  if (@(Get-Uncli | Where-Object { $_.Path -eq $UserExe }).Count -gt 0) {
+    try { Start-Process -FilePath $UserExe -ArgumentList '--quit' | Out-Null } catch { Log "Couldn't ask it to quit: $($_.Exception.Message)" }
+    if (-not (Wait-NoUncli 15)) {
+      Get-Uncli | Where-Object { $_.Path -eq $UserExe } | Stop-Process -Force -ErrorAction SilentlyContinue
+      [void](Wait-NoUncli 15)
+    }
+  }
+  $copied = $false
+  foreach ($i in 1..20) { # Windows can hold the file for a moment after it ends
+    try { Copy-Item -Path $PreviousExe -Destination $UserExe -Force -ErrorAction Stop; $copied = $true; break } catch { $err = $_.Exception.Message; Start-Sleep -Milliseconds 500 }
+  }
+  if (-not $copied) { Log "Couldn't put it back: $err"; return $false }
+  $note = @{ version = $Version; why = $why; at = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ') } | ConvertTo-Json -Compress
+  [IO.File]::WriteAllText($WentBackFile, $note) # UTF-8 without a mark, for Go
+  return ((Start-Uncli $UserExe $false $false) -eq '')
 }
 
 if ($Run) {
@@ -106,6 +176,19 @@ if ($Run) {
       Log "Dry run: would install $Staged silently, wait for UNCLI to exit, then start $UserExe (or $MachineExe)."
       Log '--- dry run done'
       exit 0
+    }
+
+    # What to go back to, and whether paired devices can reach it now.
+    Remove-Item $WentBackFile -Force -ErrorAction SilentlyContinue
+    Remove-Item $PreviousExe -Force -ErrorAction SilentlyContinue
+    $was = Read-Ready
+    $reachable = [bool]($was -and $was.reachable -and ($before.Id -contains $was.pid))
+    if (Test-Path $UserExe) {
+      try {
+        New-Item -ItemType Directory -Force -Path (Split-Path $PreviousExe) | Out-Null
+        Copy-Item -Path $UserExe -Destination $PreviousExe -Force
+        Log "Kept the installed version, reachable by paired devices: $reachable"
+      } catch { Log "Couldn't keep the installed version: $($_.Exception.Message)" }
     }
 
     $code = -1
@@ -128,15 +211,14 @@ if ($Run) {
     }
     Log 'No UNCLI running.'
 
-    $candidates = @()
-    if ($code -eq 0) { $candidates += $UserExe }
-    $candidates += $UserExe, $MachineExe
-    $tried = @{}
-    foreach ($exe in $candidates) {
-      if ($tried.ContainsKey($exe)) { continue }
-      $tried[$exe] = $true
+    if ($code -eq 0) {
+      $why = Start-Uncli $UserExe (Test-SaysReady $UserExe) $reachable
+      if ($why -eq '') { Log '--- update done'; exit 0 }
+      if (Undo-Update $why) { Log '--- update undone: the previous version is running'; exit 4 }
+    }
+    foreach ($exe in @($UserExe, $MachineExe)) {
       if ((Get-Uncli).Count -gt 0) { Log 'UNCLI is running.'; break }
-      if (Start-Uncli $exe) { Log '--- update done'; exit 0 }
+      if ((Start-Uncli $exe $false $false) -eq '') { Log '--- update done'; exit 0 }
     }
     Log '--- update done, but no UNCLI could be started'
     exit 2
@@ -144,7 +226,7 @@ if ($Run) {
     Log "Failed: $($_.Exception.Message)"
     # Whatever went wrong, don't leave the PC without UNCLI.
     if ((Get-Uncli).Count -eq 0 -and -not $DryRun) {
-      foreach ($exe in @($UserExe, $MachineExe)) { if (Start-Uncli $exe) { break } }
+      foreach ($exe in @($UserExe, $MachineExe)) { if ((Start-Uncli $exe $false $false) -eq '') { break } }
     }
     exit 3
   }
@@ -162,6 +244,7 @@ $hash = (Get-FileHash -Path $Installer -Algorithm SHA256).Hash.ToLower()
 
 $taskArgs = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$StagedScript`" -Run"
 $taskArgs += " -Delay $Delay"
+if ($Version -match '^[0-9A-Za-z.+-]+$') { $taskArgs += " -Version $Version" }
 if ($DryRun) { $taskArgs += ' -DryRun' }
 $how = $null
 try {

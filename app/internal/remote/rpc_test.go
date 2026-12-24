@@ -17,17 +17,20 @@ import (
 // widening of what the network can do: check it belongs (decision 0021).
 var pinnedMethods = []string{
 	"AnswerApproval", "AnswerAsk", "AnswerElicitation", "ApplyFolderTemplate", "Archive", "ArtifactFiles", "ArtifactLink",
-	"Bootstrap", "BuildContainer", "CLIChannels", "CLIStatus", "CallViewTool", "CancelSignIn", "CheckForUpdates", "Commands", "Containers",
-	"CreateSession", "CreateSessionWith", "Delete", "DeleteSafeEntry", "DeleteWith", "Editors", "ExplainCommand", "ExplainPage", "ExplainSize",
-	"FinishSignIn", "Focus", "FolderTemplate", "GitRepo", "HasDecisionKey", "ImportContainer", "ImportTranscript", "InstallUpdate", "Interrupt", "KnownTools",
-	"ListFolder", "MCPCallback", "MCPCancel", "MCPReconnect", "MCPSignIn",
-	"MCPSignOut", "MCPToggle", "MakeFolder", "MarkSafe", "MoveSafeEntry", "PageChanges", "Pages", "Pinned",
-	"PreviewClasses", "ProviderChannels", "ProviderStatus", "PushKey", "PushState", "PushSubscribe", "PushUnsubscribe", "Queue", "ReadArtifact", "ReadView",
-	"Rename", "Restart", "SafeList", "Search", "Send", "SendQueued", "SendWith", "SessionAllowlist", "SetAutoSummary", "SetBookmark",
-	"SetMode", "SetModel", "SetPinned", "SetPushNotifications", "SetResumeCutOff", "SetSafeEntry", "SetSafeLabel",
-	"SetShares", "SetSmartBookmark", "SetSortOrder", "SetUnattended", "SetViewContext", "SignIn", "SignInProgress", "StartSignIn", "StopSignIn", "SubmitLoginCode", "SuggestedContainers", "SummarisePage", "Teach", "TestPush",
-	"ToggleModifier", "Transcripts", "Unqueue", "UpdateStatus", "UploadLink", "Usage", "UsageReport",
-	"WatchFiles", "WatchRead",
+	"Bootstrap", "BuildContainer", "CLIChannels", "CLIStatus", "CallViewTool", "CancelSignIn", "CheckForUpdates",
+	"Commands", "Containers", "CreateSession", "CreateSessionWith", "Delete", "DeleteSafeEntry", "DeleteWith",
+	"DisablePlugin", "Editors", "EnablePlugin", "ExplainCommand", "ExplainPage", "ExplainSize", "FinishSignIn", "Focus",
+	"FolderTemplate", "GitRepo", "HasDecisionKey", "ImportContainer", "ImportTranscript", "InstallCLI", "InstallHubPlugin",
+	"InstallProvider", "InstallUpdate", "Interrupt", "KnownTools", "ListFolder", "MCPCallback", "MCPCancel",
+	"MCPReconnect", "MCPSignIn", "MCPSignOut", "MCPToggle", "MakeFolder", "MarkSafe", "MoveSafeEntry", "PageChanges",
+	"Pages", "Pinned", "PluginHub", "PluginReportURL", "PluginShareURL", "PreviewClasses", "ProviderChannels",
+	"ProviderStatus", "PushKey", "PushState", "PushSubscribe", "PushUnsubscribe", "Queue", "ReadArtifact", "ReadView",
+	"ReloadPlugins", "RemovePlugin", "Rename", "Restart", "SafeList", "Search", "Send", "SendQueued", "SendWith",
+	"SessionAllowlist", "SetAutoSummary", "SetBookmark", "SetCLIVersion", "SetMode", "SetModel", "SetPinned",
+	"SetProviderVersion", "SetPushNotifications", "SetResumeCutOff", "SetSafeEntry", "SetSafeLabel", "SetShares",
+	"SetSmartBookmark", "SetSortOrder", "SetUnattended", "SetViewContext", "SignIn", "SignInProgress", "StartSignIn",
+	"StopSignIn", "SubmitLoginCode", "SuggestedContainers", "SummarisePage", "Teach", "TestPush", "ToggleModifier",
+	"Transcripts", "Unqueue", "UpdateStatus", "UploadLink", "Usage", "UsageReport", "WatchFiles", "WatchRead",
 }
 
 func TestRPCMethods(t *testing.T) {
@@ -43,8 +46,7 @@ func TestRPCMethods(t *testing.T) {
 	// What stays at the server's own screen.
 	for _, m := range []string{"OpenFolder", "OpenFile", "OpenPath", "RevealFile", "RevealCLI",
 		"SetPreferences", "SetDecisionKey", "TestDecisionModel", "TestNotification",
-		"InstallCLI", "InstallProvider", "SetCLIVersion", "SetProviderVersion",
-		"SignInTerminal", "EnablePlugin", "DisablePlugin",
+		"SignInTerminal",
 		"InstallWSL", "StopContainers", "SaveContainer", "RemoveContainer",
 		"RemoveContainerConfig", "StartContainerSignIn", "SignOutContainers", "SignOutGuests", "Theme",
 		"ArtifactPath", "ClipboardFiles", "DescribePaths", "DescribeAttachments"} {
@@ -55,7 +57,7 @@ func TestRPCMethods(t *testing.T) {
 }
 
 // A host's own UNCLI offers its page what a device may call, less push and
-// updates, plus setting up the CLIs; never what needs the server's screen.
+// updates and choosing the CLIs' versions and plugins; never what needs the server's screen.
 func TestEmbeddedMethods(t *testing.T) {
 	ct := reflect.TypeOf(&client{})
 	got := EmbeddedMethods()
@@ -64,22 +66,15 @@ func TestEmbeddedMethods(t *testing.T) {
 			t.Errorf("%s is offered but the client has no such method", m)
 		}
 	}
-	for _, m := range []string{"InstallCLI", "StartSignIn", "FinishSignIn", "SignInProgress", "StopSignIn", "Send", "AnswerApproval"} {
+	for _, m := range []string{"InstallCLI", "InstallProvider", "StartSignIn", "FinishSignIn", "SignInProgress", "StopSignIn", "Send", "AnswerApproval"} {
 		if !slices.Contains(got, m) {
 			t.Errorf("a host's page can't call %s", m)
 		}
 	}
-	for _, m := range []string{"PushSubscribe", "TestPush", "InstallUpdate", "CheckForUpdates", "SignInTerminal", "OpenFolder", "SetPreferences", "BuildContainer"} {
+	for _, m := range []string{"PushSubscribe", "TestPush", "InstallUpdate", "CheckForUpdates", "SignInTerminal", "OpenFolder", "SetPreferences", "BuildContainer",
+		"SetCLIVersion", "SetProviderVersion", "EnablePlugin", "DisablePlugin", "ReloadPlugins", "PluginHub", "InstallHubPlugin", "RemovePlugin"} {
 		if slices.Contains(got, m) {
 			t.Errorf("%s must not be offered to a host's page", m)
-		}
-	}
-	// Devices still can't install the CLIs; they can sign any in (decision
-	// 0051).
-	for _, m := range setupMethods {
-		again := !strings.HasPrefix(m, "Install")
-		if rpcNames[m] != again {
-			t.Errorf("%s reachable from a device: %v, want %v", m, rpcNames[m], again)
 		}
 	}
 	if n := len(got); n != len(slices.Compact(slices.Sorted(slices.Values(got)))) {

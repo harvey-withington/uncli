@@ -12,12 +12,13 @@ import (
 
 // Event names the frontend subscribes to.
 const (
-	EvtSession        = "session:event"   // SessionEventMsg
-	EvtSessionView    = "session:changed" // session.View
-	EvtPage           = "page:changed"    // store.Page
-	EvtCLIProgress    = "cli:progress"    // Progress
-	EvtCLIStatus      = "cli:status"      // CLIStatus
-	EvtProviderStatus = "provider:status" // CLIStatus of any provider (its Provider says which)
+	EvtSession        = "session:event"     // SessionEventMsg
+	EvtSessionView    = "session:changed"   // session.View
+	EvtPage           = "page:changed"      // store.Page
+	EvtCLIProgress    = "cli:progress"      // Progress
+	EvtCLIStatus      = "cli:status"        // CLIStatus
+	EvtProviderStatus = "provider:status"   // CLIStatus of any provider (its Provider says which)
+	EvtProviders      = "providers:changed" // []Provider: a plugin added, removed, enabled or disabled
 )
 
 // Emitter delivers named events to the UI. The bridge implements it with

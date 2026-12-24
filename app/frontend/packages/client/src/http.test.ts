@@ -168,7 +168,7 @@ describe('httpBackend', () => {
     }
   })
 
-  it('sets up the CLIs only on a host’s own UNCLI, leaving the sign-in link to a click', async () => {
+  it('sets up the CLIs from a host’s page or a phone, leaving the sign-in link to a click', async () => {
     const methods: string[] = []
     const fetch = vi.fn(async (_url: string, init: RequestInit) => {
       const { method } = JSON.parse(init.body as string)
@@ -184,15 +184,18 @@ describe('httpBackend', () => {
     // Opened after an await, a browser would block it as a popup.
     expect(opened).not.toHaveBeenCalled()
     opened.mockRestore()
-    // A phone can't install a CLI, but can sign any of the PC's in (decision 0051).
+    // A phone installs and signs in any of the PC's (decisions 0051, 0054).
     const phone = httpBackend({ base: '', token: () => 'tok', fetch: fetch as never })
-    await expect(phone.installCLI()).rejects.toBeInstanceOf(RemoteOnlyError)
     methods.length = 0
+    await phone.installProvider('grok')
+    await phone.setProviderVersion('grok', '1.0.0')
+    await phone.enablePlugin('grok', 'hash')
+    await phone.installHubPlugin('grok')
     await phone.signIn('grok')
     await phone.submitLoginCode('grok', 'abc')
     await phone.signInProgress('grok')
     await phone.cancelSignIn('grok')
-    expect(methods).toEqual(['StartSignIn', 'FinishSignIn', 'SignInProgress', 'StopSignIn'])
+    expect(methods).toEqual(['InstallProvider', 'SetProviderVersion', 'EnablePlugin', 'InstallHubPlugin', 'StartSignIn', 'FinishSignIn', 'SignInProgress', 'StopSignIn'])
   })
 
   it('refuses what only works at the server', async () => {

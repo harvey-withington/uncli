@@ -30,8 +30,8 @@ type client struct {
 // the containers a project on the server suggests (decision 0033; the
 // phone's screens don't offer it). Left out, and shown disabled on remote
 // clients with the reason: opening things on the server's screen
-// (folders, files, editors, links, the clipboard, dropped paths), CLI
-// installs, versions and sign-in, plugins, editing and removing
+// (folders, files, editors, links, the clipboard, dropped paths), signing
+// in in a terminal, editing and removing
 // containers and WSL itself, the theme file, the decision model's key and
 // test, desktop notification tests and the desktop's own preferences.
 // Remote access itself (devices, pairing, turning it off) is only changed
@@ -49,6 +49,11 @@ var rpcMethods = []string{
 	// The same for the first provider only, as a UNCLI before 0051 paired
 	// with this one asks for it.
 	"SignIn", "SubmitLoginCode", "CancelSignIn",
+	// Setting the CLIs up: installing them, their versions, and plugins with
+	// their hub; said so on this PC (decision 0054).
+	"InstallCLI", "InstallProvider", "SetCLIVersion", "SetProviderVersion",
+	"EnablePlugin", "DisablePlugin", "ReloadPlugins", "PluginHub", "InstallHubPlugin", "RemovePlugin",
+	"PluginShareURL", "PluginReportURL",
 	// Sessions.
 	"CreateSession", "CreateSessionWith", "GitRepo", "Pages", "Send", "SendWith", "Queue", "Unqueue", "SendQueued", "Interrupt", "Restart", "Focus", "Rename", "Delete", "DeleteWith",
 	"Archive", "SetSortOrder", "SetModel", "ToggleModifier", "SetShares",
@@ -80,27 +85,20 @@ var rpcMethods = []string{
 // 0027): a paired device's methods, less push notifications (the host
 // notifies its users itself), UNCLI's updates (the host ships its UNCLI
 // with its own releases), the PC's preferences (the host's are its own to
-// set) and containers (they belong to the whole Windows
-// user, not one host), plus setting up the CLIs: the host's page is its
-// users' only way to install and sign in to them.
+// set), containers (they belong to the whole Windows
+// user, not one host), and the CLIs' versions and plugins (the host chooses
+// what it runs). Installing the CLIs and signing in to them stay: the
+// host's page is its users' only way to.
 func EmbeddedMethods() []string {
 	m := slices.DeleteFunc(slices.Clone(rpcMethods), func(m string) bool {
 		return strings.HasPrefix(m, "Push") || m == "SetPushNotifications" || m == "TestPush" ||
 			m == "UpdateStatus" || m == "CheckForUpdates" || m == "InstallUpdate" ||
 			m == "SetResumeCutOff" || m == "SetSmartBookmark" || m == "SetAutoSummary" ||
-			m == "SuggestedContainers" || m == "ImportContainer" || m == "BuildContainer"
+			m == "SuggestedContainers" || m == "ImportContainer" || m == "BuildContainer" ||
+			m == "SetCLIVersion" || m == "SetProviderVersion" || strings.Contains(m, "Plugin")
 	})
-	for _, s := range setupMethods {
-		if !slices.Contains(m, s) { // signing in is a device's too
-			m = append(m, s)
-		}
-	}
 	return m
 }
-
-// setupMethods install the CLIs and sign in to them, for a host's own
-// UNCLI. Not SignInTerminal: it opens a terminal on the server's screen.
-var setupMethods = []string{"InstallCLI", "InstallProvider", "StartSignIn", "FinishSignIn", "SignInProgress", "StopSignIn"}
 
 // StartSignIn starts a provider's sign-in. The page opens the link in its
 // user's browser; the CLI waits for the code, or for the link to be
@@ -109,6 +107,58 @@ var setupMethods = []string{"InstallCLI", "InstallProvider", "StartSignIn", "Fin
 // account would send the sessions there.
 func (c *client) StartSignIn(id string) (app.SignInStart, error) {
 	return c.svc.StartSignIn(context.Background(), id, c.device.Name)
+}
+
+// What a paired device changes in the CLIs' setup, this PC says (decision
+// 0054). A download goes on if the device goes to sleep: the API's calls
+// last as long as UNCLI, not the request.
+func (c *client) said(provider, did string, err error) {
+	if err == nil {
+		c.svc.SetUpFrom(c.device.Name, provider, did)
+	}
+}
+
+func (c *client) InstallCLI() (app.CLIStatus, error) { return c.InstallProvider("") }
+
+func (c *client) InstallProvider(id string) (app.CLIStatus, error) {
+	st, err := c.API.InstallProvider(id)
+	c.said(st.Provider, "installed "+c.svc.ProviderName(st.Provider)+" "+st.Version, err)
+	return st, err
+}
+
+func (c *client) SetCLIVersion(version string) (app.CLIStatus, error) {
+	return c.SetProviderVersion("", version)
+}
+
+func (c *client) SetProviderVersion(id, version string) (app.CLIStatus, error) {
+	st, err := c.API.SetProviderVersion(id, version)
+	c.said(st.Provider, "changed "+c.svc.ProviderName(st.Provider)+" to "+st.Version, err)
+	return st, err
+}
+
+func (c *client) EnablePlugin(id, hash string) error {
+	err := c.API.EnablePlugin(id, hash)
+	c.said(id, "enabled the "+c.svc.ProviderName(id)+" plugin", err)
+	return err
+}
+
+func (c *client) DisablePlugin(id string) error {
+	err := c.API.DisablePlugin(id)
+	c.said(id, "disabled the "+c.svc.ProviderName(id)+" plugin", err)
+	return err
+}
+
+func (c *client) InstallHubPlugin(id string) ([]app.Provider, error) {
+	ps, err := c.API.InstallHubPlugin(id)
+	c.said(id, "installed the "+c.svc.ProviderName(id)+" plugin from the hub", err)
+	return ps, err
+}
+
+func (c *client) RemovePlugin(id string) ([]app.Provider, error) {
+	name := c.svc.ProviderName(id) // gone once it's removed
+	ps, err := c.API.RemovePlugin(id)
+	c.said(id, "removed the "+name+" plugin", err)
+	return ps, err
 }
 
 // SignIn, SubmitLoginCode and CancelSignIn sign in the first provider, for

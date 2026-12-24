@@ -1,3 +1,5 @@
+import { tick } from 'svelte'
+
 // Settings is split into tabs. Each section has an id (#settings-<id>) that
 // palette commands and buttons elsewhere open Settings at; the section
 // decides the tab. The last tab is remembered per viewer.
@@ -35,15 +37,23 @@ export function tabOf(section: string): SettingsTab | null {
 }
 
 // The phone's Settings has the desktop's tabs, in the same order, less
-// those with nothing a phone may change (Approvals, Containers): General
-// (appearance, summaries, Smart Bookmark), Application (notifications,
-// updates), AI Providers (signing the PC's CLIs in) and Remote access
-// (this device and its pairing).
-export const PHONE_TABS: SettingsTab[] = ['general', 'application', 'providers', 'remote']
+// those it doesn't have yet (Approvals, Containers): General (appearance,
+// summaries, Smart Bookmark), Application (notifications, updates), AI
+// Providers and Plugins (as on the desktop, decision 0054) and Remote
+// access (this device and its pairing).
+export const PHONE_TABS: SettingsTab[] = ['general', 'application', 'providers', 'plugins', 'remote']
 
 // tabsFor is the tabs shown: Containers only where they run (Windows).
 export function tabsFor(platform: string | undefined): SettingsTab[] {
   return SETTINGS_TABS.filter(t => t !== 'containers' || platform === 'windows')
+}
+
+// showSection opens Settings at a section (settingsAt, from a button
+// elsewhere): its tab, if it's among those shown, scrolled to it.
+export function showSection(section: string, shown: SettingsTab[], choose: (tab: SettingsTab) => void) {
+  const to = tabOf(section)
+  if (to && shown.includes(to)) choose(to)
+  void tick().then(() => document.getElementById(`settings-${section}`)?.scrollIntoView?.({ block: 'start' }))
 }
 
 const KEY = 'uncli-settings-tab'

@@ -181,7 +181,7 @@
         <h1><SessionTitle {session} /></h1>
         <ActivityBadge state={session.state} />
         {#if quiet}<BackgroundBadge {session} />{/if}
-        <MessageStamp at={session.lastMessageAt} />
+        <div class="under"><MessageStamp at={session.lastMessageAt} /><GitBranch git={session.git} /></div>
       </div>
       {#if options}
         <!-- Open, Options shows every icon the desktop's title line has, each
@@ -425,6 +425,22 @@
     flex-direction: column;
     gap: 2px;
     padding-left: var(--space-2);
+  }
+  /* When it was last messaged and the branch it's on, the branch cut short
+     where they don't both fit. */
+  .under {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+  .under:empty {
+    display: none;
+  }
+  .under :global(.branch) {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: none;
   }
   .bar h1 {
     font-size: var(--text-md);

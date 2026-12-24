@@ -41,8 +41,8 @@ export interface Transport {
   // attach turns attachments into what the server takes (files on this PC
   // uploaded first); absent, they go as they are.
   attach?(refs: AttachmentRef[]): Promise<AttachmentRef[]>
-  // canSetUp: the server is a host's own UNCLI (decision 0027), which lets
-  // its page install the CLIs and sign in to them; a phone can't.
+  // canSetUp: this client offers to install the CLIs and sign in to them: a
+  // paired phone (decision 0054), and a host's own UNCLI's page (0027).
   canSetUp?: boolean
 }
 
@@ -56,6 +56,7 @@ export function dispatchEvent(name: string, data: unknown, h: Handlers): void {
     case 'cli:progress': return h.cliProgress(data as never)
     case 'cli:status': return h.cliStatus(data as never)
     case 'provider:status': return h.providerStatus?.(data as never)
+    case 'providers:changed': return h.providersChanged?.(data as never)
     case 'containers:changed': return h.containersChanged?.(data as never)
     case 'update:status': return h.updateStatus?.(data as never)
   }
@@ -65,13 +66,6 @@ export function remoteBackend(tr: Transport): Backend {
   const call = <T>(method: string, ...params: unknown[]) => tr.call<T>(method, ...params)
   const attach = async (refs: AttachmentRef[]) => (tr.attach ? tr.attach(refs) : refs)
   const only = (method: string) => () => Promise.reject(new RemoteOnlyError(method))
-  // Setting up the CLIs, where the server allows it (canSetUp).
-  const setup = tr.canSetUp
-    ? {
-        installCLI: () => call<CLIStatus>('InstallCLI'),
-        installProvider: (pid: string) => call<CLIStatus>('InstallProvider', pid),
-      }
-    : {}
 
   return {
     kind: 'http',
@@ -82,7 +76,7 @@ export function remoteBackend(tr: Transport): Backend {
     providerStatus: (pid, fresh) => call('ProviderStatus', pid, fresh),
     cliChannels: () => call('CLIChannels'),
     providerChannels: pid => call('ProviderChannels', pid),
-    installCLI: only('installCLI'),
+    installCLI: () => call('InstallCLI'),
     // Signing a provider's CLI in, on the server (decisions 0034, 0051).
     // Its link isn't opened here: after an await, a browser takes that for
     // a popup, so the sign-in offers it to click.
@@ -90,18 +84,17 @@ export function remoteBackend(tr: Transport): Backend {
     submitLoginCode: (pid, code) => call<CLIStatus>('FinishSignIn', pid, code),
     signInProgress: pid => call<SignInState>('SignInProgress', pid),
     cancelSignIn: pid => call<void>('StopSignIn', pid),
-    setCLIVersion: only('setCLIVersion'),
-    installProvider: only('installProvider'),
-    setProviderVersion: only('setProviderVersion'),
-    enablePlugin: only('enablePlugin'),
-    disablePlugin: only('disablePlugin'),
-    // The plugin hub is setup: the desktop's, kept off the allowlist.
-    reloadPlugins: only('reloadPlugins'),
-    pluginHub: only('pluginHub'),
-    installHubPlugin: only('installHubPlugin'),
-    removePlugin: only('removePlugin'),
-    pluginShareURL: only('pluginShareURL'),
-    pluginReportURL: only('pluginReportURL'),
+    setCLIVersion: v => call('SetCLIVersion', v),
+    installProvider: pid => call('InstallProvider', pid),
+    setProviderVersion: (pid, v) => call('SetProviderVersion', pid, v),
+    enablePlugin: (pid, hash) => call('EnablePlugin', pid, hash),
+    disablePlugin: pid => call('DisablePlugin', pid),
+    reloadPlugins: () => call('ReloadPlugins'),
+    pluginHub: refresh => call('PluginHub', refresh),
+    installHubPlugin: pid => call('InstallHubPlugin', pid),
+    removePlugin: pid => call('RemovePlugin', pid),
+    pluginShareURL: pid => call('PluginShareURL', pid),
+    pluginReportURL: (pid, works) => call('PluginReportURL', pid, works),
     signInTerminal: only('signInTerminal'),
     revealCLI: only('revealCLI'),
     pickFolder: only('pickFolder'),
@@ -243,7 +236,6 @@ export function remoteBackend(tr: Transport): Backend {
     testPush: () => call('TestPush'),
     artifactLink: async (s, r) => absolute(tr.base(), await call<string>('ArtifactLink', s, r)),
     uploadLink: async up => absolute(tr.base(), await call<string>('UploadLink', up)),
-    ...setup,
   }
 }
 

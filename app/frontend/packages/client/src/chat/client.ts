@@ -117,6 +117,11 @@ export class ChatClient {
       cliProgress: p => this.set({ progress: p }),
       cliStatus: s => this.set({ cli: s }),
       providerStatus: s => { if (s.provider) this.set({ providerStatus: { ...this.s.providerStatus, [s.provider]: s } }) },
+      providersChanged: providers => {
+        if (!this.s.boot) return
+        this.set({ boot: { ...this.s.boot, providers } })
+        void this.loadProviders()
+      },
       containersChanged: c => this.set({ containers: c }),
       notifyOpen: id => this.notice({ kind: 'notifyOpen', sessionId: id }),
       remoteStatus: s => this.set({ remote: s }),

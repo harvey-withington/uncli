@@ -190,7 +190,7 @@ func (s *Service) guestLogin(ctx context.Context, provider string) (core.Command
 		return core.Command{}, none, err
 	}
 	if !x.adapter.GuestSignIn().OwnState {
-		return core.Command{}, none, fmt.Errorf("%s has its own sign-in for containers", s.providerName(provider))
+		return core.Command{}, none, fmt.Errorf("%s has its own sign-in for containers", s.ProviderName(provider))
 	}
 	g, err := s.guestToSignIn(ctx, provider, id)
 	if err != nil {

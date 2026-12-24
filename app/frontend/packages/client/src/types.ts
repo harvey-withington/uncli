@@ -708,6 +708,14 @@ export interface UpdateRelease {
 
 export type UpdateState = 'idle' | 'checking' | 'downloading' | 'installing' | 'error'
 
+// An update that didn't work here: the PC put the version before back by
+// itself. version is the one that didn't work, if known.
+export interface UpdateWentBack {
+  version?: string
+  why: 'exited' | 'silent' | 'unreachable'
+  at: string // ISO time
+}
+
 export interface UpdateStatus {
   current: string // this build's version, or "dev"
   dev: boolean // a development build: it never checks
@@ -718,6 +726,7 @@ export interface UpdateStatus {
   error?: string
   checkedAt?: number // ms
   blocked?: string // why Update now can't work on this PC: the release page is offered instead
+  wentBack?: UpdateWentBack // the last update was undone (decision 0053)
 }
 
 // How long a session's conversation stays cached after its last message:
@@ -1006,6 +1015,7 @@ export interface Handlers {
   cliProgress(p: Progress): void
   cliStatus(s: CLIStatus): void
   providerStatus?(s: CLIStatus): void // any provider's, its provider field says which
+  providersChanged?(p: Provider[]): void // a plugin added, removed, enabled or disabled, here or on another device
   containersChanged?(c: ContainersInfo): void
   notifyOpen?(sessionId: string): void // the user clicked a notification ("" for the tray icon)
   remoteStatus?(s: RemoteStatus): void // Remote access changed state (the server's window only)
@@ -1114,7 +1124,7 @@ export interface RemoteStatus {
 export interface Backend {
   readonly kind: 'wails' | 'mock' | 'http'
   // canSetUp: an HTTP backend that may install the CLIs and sign in to
-  // them (a host's own UNCLI, decision 0027); a phone's may not.
+  // them (a paired phone's, decision 0054; a host's own UNCLI's, 0027).
   readonly canSetUp?: boolean
   subscribe(h: Handlers): () => void
   bootstrap(): Promise<Bootstrap>

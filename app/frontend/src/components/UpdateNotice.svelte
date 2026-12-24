@@ -1,5 +1,6 @@
 <script lang="ts">
   import { useApp } from '../lib/context'
+  import { wentBackText } from '../lib/update'
   import { t } from '@goodegg/uncli-chat/lib/i18n.svelte'
   import Icon from '@goodegg/uncli-chat/components/Icon.svelte'
 
@@ -8,20 +9,37 @@
   // new on its release page. Then how far it's got: downloading, handed to
   // the installer (UNCLI restarts in a moment), or why it failed. Where
   // Update now can't work on this PC (blocked: README, "Updates"), why, with
-  // Download (the release page) instead. Nothing while there's no newer
-  // release.
+  // Download (the release page) instead. An update the PC undid by itself
+  // (decision 0053) says so, until dismissed or another is tried. Nothing
+  // while there's neither.
+  const DISMISSED = 'uncli-update-went-back-seen'
   const app = useApp()
   const u = $derived(app.update)
   const version = $derived(u?.latest?.version ?? '')
-  const shown = $derived(!!u && (u.available || u.state === 'downloading' || u.state === 'installing'))
+  let dismissed = $state(localStorage.getItem(DISMISSED) ?? '')
+  const wentBack = $derived(u?.state === 'idle' && u.wentBack?.at !== dismissed ? wentBackText(u) : '')
+  const shown = $derived(!!u && (u.available || !!wentBack || u.state === 'downloading' || u.state === 'installing'))
+
+  function dismiss() {
+    dismissed = u?.wentBack?.at ?? ''
+    localStorage.setItem(DISMISSED, dismissed)
+  }
 </script>
 
 {#if u && shown}
-  <div class="update" class:failed={u.state === 'error' || !!u.blocked} role="status">
+  <div class="update" class:failed={u.state === 'error' || !!u.blocked || !!wentBack} role="status">
     {#if u.state === 'downloading'}
       <p><Icon name="loader" spin size={14} />{t('update.downloading', { version, percent: u.percent ?? 0 })}</p>
     {:else if u.state === 'installing'}
       <p><Icon name="loader" spin size={14} />{t('update.installing', { version })}</p>
+    {:else if wentBack}
+      <p><Icon name="triangle-alert" size={14} /><span>{wentBack}</span></p>
+      <div class="acts">
+        {#if u.available && !u.blocked}
+          <button class="btn primary small" onclick={() => app.installUpdate()}>{t(version === u.wentBack?.version ? 'update.retry' : 'update.now')}</button>
+        {/if}
+        <button class="btn ghost small" onclick={dismiss}>{t('common.dismiss')}</button>
+      </div>
     {:else if u.blocked}
       <p><Icon name="triangle-alert" size={14} /><span>{t('update.blocked', { version, why: u.blocked })}</span></p>
       {#if u.latest?.url}

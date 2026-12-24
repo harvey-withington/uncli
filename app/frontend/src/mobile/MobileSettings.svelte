@@ -1,22 +1,25 @@
 <script lang="ts">
   import AppearanceSection from '../components/AppearanceSection.svelte'
   import Modal from '@goodegg/uncli-chat/components/Modal.svelte'
-  import SignInSection from '../components/SignInSection.svelte'
+  import PluginHub from '../components/PluginHub.svelte'
+  import ProviderSection from '../components/ProviderSection.svelte'
   import SmartBookmarkSection from '../components/SmartBookmarkSection.svelte'
   import SummarySection from '../components/SummarySection.svelte'
   import UpdateSection from '../components/UpdateSection.svelte'
   import { t } from '@goodegg/uncli-chat/lib/i18n.svelte'
-  import type { Snippet } from 'svelte'
+  import { onMount, type Snippet } from 'svelte'
   import { useShell } from '@goodegg/uncli-chat/lib/shell.svelte'
-  import { PHONE_TABS, loadSettingsTab, nextTab, saveSettingsTab, type SettingsTab } from '../lib/settings'
+  import { useApp } from '../lib/context'
+  import { PHONE_TABS, loadSettingsTab, nextTab, saveSettingsTab, showSection, type SettingsTab } from '../lib/settings'
 
   const shell = useShell()
+  const app = useApp()
 
   // The phone's Settings, in the desktop's tabs (lib/settings.ts, PHONE_TABS)
   // along the top: General (its look, summaries and Smart Bookmark, the
   // PC's preferences it may change), Application (what it's told about:
   // notifications, from the slot; the PC's updates, decision 0025), AI
-  // Providers (signing the PC's CLIs in, decision 0051) and
+  // Providers and Plugins (the desktop's own sections, decision 0054) and
   // Remote access (this device and the server it's paired with, its
   // nickname, and Forget this device, which drops its token here; the
   // server keeps it listed until it's revoked there). The server's
@@ -38,11 +41,26 @@
   let tab = $state<SettingsTab>(loadSettingsTab(PHONE_TABS))
   let panel: HTMLElement | undefined = $state()
 
+  // The tabs can be wider than the phone: the chosen one is scrolled to.
+  function showTab() {
+    document.getElementById(`settings-tab-${tab}`)?.scrollIntoView?.({ inline: 'center', block: 'nearest' })
+  }
+  onMount(showTab)
+
   function choose(next: SettingsTab) {
     tab = next
     saveSettingsTab(next)
     panel?.scrollTo?.({ top: 0 })
+    showTab()
   }
+
+  // Opened at a section, from New session or a chat that couldn't sign in.
+  $effect(() => {
+    const at = app.settingsAt
+    if (!at) return
+    app.settingsAt = ''
+    showSection(at, PHONE_TABS, choose)
+  })
 
   // ← / → / Home / End move between the tabs (one tab stop).
   function onkeydown(e: KeyboardEvent) {
@@ -83,7 +101,11 @@
       {@render notifications?.()}
       <UpdateSection />
     {:else if tab === 'providers'}
-      <SignInSection />
+      {#each app.boot?.providers ?? [] as p (p.id)}
+        <ProviderSection provider={p} />
+      {/each}
+    {:else if tab === 'plugins'}
+      <PluginHub />
     {:else}
       <section>
         <h3>{t('mobile.thisDevice')}</h3>
@@ -144,6 +166,11 @@
     overflow-x: hidden;
     overflow-y: auto;
     outline: none;
+  }
+  /* The desktop's sections, with buttons a thumb can hit, one line each. */
+  .panel :global(.btn) {
+    min-height: 40px;
+    white-space: nowrap;
   }
   section + section,
   :global(section) + section {

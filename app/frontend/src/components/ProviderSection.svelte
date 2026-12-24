@@ -3,6 +3,7 @@
   import { useApp } from '../lib/context'
   import { t } from '@goodegg/uncli-chat/lib/i18n.svelte'
   import { namesOf } from '@goodegg/uncli-chat/lib/api'
+  import { atServer } from '@goodegg/uncli-chat/lib/remoteonly'
   import Icon from '@goodegg/uncli-chat/components/Icon.svelte'
   import CodeSignIn from '@goodegg/uncli-chat/components/CodeSignIn.svelte'
   import ContainerSignIn from './ContainerSignIn.svelte'
@@ -15,7 +16,8 @@
   // version (anything but the pinned one is at the user's own risk), the
   // account it's signed in with, and, on Windows, its sign-in for containers
   // (ContainerSignIn). One whose CLI signs in elsewhere (in its own app or
-  // terminal) says so and checks again on request.
+  // terminal) says so and checks again on request. The same on a paired
+  // phone (decision 0054), less what opens on the PC's screen.
   interface Props {
     provider: Provider
   }
@@ -23,6 +25,7 @@
   let { provider }: Props = $props()
   const app = useApp()
   const names = $derived(namesOf(provider))
+  const here = $derived(atServer(app.backend))
   // The first provider keeps the plain section ids palette commands open.
   const first = $derived(provider.id === app.boot?.providers[0]?.id)
   const sid = (part: string) => (first ? `settings-${part}` : `settings-${part}-${provider.id}`)
@@ -44,8 +47,11 @@
   const containers = $derived(app.boot?.platform === 'windows' ? app.containers : null)
   const downloading = $derived(busy && app.progress?.provider === provider.id ? app.progress : null)
 
+  // Only when the version itself changes: a status that says the same (a
+  // sign-in, a change on another device) leaves what's being typed.
+  const current = $derived(status?.version ?? '')
   $effect(() => {
-    version = app.statusOf(provider.id)?.version ?? ''
+    version = current
     const ch = first ? app.backend.cliChannels() : app.backend.providerChannels(provider.id)
     ch.then(c => (channels = c)).catch(() => {})
     if (app.boot?.platform === 'windows' && !app.containers) void app.loadContainers()
@@ -205,7 +211,9 @@
         <p class="muted small">{t(terminal ? 'settings.signInElsewhereAgain' : 'settings.signInAgain.hint', names)}</p>
       {/if}
       <div class="buttons">
-        {#if terminal}
+        {#if terminal && !here}
+          <p class="muted small">{t('mobile.signInAtPC', names)}</p>
+        {:else if terminal}
           <button class="btn small" class:primary={!opened && !status?.loggedIn} onclick={signInTerminal}>
             <Icon name="terminal" size={13} />{t(status?.loggedIn ? 'settings.signInAgain.link' : opened ? 'settings.signInAgain' : 'settings.signInTerminal')}
           </button>
@@ -215,9 +223,11 @@
         <button class="btn small" onclick={check} disabled={checking}>
           {#if checking}<Icon name="loader" spin size={13} />{/if}{t('settings.checkAgain')}
         </button>
-        <button class="btn small ghost" onclick={() => run(() => app.backend.revealCLI(provider.id))}>
-          <Icon name="folder-open" size={13} />{t('settings.showCLI', names)}
-        </button>
+        {#if here}
+          <button class="btn small ghost" onclick={() => run(() => app.backend.revealCLI(provider.id))}>
+            <Icon name="folder-open" size={13} />{t('settings.showCLI', names)}
+          </button>
+        {/if}
       </div>
     </div>
   {/if}
@@ -229,7 +239,7 @@
   {/if}
   {#if plugin}<PluginActions {provider} />{/if}
 
-  {#if containers && !plugin?.error && (!plugin || plugin.enabled)}<ContainerSignIn {provider} info={containers} />{/if}
+  {#if here && containers && !plugin?.error && (!plugin || plugin.enabled)}<ContainerSignIn {provider} info={containers} />{/if}
 </section>
 
 <style>
@@ -304,6 +314,7 @@
   }
   .row .input {
     flex: 1;
+    min-width: 0;
     font-family: var(--mono);
   }
   .channels {

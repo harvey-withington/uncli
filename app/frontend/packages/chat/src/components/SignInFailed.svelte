@@ -71,7 +71,7 @@
         <Icon name="log-in" size={13} />{t('signinFailed.signInContainers')}
       </button>
     {:else if container && !here}
-      <!-- At the PC only (the phone sets nothing up): the line above says where. -->
+      <!-- At the PC only, so far: the line above says where. -->
     {:else if here && provider}
       <CodeSignIn provider={container ? inContainers(provider.id) : provider.id} label={t(container ? 'signinFailed.signInContainers' : 'signinFailed.signIn')} primary backend={itsPC} onsignedin={() => { signedIn = true; signingIn = false }} bind:active={signingIn} />
     {:else if provider && chat.openSettings && server === LOCAL}

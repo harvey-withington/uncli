@@ -13,8 +13,8 @@ export function atServer(backend: Pick<Backend, 'kind'>, sessionId?: string | nu
 }
 
 // canSetUp: the CLIs can be installed and signed in to through the
-// backend: the window's, the mock's, or a host's own UNCLI (decision 0027),
-// whose page is its user's way in. Not a phone's.
+// backend: the window's, the mock's, a paired phone's (decision 0054), or a
+// host's own UNCLI (decision 0027), whose page is its user's way in.
 export function canSetUp(backend: Pick<Backend, 'kind' | 'canSetUp'>): boolean {
   return atServer(backend) || !!backend.canSetUp
 }
