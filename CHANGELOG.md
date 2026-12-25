@@ -4,7 +4,9 @@ What changed in each release of UNCLI, newest first. The release workflow
 publishes a version's section as its release notes, so each heading is
 `## <version>` exactly as tagged, without the v.
 
-## Unreleased
+## 0.29.0-alpha
+
+The whole of UNCLI on your phone, any CLI in containers, signing in to every CLI from anywhere, and pictures, sound and video in the File tab.
 
 - **Pictures, sound and video play in UNCLI.** The File tab now shows them beside your text files, so when the AI makes or downloads an image, a song or a clip into the session's folder, you can see or hear it there: PNG, JPEG, GIF, WebP, AVIF, MP3, WAV, M4A, AAC, Ogg, Opus, FLAC, MP4, WebM and MOV. The Artifacts tab plays sound and video too. Files of any size work, on the PC, the phone and a paired server's sessions, and one that changes is shown again. Clicking one in a page's file list opens it on the File tab, no longer in your code editor.
 - **Zoom into a picture.** Pinch or double-tap it on a phone; on the PC, use the wheel, double-click or the + and - keys. Drag to move around, and use the buttons to fit it, see it at its actual size or give it the whole screen. The page itself no longer zooms instead.
