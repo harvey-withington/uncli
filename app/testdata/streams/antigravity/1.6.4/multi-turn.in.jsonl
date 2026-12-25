@@ -1,0 +1,5 @@
+{"id":1,"jsonrpc":"2.0","method":"initialize","params":{"clientCapabilities":{"fs":{"readTextFile":false,"writeTextFile":false},"terminal":false},"clientInfo":{"name":"uncli","version":"1"},"protocolVersion":1}}
+{"id":2,"jsonrpc":"2.0","method":"session/new","params":{"cwd":"C:\\uncli-spike","mcpServers":[]}}
+{"id":3,"jsonrpc":"2.0","method":"session/set_model","params":{"modelId":"gemini-4-hydrogen-low","sessionId":"135c5218-377b-455b-9638-9f3e5b02a3b9"}}
+{"id":4,"jsonrpc":"2.0","method":"session/prompt","params":{"prompt":[{"text":"Remember the number 42. Reply with just OK.","type":"text"}],"sessionId":"135c5218-377b-455b-9638-9f3e5b02a3b9"}}
+{"id":5,"jsonrpc":"2.0","method":"session/prompt","params":{"prompt":[{"text":"Write a two-line markdown list of fruits, then a fenced js code block printing the number I gave you.","type":"text"}],"sessionId":"135c5218-377b-455b-9638-9f3e5b02a3b9"}}

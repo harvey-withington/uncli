@@ -1,7 +1,0 @@
-{"id":1,"jsonrpc":"2.0","method":"initialize","params":{"clientCapabilities":{"fs":{"readTextFile":false,"writeTextFile":false},"terminal":false},"clientInfo":{"name":"uncli","version":"1"},"protocolVersion":1}}
-{"id":2,"jsonrpc":"2.0","method":"session/new","params":{"cwd":"C:\\uncli-spike","mcpServers":[]}}
-{"id":3,"jsonrpc":"2.0","method":"session/set_model","params":{"modelId":"gemini-4-hydrogen-low","sessionId":"bbf38589-646a-4fa1-b8c8-8354055d6e4a"}}
-{"id":4,"jsonrpc":"2.0","method":"session/prompt","params":{"prompt":[{"text":"Read note.txt, then create a file colour.txt containing just the colour from note.txt, then run the shell command: Get-Content colour.txt . Reply with the command output.","type":"text"}],"sessionId":"bbf38589-646a-4fa1-b8c8-8354055d6e4a"}}
-{"id":"1","jsonrpc":"2.0","result":{"outcome":{"optionId":"allow","outcome":"selected"}}}
-{"id":"2","jsonrpc":"2.0","result":{"outcome":{"optionId":"allow","outcome":"selected"}}}
-{"id":"3","jsonrpc":"2.0","result":{"outcome":{"optionId":"allow","outcome":"selected"}}}

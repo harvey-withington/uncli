@@ -39,8 +39,8 @@ func but(all []string, less ...string) []string {
 // approvals capability only says it should. OpenCode, which had it too,
 // wrote without asking until its plugin told it to ask (2026-12-25).
 var seenToAsk = map[string]string{
-	"claude":      "TestEveryRealProvider, 2.1.354",
-	"antigravity": "TestEveryRealProvider, 1.6.1",
+	"claude":      "TestEveryRealProvider, 2.1.358",
+	"antigravity": "TestEveryRealProvider, 1.6.4",
 	"copilot":     "TestEveryRealProvider, 1.0.125",
 	"grok":        "testdata/streams/grok/1.0.50/tools-allow and tools-deny",
 	"opencode":    "TestEveryRealProvider, 2.5.1",

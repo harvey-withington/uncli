@@ -1,0 +1,4 @@
+{"id":1,"jsonrpc":"2.0","method":"initialize","params":{"clientCapabilities":{"fs":{"readTextFile":false,"writeTextFile":false},"terminal":false},"clientInfo":{"name":"uncli","version":"1"},"protocolVersion":1}}
+{"id":2,"jsonrpc":"2.0","method":"session/load","params":{"cwd":"C:\\uncli-spike","mcpServers":[],"sessionId":"135c5218-377b-455b-9638-9f3e5b02a3b9"}}
+{"id":3,"jsonrpc":"2.0","method":"session/set_model","params":{"modelId":"gemini-4-hydrogen-low","sessionId":"135c5218-377b-455b-9638-9f3e5b02a3b9"}}
+{"id":4,"jsonrpc":"2.0","method":"session/prompt","params":{"prompt":[{"text":"What number did I ask you to remember? Reply with just the number.","type":"text"}],"sessionId":"135c5218-377b-455b-9638-9f3e5b02a3b9"}}

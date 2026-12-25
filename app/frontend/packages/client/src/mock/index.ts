@@ -208,7 +208,7 @@ function mockMCP(): MCPServer[] {
 function session(id: string, profileId: string, title: string, state: ActivityState, extra: Partial<SessionView> = {}): SessionView {
   return {
     id, title, adapter: 'claude', runtime: 'local', profileId, workdir: `C:\\Users\\you\\${profileId}`,
-    providerSid: '', cliVersion: '2.1.354', model: profiles.find(p => p.id === profileId)?.model ?? 'sonnet',
+    providerSid: '', cliVersion: '2.1.358', model: profiles.find(p => p.id === profileId)?.model ?? 'sonnet',
     modifiers: [], sortOrder: 0, archived: false, createdAt: Date.now(), updatedAt: Date.now(),
     state, running: state !== 'idle', busy: false, ...shareFields(profileId, extra), ...extra,
   }
@@ -368,7 +368,7 @@ export function mockBackend(opts: { cli?: Partial<CLIStatus>; signInFailed?: boo
     const last = pages[s.id]?.at(-1)
     if (last) s.lastMessageAt = last.startedAt
   }
-  let cli: CLIStatus = { installed: true, version: '2.1.354', pinned: '2.1.354', custom: false, loggedIn: true, email: 'you@example.com', subscription: 'max', ...opts.cli }
+  let cli: CLIStatus = { installed: true, version: '2.1.358', pinned: '2.1.358', custom: false, loggedIn: true, email: 'you@example.com', subscription: 'max', ...opts.cli }
   // The second provider: ?agy=none (not installed), ?agy=signedout;
   // otherwise installed and signed in.
   const agyMode = new URLSearchParams(location.search).get('agy')
@@ -589,7 +589,7 @@ export function mockBackend(opts: { cli?: Partial<CLIStatus>; signInFailed?: boo
     async signInProgress(id) { return { waiting: approving, status: statusOf(id) } },
     async cancelSignIn() { approving = false },
     async setCLIVersion(v) { cli = { ...cli, version: v || cli.pinned }; return cli },
-    async cliChannels() { return { stable: '2.1.354', latest: '2.1.355' } },
+    async cliChannels() { return { stable: '2.1.358', latest: '2.1.359' } },
     async providerStatus(id) { return statusOf(id) },
     async installProvider(id) {
       if (id === 'example-cli') {

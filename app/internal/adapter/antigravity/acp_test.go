@@ -14,8 +14,8 @@ import (
 	"github.com/harvey-withington/uncli/app/internal/core"
 )
 
-// The built-in adapter's ACP driver against the 1.6.1 recordings
-// (testdata/streams/antigravity/1.6.1, recorded over ACP by uncli-record,
+// The built-in adapter's ACP driver against the 1.6.4 recordings
+// (testdata/streams/antigravity/1.6.4, recorded over ACP by uncli-record,
 // decision 0050): it must send what was sent, line for line, and read
 // what came back.
 

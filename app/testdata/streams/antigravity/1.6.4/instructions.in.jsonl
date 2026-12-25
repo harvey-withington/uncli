@@ -1,0 +1,4 @@
+{"id":1,"jsonrpc":"2.0","method":"initialize","params":{"clientCapabilities":{"fs":{"readTextFile":false,"writeTextFile":false},"terminal":false},"clientInfo":{"name":"uncli","version":"1"},"protocolVersion":1}}
+{"id":2,"jsonrpc":"2.0","method":"session/new","params":{"_meta":{"antigravity":{"systemPrompt":{"append":"End every reply with the word PINEAPPLE on a line of its own."}}},"cwd":"C:\\uncli-spike","mcpServers":[]}}
+{"id":3,"jsonrpc":"2.0","method":"session/set_model","params":{"modelId":"gemini-4-hydrogen-low","sessionId":"f47cd953-d498-4186-b796-25183be41adf"}}
+{"id":4,"jsonrpc":"2.0","method":"session/prompt","params":{"prompt":[{"text":"Say hello in five words.","type":"text"}],"sessionId":"f47cd953-d498-4186-b796-25183be41adf"}}

@@ -237,6 +237,7 @@ func recordTranscript(ctx context.Context, cli, from, version, work, cfg, token 
 	s := string(saved)
 	for _, p := range []struct{ from, to string }{
 		{projectKey(dir), projectKey(scrubbed)}, {dir, scrubbed}, {cfg, scrubHome + `\.claude`}, {home, scrubHome},
+		{projectKey(home), projectKey(scrubHome)},
 	} {
 		s = replaceEscaped(s, p.from, p.to)
 	}
@@ -260,6 +261,8 @@ func seedWork() (string, error) {
 		return "", err
 	}
 	_ = exec.Command("git", "-C", dir, "init", "-q").Run()
+	// The CLI tells the model the git user's name: not the recorder's own.
+	_ = exec.Command("git", "-C", dir, "config", "user.name", "User").Run()
 	return dir, nil
 }
 
@@ -854,6 +857,7 @@ func (f *fixture) save(dst string, out []string, stderr, work string) error {
 		for _, p := range []struct{ from, to string }{
 			{projectKey(work), projectKey(scrubWork)}, // the work folder's conversations, by the CLI's name for it
 			{work, scrubWork}, {scripts, `C:\uncli-spike`}, {f.config, scrubHome + `\.claude`}, {home, scrubHome},
+			{projectKey(home), projectKey(scrubHome)},
 		} {
 			if p.from == "" {
 				continue

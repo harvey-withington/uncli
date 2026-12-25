@@ -19,7 +19,7 @@ publishes a version's section as its release notes, so each heading is
 - **Browse for a container's folder.** The container editor has a button to choose a folder to share, instead of only typing its path.
 - **The phone shows a session's git branch**, beside the time under its title, as the desktop does after its folder.
 - **Uncommitted changes show beside the branch.** A session's header says how many files in its repository have changes that aren't committed ("3 changed"), on the PC and the phone. It's counted while you have the session open.
-- **The latest Antigravity CLI.** UNCLI was stuck on the Antigravity CLI 1.5.23, since newer ones let a tool call run when UNCLI's check of it failed. UNCLI now talks to it the way it talks to Grok (the Agent Client Protocol), where a call waits for your answer and runs only if you allow it, so it moves to 1.6.1. Sessions work as before: approvals, MCP servers, instructions, plan mode, attachments and resuming.
+- **The latest Antigravity CLI.** UNCLI was stuck on the Antigravity CLI 1.5.23, since newer ones let a tool call run when UNCLI's check of it failed. UNCLI now talks to it the way it talks to Grok (the Agent Client Protocol), where a call waits for your answer and runs only if you allow it, so it moves to 1.6.4. Sessions work as before: approvals, MCP servers, instructions, plan mode, attachments and resuming.
 - **Choosing a file in an artifact no longer closes UNCLI.** An artifact or a tool's view can have a button that picks a file. On Windows, closing that file dialog, with a file or without, could end UNCLI without a word. New Session's folder dialog wasn't affected.
 - **A CLI that isn't signed in says where to sign in.** With a CLI UNCLI took for signed in, such as an older Gemini CLI plugin's, a chat failed with no way on and Settings showed no way to sign in. The chat now has a button to its sign-in in Settings, and Settings → AI Providers always offers signing in, again too.
 - **Plugin updates show with the plugin.** A provider plugin with a newer version in the hub says so in its own section under AI Providers, with an Update button, not only in the hub's list.
@@ -32,6 +32,7 @@ publishes a version's section as its release notes, so each heading is
 - **Ubuntu containers.** Most CLIs have no build for Alpine Linux, so there's now a Sandbox and an Isolated on Ubuntu 26.04, and new containers start on it. The Alpine ones are still there, marked as such, and their sessions carry on unchanged. Each container names the CLIs it can't run.
 - **Copy a container.** The copy button beside a container starts a new one with the same packages, setup steps and shares. Choose another Linux and UNCLI renames the packages it knows by another name there.
 - **A new CLI version needs no container rebuild.** Every container shares one copy of each CLI, kept outside them, and older Linux copies are removed.
+- **Claude Code 2.1.358** (was 2.1.354).
 
 ## 0.28.0-alpha
 

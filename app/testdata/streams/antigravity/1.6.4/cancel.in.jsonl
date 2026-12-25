@@ -1,0 +1,5 @@
+{"id":1,"jsonrpc":"2.0","method":"initialize","params":{"clientCapabilities":{"fs":{"readTextFile":false,"writeTextFile":false},"terminal":false},"clientInfo":{"name":"uncli","version":"1"},"protocolVersion":1}}
+{"id":2,"jsonrpc":"2.0","method":"session/new","params":{"cwd":"C:\\uncli-spike","mcpServers":[]}}
+{"id":3,"jsonrpc":"2.0","method":"session/set_model","params":{"modelId":"gemini-4-hydrogen-low","sessionId":"1f9b0ed9-690e-40ae-b972-1d4ce9fcf7e9"}}
+{"id":4,"jsonrpc":"2.0","method":"session/prompt","params":{"prompt":[{"text":"Write a 400-word story about a lighthouse keeper.","type":"text"}],"sessionId":"1f9b0ed9-690e-40ae-b972-1d4ce9fcf7e9"}}
+{"jsonrpc":"2.0","method":"session/cancel","params":{"sessionId":"1f9b0ed9-690e-40ae-b972-1d4ce9fcf7e9"}}

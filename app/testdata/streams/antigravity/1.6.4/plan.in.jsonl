@@ -1,0 +1,8 @@
+{"id":1,"jsonrpc":"2.0","method":"initialize","params":{"clientCapabilities":{"fs":{"readTextFile":false,"writeTextFile":false},"terminal":false},"clientInfo":{"name":"uncli","version":"1"},"protocolVersion":1}}
+{"id":2,"jsonrpc":"2.0","method":"session/new","params":{"cwd":"C:\\uncli-spike","mcpServers":[]}}
+{"id":3,"jsonrpc":"2.0","method":"session/set_model","params":{"modelId":"gemini-4-hydrogen-low","sessionId":"c8a51b1c-2138-4e09-8908-bde4ea1c9d64"}}
+{"id":4,"jsonrpc":"2.0","method":"session/set_mode","params":{"modeId":"plan","sessionId":"c8a51b1c-2138-4e09-8908-bde4ea1c9d64"}}
+{"id":5,"jsonrpc":"2.0","method":"session/prompt","params":{"prompt":[{"text":"Plan how you would add a README.md to this folder describing note.txt. Don't make any changes.","type":"text"}],"sessionId":"c8a51b1c-2138-4e09-8908-bde4ea1c9d64"}}
+{"id":"1","jsonrpc":"2.0","result":{"outcome":{"optionId":"allow","outcome":"selected"}}}
+{"id":"2","jsonrpc":"2.0","result":{"outcome":{"optionId":"allow","outcome":"selected"}}}
+{"id":"3","jsonrpc":"2.0","result":{"outcome":{"optionId":"allow","outcome":"selected"}}}

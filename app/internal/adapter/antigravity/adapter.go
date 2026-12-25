@@ -24,7 +24,7 @@ import (
 )
 
 // PinnedVersion is the Antigravity CLI release this build of UNCLI is tested with.
-const PinnedVersion = "1.6.1"
+const PinnedVersion = "1.6.4"
 
 //go:embed acp.yaml
 var acpYAML []byte
