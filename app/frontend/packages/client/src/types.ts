@@ -900,6 +900,14 @@ export interface SignInState {
   status: CLIStatus
 }
 
+// What a sign-in's terminal drew since it was last read (decision 0056).
+export interface TerminalOutput {
+  data: string // base64: text and escape codes, as drawn
+  next: number // where the next read starts
+  reset: boolean // some was dropped: draw afresh from data
+  ended: boolean
+}
+
 // A file or folder dropped onto the window.
 export interface DroppedPath {
   path: string
@@ -1146,6 +1154,13 @@ export interface Backend {
   providerChannels(id: string): Promise<Record<string, string>>
   enablePlugin(id: string, hash: string): Promise<void> // as its manifest is now
   signInTerminal(id: string): Promise<void> // opens a CLI that signs in elsewhere in a terminal window; its status follows by itself
+  // The same sign-in in a terminal drawn in the page (decision 0056), by the
+  // key the first returns; reading waits a while for something new.
+  startSignInTerminal(id: string, cols: number, rows: number): Promise<string>
+  readSignInTerminal(key: string, from: number): Promise<TerminalOutput>
+  writeSignInTerminal(key: string, text: string): Promise<void>
+  resizeSignInTerminal(key: string, cols: number, rows: number): Promise<void>
+  closeSignInTerminal(key: string): Promise<void>
   revealCLI(id: string): Promise<void> // shows a provider's CLI binary in its folder
   disablePlugin(id: string): Promise<void>
   // Plugins: read the plugins folder again (one added by hand), the hub's

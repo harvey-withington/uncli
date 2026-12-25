@@ -11,7 +11,7 @@ const NOT_SESSION = [
   'subscribe', 'bootstrap', 'cliStatus', 'installCLI', 'signIn', 'submitLoginCode', 'signInProgress', 'cancelSignIn', 'setCLIVersion',
   'cliChannels', 'providerStatus', 'installProvider', 'setProviderVersion', 'providerChannels', 'enablePlugin',
   'reloadPlugins', 'pluginHub', 'installHubPlugin', 'removePlugin', 'pluginShareURL', 'pluginReportURL',
-  'disablePlugin', 'signInTerminal', 'revealCLI', 'pickFolder',
+  'disablePlugin', 'signInTerminal', 'startSignInTerminal', 'readSignInTerminal', 'writeSignInTerminal', 'resizeSignInTerminal', 'closeSignInTerminal', 'revealCLI', 'pickFolder',
   'createSession', 'describePaths', 'describeAttachments', 'search', 'clipboardFiles', 'pinned', 'setPreferences', 'setResumeCutOff', 'setSmartBookmark', 'setAutoSummary',
   'setDecisionKey', 'hasDecisionKey', 'testDecisionModel', 'testNotification', 'usage', 'usageReport', 'updateStatus', 'checkForUpdates', 'installUpdate', 'containers',
   'installWSL', 'stopContainers', 'buildContainer', 'removeContainer', 'saveContainer', 'suggestedContainers', 'importContainer', 'removeContainerConfig',

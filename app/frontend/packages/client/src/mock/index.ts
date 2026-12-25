@@ -19,6 +19,7 @@ import { mockWatch } from './watch.js'
 import { MOCK_CHANGES } from './changes.js'
 import { MOCK_ELICITS } from './elicit.js'
 import { mockCallViewTool, mockReadView, mockWeather } from './apps.js'
+import { mockTerminal } from './terminal.js'
 import { mockHub } from './hub.js'
 
 const profiles: Bootstrap['profiles'] = [
@@ -615,6 +616,7 @@ export function mockBackend(opts: { cli?: Partial<CLIStatus>; signInFailed?: boo
     async signInTerminal(id) {
       if (id.startsWith('example-cli')) setTimeout(() => signedIn(id), 600)
     },
+    ...mockTerminal(id => signedIn(id)),
     async revealCLI() {},
     async enablePlugin(id, hash) {
       const p = plugin(id)

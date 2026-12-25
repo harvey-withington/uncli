@@ -82,6 +82,27 @@ func (a *API) ProviderChannels(id string) (map[string]string, error) {
 // (for CLIs that sign in only there); UNCLI notices when it has.
 func (a *API) SignInTerminal(id string) error { return a.svc.SignInTerminal(a.ctx(), id) }
 
+// StartSignInTerminal is the same sign-in in a terminal UNCLI's own screen
+// shows (decision 0056): the others read it, type in it and close it, by
+// the id this returns. A paired device's are its own (remote.client).
+func (a *API) StartSignInTerminal(id string, cols, rows int) (string, error) {
+	return a.svc.StartSignInTerminal(a.ctx(), id, "", "", cols, rows)
+}
+
+func (a *API) ReadSignInTerminal(key string, from int) (TerminalOutput, error) {
+	return a.svc.ReadSignInTerminal(a.ctx(), key, "", from)
+}
+
+func (a *API) WriteSignInTerminal(key, text string) error {
+	return a.svc.WriteSignInTerminal(key, "", text)
+}
+
+func (a *API) ResizeSignInTerminal(key string, cols, rows int) error {
+	return a.svc.ResizeSignInTerminal(key, "", cols, rows)
+}
+
+func (a *API) CloseSignInTerminal(key string) { a.svc.CloseSignInTerminal(key, "") }
+
 // RevealCLI shows a provider's CLI binary in its folder.
 func (a *API) RevealCLI(id string) error { return a.svc.RevealCLI(a.ctx(), id) }
 

@@ -19,7 +19,8 @@ safeguards rather than restrictions (0054).
   them, and a project's suggested containers, work there too.
 - **Turning WSL on stays at the PC.** Windows asks for administrator rights
   on its own screen. The phone shows the button, disabled, and says so.
-- **A CLI that signs in only in a terminal** still says to do it at the PC.
+- **A CLI that signs in only in a terminal** says to do it at the PC, until
+  0056.
 - **The PC says who did what** to which container, as it does for a CLI or a
   plugin.
 - **A container's folders are on this PC's drives**, never a network path,

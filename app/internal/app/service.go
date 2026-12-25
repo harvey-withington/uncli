@@ -178,6 +178,9 @@ type Service struct {
 	loginMu   sync.Mutex
 	logins    map[string]*login // sign-ins in progress, by provider (signin.go)
 	loginErrs map[string]string // how each provider's last one failed, if it did
+
+	screenMu sync.Mutex
+	screens  map[string]*signInScreen // sign-ins in a terminal a device shows, by their id
 }
 
 // New starts the desktop app's service.
@@ -271,6 +274,7 @@ func NewWith(paths Paths, emit Emitter, opts Options) (*Service, error) {
 func (s *Service) Close() {
 	s.endLife()
 	s.stopSignIns()
+	s.endScreens(func(*signInScreen) bool { return true })
 	s.Sessions.Close()
 	s.CancelContainerSignIn()
 	s.CancelContainerAccountSignIn()

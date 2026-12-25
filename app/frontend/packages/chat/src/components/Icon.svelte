@@ -1,6 +1,8 @@
 <script lang="ts" module>
   import ArrowDownToLine from 'lucide-svelte/icons/arrow-down-to-line'
   import ArrowUp from 'lucide-svelte/icons/arrow-up'
+  import ArrowDown from 'lucide-svelte/icons/arrow-down'
+  import ArrowRight from 'lucide-svelte/icons/arrow-right'
   import BarChart from 'lucide-svelte/icons/chart-no-axes-column'
   import Bookmark from 'lucide-svelte/icons/bookmark'
   import BookmarkCheck from 'lucide-svelte/icons/bookmark-check'
@@ -116,7 +118,7 @@
   // Icon names as used in YAML config (Lucide's kebab-case), plus a few
   // the app uses itself. Unknown names fall back to a neutral glyph.
   const ICONS = {
-    'arrow-up': ArrowUp, 'arrow-down-to-line': ArrowDownToLine, 'bar-chart': BarChart, bookmark: Bookmark, 'bookmark-check': BookmarkCheck,
+    'arrow-up': ArrowUp, 'arrow-down': ArrowDown, 'arrow-right': ArrowRight, 'arrow-down-to-line': ArrowDownToLine, 'bar-chart': BarChart, bookmark: Bookmark, 'bookmark-check': BookmarkCheck,
     briefcase: Briefcase, check: Check, 'chevron-down': ChevronDown, 'chevron-up': ChevronUp, 'chevron-left': ChevronLeft, 'chevron-right': ChevronRight,
     'chevrons-left': ChevronsLeft, 'chevrons-right': ChevronsRight, 'circle-alert': CircleAlert, code: Code, coffee: Coffee,
     copy: Copy, download: Download, file: File, 'file-text': FileText, clapperboard: Clapperboard, music: Music, image: ImageIcon, 'folder-open': FolderOpen, gauge: Gauge, loader: Loader, 'log-in': LogIn,

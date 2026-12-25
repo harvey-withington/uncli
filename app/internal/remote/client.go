@@ -30,8 +30,8 @@ type client struct {
 // window does with sessions (decision 0021), setting up the CLIs and their
 // plugins (0054), and the containers (0033, 0055). Left out, and shown disabled on remote
 // clients with the reason: opening things on the server's screen
-// (folders, files, editors, links, the clipboard, dropped paths), signing
-// in in a terminal, turning WSL on (Windows asks for administrator rights
+// (folders, files, editors, links, the clipboard, dropped paths, a terminal
+// window), turning WSL on (Windows asks for administrator rights
 // on the server's screen), the theme file, the decision model's key and
 // test, desktop notification tests and the desktop's own preferences.
 // Remote access itself (devices, pairing, turning it off) is only changed
@@ -54,6 +54,9 @@ var rpcMethods = []string{
 	// The same for the first provider only, as a UNCLI before 0051 paired
 	// with this one asks for it.
 	"SignIn", "SubmitLoginCode", "CancelSignIn",
+	// The same for a CLI that signs in only in a terminal, which the device
+	// shows; each device has its own (decision 0056).
+	"StartSignInTerminal", "ReadSignInTerminal", "WriteSignInTerminal", "ResizeSignInTerminal", "CloseSignInTerminal",
 	// Setting the CLIs up: installing them, their versions, and plugins with
 	// their hub; said so on this PC (decision 0054).
 	"InstallCLI", "InstallProvider", "SetCLIVersion", "SetProviderVersion",
@@ -99,7 +102,7 @@ func EmbeddedMethods() []string {
 		return strings.HasPrefix(m, "Push") || m == "SetPushNotifications" || m == "TestPush" ||
 			m == "UpdateStatus" || m == "CheckForUpdates" || m == "InstallUpdate" ||
 			m == "SetResumeCutOff" || m == "SetSmartBookmark" || m == "SetAutoSummary" ||
-			m == "SignOutGuests" || (strings.Contains(m, "Container") && m != "Containers") ||
+			strings.HasSuffix(m, "SignInTerminal") || m == "SignOutGuests" || (strings.Contains(m, "Container") && m != "Containers") ||
 			m == "SetCLIVersion" || m == "SetProviderVersion" || strings.Contains(m, "Plugin")
 	})
 	return m
@@ -113,6 +116,26 @@ func EmbeddedMethods() []string {
 func (c *client) StartSignIn(id string) (app.SignInStart, error) {
 	return c.svc.StartSignIn(context.Background(), id, c.device.Name)
 }
+
+// A sign-in's terminal is the device's that started it: another can't read
+// it or type in it. Starting one ends with the request; the CLI doesn't.
+func (c *client) StartSignInTerminal(id string, cols, rows int) (string, error) {
+	return c.svc.StartSignInTerminal(context.Background(), id, c.device.ID, c.device.Name, cols, rows)
+}
+
+func (c *client) ReadSignInTerminal(ctx context.Context, key string, from int) (app.TerminalOutput, error) {
+	return c.svc.ReadSignInTerminal(ctx, key, c.device.ID, from)
+}
+
+func (c *client) WriteSignInTerminal(key, text string) error {
+	return c.svc.WriteSignInTerminal(key, c.device.ID, text)
+}
+
+func (c *client) ResizeSignInTerminal(key string, cols, rows int) error {
+	return c.svc.ResizeSignInTerminal(key, c.device.ID, cols, rows)
+}
+
+func (c *client) CloseSignInTerminal(key string) { c.svc.CloseSignInTerminal(key, c.device.ID) }
 
 // What a paired device changes in the CLIs' setup, this PC says (decision
 // 0054). A download goes on if the device goes to sleep: the API's calls

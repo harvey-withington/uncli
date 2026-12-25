@@ -18,23 +18,24 @@ import (
 var pinnedMethods = []string{
 	"AnswerApproval", "AnswerAsk", "AnswerElicitation", "ApplyFolderTemplate", "Archive", "ArtifactFiles",
 	"ArtifactLink", "Bootstrap", "BuildContainer", "CLIChannels", "CLIStatus", "CallViewTool",
-	"CancelContainerAccountSignIn", "CancelContainerSignIn", "CancelSignIn", "CheckForUpdates", "Commands",
-	"Containers", "CreateSession", "CreateSessionWith", "Delete", "DeleteSafeEntry", "DeleteWith", "DisablePlugin",
-	"Editors", "EnablePlugin", "ExplainCommand", "ExplainPage", "ExplainSize", "FinishContainerAccountSignIn",
-	"FinishContainerSignIn", "FinishSignIn", "Focus", "FolderTemplate", "GitRepo", "HasDecisionKey",
-	"ImportContainer", "ImportTranscript", "InstallCLI", "InstallHubPlugin", "InstallProvider", "InstallUpdate",
-	"Interrupt", "KnownTools", "ListFolder", "MCPCallback", "MCPCancel", "MCPReconnect", "MCPSignIn", "MCPSignOut",
-	"MCPToggle", "MakeFolder", "MarkSafe", "MoveSafeEntry", "PageChanges", "Pages", "Pinned", "PluginHub",
-	"PluginReportURL", "PluginShareURL", "PreviewClasses", "ProviderChannels", "ProviderStatus", "PushKey",
-	"PushState", "PushSubscribe", "PushUnsubscribe", "Queue", "ReadArtifact", "ReadView", "ReloadPlugins",
-	"RemoveContainer", "RemoveContainerConfig", "RemovePlugin", "Rename", "Restart", "SafeList", "SaveContainer",
-	"Search", "Send", "SendQueued", "SendWith", "SessionAllowlist", "SetAutoSummary", "SetBookmark", "SetCLIVersion",
-	"SetMode", "SetModel", "SetPinned", "SetProviderVersion", "SetPushNotifications", "SetResumeCutOff",
-	"SetSafeEntry", "SetSafeLabel", "SetShares", "SetSmartBookmark", "SetSortOrder", "SetUnattended",
-	"SetViewContext", "SignIn", "SignInProgress", "SignOutContainerAccount", "SignOutContainers", "SignOutGuests",
-	"StartContainerAccountSignIn", "StartContainerSignIn", "StartSignIn", "StopContainers", "StopSignIn",
-	"SubmitLoginCode", "SuggestedContainers", "SummarisePage", "Teach", "TestPush", "ToggleModifier", "Transcripts",
-	"Unqueue", "UpdateStatus", "UploadLink", "Usage", "UsageReport", "WatchFiles", "WatchRead",
+	"CancelContainerAccountSignIn", "CancelContainerSignIn", "CancelSignIn", "CheckForUpdates", "CloseSignInTerminal",
+	"Commands", "Containers", "CreateSession", "CreateSessionWith", "Delete", "DeleteSafeEntry", "DeleteWith",
+	"DisablePlugin", "Editors", "EnablePlugin", "ExplainCommand", "ExplainPage", "ExplainSize",
+	"FinishContainerAccountSignIn", "FinishContainerSignIn", "FinishSignIn", "Focus", "FolderTemplate", "GitRepo",
+	"HasDecisionKey", "ImportContainer", "ImportTranscript", "InstallCLI", "InstallHubPlugin", "InstallProvider",
+	"InstallUpdate", "Interrupt", "KnownTools", "ListFolder", "MCPCallback", "MCPCancel", "MCPReconnect", "MCPSignIn",
+	"MCPSignOut", "MCPToggle", "MakeFolder", "MarkSafe", "MoveSafeEntry", "PageChanges", "Pages", "Pinned",
+	"PluginHub", "PluginReportURL", "PluginShareURL", "PreviewClasses", "ProviderChannels", "ProviderStatus",
+	"PushKey", "PushState", "PushSubscribe", "PushUnsubscribe", "Queue", "ReadArtifact", "ReadSignInTerminal",
+	"ReadView", "ReloadPlugins", "RemoveContainer", "RemoveContainerConfig", "RemovePlugin", "Rename",
+	"ResizeSignInTerminal", "Restart", "SafeList", "SaveContainer", "Search", "Send", "SendQueued", "SendWith",
+	"SessionAllowlist", "SetAutoSummary", "SetBookmark", "SetCLIVersion", "SetMode", "SetModel", "SetPinned",
+	"SetProviderVersion", "SetPushNotifications", "SetResumeCutOff", "SetSafeEntry", "SetSafeLabel", "SetShares",
+	"SetSmartBookmark", "SetSortOrder", "SetUnattended", "SetViewContext", "SignIn", "SignInProgress",
+	"SignOutContainerAccount", "SignOutContainers", "SignOutGuests", "StartContainerAccountSignIn",
+	"StartContainerSignIn", "StartSignIn", "StartSignInTerminal", "StopContainers", "StopSignIn", "SubmitLoginCode",
+	"SuggestedContainers", "SummarisePage", "Teach", "TestPush", "ToggleModifier", "Transcripts", "Unqueue",
+	"UpdateStatus", "UploadLink", "Usage", "UsageReport", "WatchFiles", "WatchRead", "WriteSignInTerminal",
 }
 
 func TestRPCMethods(t *testing.T) {
@@ -74,7 +75,7 @@ func TestEmbeddedMethods(t *testing.T) {
 			t.Errorf("a host's page can't call %s", m)
 		}
 	}
-	for _, m := range []string{"PushSubscribe", "TestPush", "InstallUpdate", "CheckForUpdates", "SignInTerminal", "OpenFolder", "SetPreferences",
+	for _, m := range []string{"PushSubscribe", "TestPush", "InstallUpdate", "CheckForUpdates", "SignInTerminal", "StartSignInTerminal", "WriteSignInTerminal", "OpenFolder", "SetPreferences",
 		"BuildContainer", "SaveContainer", "RemoveContainer", "RemoveContainerConfig", "StopContainers", "SuggestedContainers", "ImportContainer",
 		"StartContainerSignIn", "FinishContainerAccountSignIn", "SignOutContainerAccount", "SignOutGuests",
 		"SetCLIVersion", "SetProviderVersion", "EnablePlugin", "DisablePlugin", "ReloadPlugins", "PluginHub", "InstallHubPlugin", "RemovePlugin"} {

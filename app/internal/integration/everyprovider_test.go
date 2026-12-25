@@ -6,8 +6,10 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/harvey-withington/uncli/app/internal/app"
 	"github.com/harvey-withington/uncli/app/internal/core"
@@ -23,18 +25,7 @@ import (
 // UNCLI_TEST_PLUGIN_SIGNINS=1: a CLI that replaces its sign-in as it's used
 // would leave the user's own signed out.
 func TestEveryRealProvider(t *testing.T) {
-	config := t.TempDir()
-	for _, e := range hub.NewClient(t.TempDir()).Current().Index.Plugins {
-		dir := filepath.Join(config, "providers", e.ID)
-		if err := os.MkdirAll(dir, 0o755); err != nil {
-			t.Fatal(err)
-		}
-		for name, text := range e.Files {
-			if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o644); err != nil {
-				t.Fatal(err)
-			}
-		}
-	}
+	config := hubConfig(t)
 	if os.Getenv("UNCLI_TEST_PLUGIN_SIGNINS") == "1" {
 		def, err := app.DefaultPaths()
 		if err != nil {
@@ -77,6 +68,71 @@ func TestEveryRealProvider(t *testing.T) {
 		}
 	})
 }
+
+// hubConfig is a settings folder with every plugin in the hub, none enabled.
+func hubConfig(t *testing.T) string {
+	t.Helper()
+	config := t.TempDir()
+	for _, e := range hub.NewClient(t.TempDir()).Current().Index.Plugins {
+		dir := filepath.Join(config, "providers", e.ID)
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		for name, text := range e.Files {
+			if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	return config
+}
+
+// Every CLI that signs in only in a terminal draws its sign-in in one a
+// paired phone shows (decision 0056), at a phone's size. Nothing is chosen.
+func TestEverySignInTerminal(t *testing.T) {
+	svc, _ := open(t, hubConfig(t))
+	t.Cleanup(svc.Close)
+	t.Run("all", func(t *testing.T) {
+		for _, p := range svc.Providers() {
+			if p.SignIn != "elsewhere" {
+				continue
+			}
+			t.Run(p.ID, func(t *testing.T) {
+				t.Parallel()
+				if err := svc.EnablePlugin(p.ID, p.Plugin.Hash); err != nil {
+					t.Fatal(err)
+				}
+				ctx, cancel := context.WithTimeout(context.Background(), 40*time.Second)
+				defer cancel()
+				if !svc.ProviderStatus(ctx, p.ID, true).Installed {
+					t.Skipf("NOT CHECKED: %s isn't downloaded", p.Name)
+				}
+				key, err := svc.StartSignInTerminal(ctx, p.ID, "phone-"+p.ID, "Test phone", 44, 20)
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer svc.CloseSignInTerminal(key, "phone-"+p.ID)
+				seen, from := "", 0
+				for quiet := false; !quiet; {
+					o, err := svc.ReadSignInTerminal(ctx, key, "phone-"+p.ID, from)
+					if err != nil {
+						break // the time is up: what it drew by then counts
+					}
+					seen, from = seen+string(o.Data), o.Next
+					quiet = o.Ended || len(o.Data) == 0
+				}
+				text := strings.Join(strings.Fields(escapes.ReplaceAllString(seen, " ")), " ")
+				t.Logf("%s drew: %.700q", p.Name, text)
+				if len(text) < 10 {
+					t.Errorf("nothing to sign in with")
+				}
+			})
+		}
+	})
+}
+
+// escapes are a terminal's codes, between the words it draws.
+var escapes = regexp.MustCompile("\x1b(\\[[0-?]*[ -/]*[@-~]|\\][^\x07\x1b]*(\x07|\x1b\\\\)|[()][0-9A-B]|[=>78M])")
 
 // realSignIn: a CLI UNCLI says it can sign in shows its link, and stopping
 // there leaves the sign-in it has as it was. Nothing is approved.

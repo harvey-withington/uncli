@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { CLIStatus, Provider } from '@goodegg/uncli-chat/lib/api'
+  import { opensWindow } from '../lib/signinwindow'
   import { useApp } from '../lib/context'
   import { t } from '@goodegg/uncli-chat/lib/i18n.svelte'
   import { namesOf } from '@goodegg/uncli-chat/lib/api'
@@ -7,6 +8,7 @@
   import Icon from '@goodegg/uncli-chat/components/Icon.svelte'
   import CodeSignIn from '@goodegg/uncli-chat/components/CodeSignIn.svelte'
   import ContainerSignIn from './ContainerSignIn.svelte'
+  import TerminalSignIn from './TerminalSignIn.svelte'
   import PluginActions from './PluginActions.svelte'
   import { useShell } from '@goodegg/uncli-chat/lib/shell.svelte'
 
@@ -41,7 +43,7 @@
   const accountLine = $derived.by(() => {
     if (status?.email) return t('settings.signedIn', { email: status.email, plan: status.subscription ?? '' })
     if (status?.loggedIn) return t(provider.signIn === 'device' ? 'settings.deviceSignedIn' : 'settings.signedInElsewhere', names)
-    return t(terminal ? 'settings.signInElsewhere' : provider.signIn === 'device' ? 'settings.deviceSignIn' : 'settings.notSignedIn', names)
+    return t(terminal ? (opensWindow(app.backend, app.boot) ? 'settings.signInElsewhere' : 'settings.signInOnPage') : provider.signIn === 'device' ? 'settings.deviceSignIn' : 'settings.notSignedIn', names)
   })
   const isPinned = $derived(!version || version === pinned)
   const containers = $derived(app.boot?.platform === 'windows' ? app.containers : null)
@@ -122,7 +124,9 @@
     })
   }
 
+  let inPage = $state(false) // its terminal is drawn here, not in a window
   async function signInTerminal() {
+    if (!opensWindow(app.backend, app.boot)) return void (inPage = true)
     await run(async () => {
       await app.backend.signInTerminal(provider.id)
       // Signed in already (as far as UNCLI can tell), nothing here changes
@@ -211,9 +215,7 @@
         <p class="muted small">{t(terminal ? 'settings.signInElsewhereAgain' : 'settings.signInAgain.hint', names)}</p>
       {/if}
       <div class="buttons">
-        {#if terminal && !here}
-          <p class="muted small">{t('mobile.signInAtPC', names)}</p>
-        {:else if terminal}
+        {#if terminal}
           <button class="btn small" class:primary={!opened && !status?.loggedIn} onclick={signInTerminal}>
             <Icon name="terminal" size={13} />{t(status?.loggedIn ? 'settings.signInAgain.link' : opened ? 'settings.signInAgain' : 'settings.signInTerminal')}
           </button>
@@ -241,6 +243,7 @@
 
   {#if containers && !plugin?.error && (!plugin || plugin.enabled)}<ContainerSignIn {provider} info={containers} />{/if}
 </section>
+{#if inPage}<TerminalSignIn provider={provider.id} cli={provider.name} onclose={() => (inPage = false)} />{/if}
 
 <style>
   section {

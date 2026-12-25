@@ -51,11 +51,13 @@ func attach(c *exec.Cmd) func() {
 			windows.CloseHandle(h)
 		}
 	}
-	return func() {
-		kill := exec.Command("taskkill", "/T", "/F", "/PID", itoa(pid))
-		configure(kill)
-		_ = kill.Run()
-	}
+	return func() { killTree(pid) }
+}
+
+func killTree(pid uint32) {
+	kill := exec.Command("taskkill", "/T", "/F", "/PID", itoa(pid))
+	configure(kill)
+	_ = kill.Run()
 }
 
 func itoa(n uint32) string {

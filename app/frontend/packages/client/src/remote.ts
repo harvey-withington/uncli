@@ -95,7 +95,12 @@ export function remoteBackend(tr: Transport): Backend {
     removePlugin: pid => call('RemovePlugin', pid),
     pluginShareURL: pid => call('PluginShareURL', pid),
     pluginReportURL: (pid, works) => call('PluginReportURL', pid, works),
-    signInTerminal: only('signInTerminal'),
+    signInTerminal: only('signInTerminal'), // a window on its screen; this is that in the page:
+    startSignInTerminal: (pid, cols, rows) => call('StartSignInTerminal', pid, cols, rows),
+    readSignInTerminal: (key, from) => call('ReadSignInTerminal', key, from),
+    writeSignInTerminal: (key, text) => call('WriteSignInTerminal', key, text),
+    resizeSignInTerminal: (key, cols, rows) => call('ResizeSignInTerminal', key, cols, rows),
+    closeSignInTerminal: (key) => call('CloseSignInTerminal', key),
     revealCLI: only('revealCLI'),
     pickFolder: only('pickFolder'),
     createSession: (p, d, m, c, prov, sh, o) => (o?.meta || o?.title || o?.folders?.length || o?.worktree || o?.ownCopy ? call('CreateSessionWith', p, d, m, c, prov, sh, o) : call('CreateSession', p, d, m, c, prov, sh)),

@@ -269,7 +269,7 @@ describe('the phone app', () => {
     await waitFor(() => expect(finish).toHaveBeenCalledWith('claude', 'good-code'))
   })
 
-  it('signs in every CLI the PC has, and says where for one that only signs in in a terminal (decision 0051)', async () => {
+  it('signs in every CLI the PC has, with a terminal for one that needs it (decisions 0051, 0056)', async () => {
     history.replaceState(null, '', '/?plugins&example=signedout')
     const backend = phoneBackend()
     const signIn = vi.spyOn(backend, 'signIn')
@@ -291,9 +291,8 @@ describe('the phone app', () => {
     await waitFor(() => expect(grok.queryByText('ABCD-1234')).toBeNull(), { timeout: 4000 })
 
     const example = within(screen.getByRole('region', { name: /^Example CLI/ }))
-    // On the PC and for containers alike.
-    expect(example.getAllByText(/signs in only in a terminal, so sign in at the PC/)).toHaveLength(2)
-    expect(example.queryByRole('button', { name: /terminal/ })).toBeNull()
+    // One that needs a terminal has it drawn here (terminalsignin.test.ts).
+    expect(example.getByRole('button', { name: 'Sign in in a terminal' })).toBeEnabled()
     history.replaceState(null, '', '/')
   })
 

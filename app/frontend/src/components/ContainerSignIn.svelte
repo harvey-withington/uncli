@@ -7,16 +7,17 @@
   import { useShell } from '@goodegg/uncli-chat/lib/shell.svelte'
   import { inContainers } from '@goodegg/uncli-chat/lib/containers'
   import { canRunIn, systemsText } from '../lib/containers'
-  import { atServer } from '@goodegg/uncli-chat/lib/remoteonly'
+  import { opensWindow } from '../lib/signinwindow'
   import { useApp } from '../lib/context'
   import LinkSignIn from './LinkSignIn.svelte'
+  import TerminalSignIn from './TerminalSignIn.svelte'
 
   // Settings → AI Providers: a provider's sign-in for containers (decisions
   // 0011, 0052), or why its CLI can't run in one. Most CLIs sign in once,
   // by the CLI's own way in, for every container; one with a sign-in made
   // for containers (Provider.containers.signIn "own") offers its two: a
   // token that only runs models, and the whole account. The same on a paired
-  // phone (decision 0055), but a CLI that signs in only in a terminal says so.
+  // phone (decision 0055).
   interface Props {
     provider: Provider
     info: ContainersInfo
@@ -28,7 +29,6 @@
   const can = $derived(provider.containers)
   const signedIn = $derived(!!info.signIns?.[provider.id])
   const byLink = $derived(provider.signIn === 'link' || provider.signIn === 'device')
-  const atPC = $derived(!byLink && !atServer(app.backend)) // its terminal opens there
   let opened = $state(false) // the CLI's sign-in is open in a terminal window
 
   // A sign-in runs inside a built container the CLI can run in, and not one
@@ -48,7 +48,9 @@
       shell.toast(String(e), 'error')
     }
   }
+  let inPage = $state(false) // its terminal is drawn here, not in a window
   const terminal = () => run(async () => {
+    if (!opensWindow(app.backend, app.boot)) return void (inPage = true)
     await app.backend.signInTerminal(inContainers(provider.id))
     opened = true
   })
@@ -101,8 +103,6 @@
     <div class="buttons">
       {#if byLink}
         <CodeSignIn provider={inContainers(provider.id)} label={t(signedIn ? 'settings.signInAgain.link' : 'containers.signIn')} blocked={!!blocked} />
-      {:else if atPC}
-        <p class="muted small">{t('mobile.signInAtPC', names)}</p>
       {:else}
         <button class="btn small" onclick={terminal} disabled={!!blocked}>
           <Icon name="terminal" size={13} />{t(signedIn ? 'settings.signInAgain.link' : opened ? 'settings.signInAgain' : 'containers.signInTerminal')}
@@ -112,6 +112,7 @@
     </div>
   {/if}
 </div>
+{#if inPage}<TerminalSignIn provider={inContainers(provider.id)} cli={provider.name} onclose={() => (inPage = false)} />{/if}
 
 <style>
   .part {
