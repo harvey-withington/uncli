@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { download, openFile, saveFile, showFile } from './awayfiles'
-import { readsAsText } from './files'
+import { mediaKind, showsOnFileTab } from './files'
 
 function chat(kind: 'http' | 'wails', link = '/l/file?p=x', tab = true) {
   return {
@@ -13,12 +13,12 @@ function chat(kind: 'http' | 'wails', link = '/l/file?p=x', tab = true) {
 afterEach(() => vi.restoreAllMocks())
 
 describe('files away from the PC', () => {
-  it('shows text in the session’s folder on the File tab, the rest in the browser', async () => {
+  it('shows text and media in the session’s folder on the File tab, the rest in the browser', async () => {
     const c = chat('http')
     await showFile(c, 's1', 'C:\\code', 'C:\\code\\src\\a.go')
     expect(c.watchFile).toHaveBeenCalledWith('s1', 'src/a.go')
     expect(c.backend.openURL).not.toHaveBeenCalled()
-    for (const path of ['C:\\code\\shot.png', 'C:\\other\\a.go']) {
+    for (const path of ['C:\\code\\deck.pdf', 'C:\\other\\a.go']) {
       await showFile(c, 's1', 'C:\\code', path)
       expect(c.backend.fileLink).toHaveBeenLastCalledWith('s1', path)
     }
@@ -51,7 +51,12 @@ describe('files away from the PC', () => {
   })
 
   it('knows what the File tab can’t show', () => {
-    expect(['a.md', 'Makefile', 'a.svg', '.env'].every(readsAsText)).toBe(true)
-    expect(['a.PDF', 'x/y.png', 'a.mp4'].some(readsAsText)).toBe(false)
+    expect(['a.md', 'Makefile', 'a.svg', '.env', 'x/y.png', 'a.MP4'].every(showsOnFileTab)).toBe(true)
+    expect(['a.PDF', 'x/y.zip', 'a.docx'].some(showsOnFileTab)).toBe(false)
+  })
+
+  it('knows pictures, sound and video', () => {
+    expect(['a.PNG', 'b/c.avif', 'song.mp3', 'x.opus', 'film.mov', 'mp3', '.png', 'a.svg', 'a.md'].map(mediaKind))
+      .toEqual(['image', 'image', 'audio', 'audio', 'video', null, null, null, null])
   })
 })

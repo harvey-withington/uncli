@@ -638,6 +638,7 @@ export interface WatchFile {
   size: number
   modified: number
   missing?: boolean // not there (deleted, or not yet written)
+  media?: boolean // a picture, sound or video: shown from fileLink
   binary?: boolean
   tooBig?: boolean // over 1 MB
 }
@@ -1297,8 +1298,9 @@ export interface Backend {
   // its key (identity.ts): New session there, its providers and folders.
   peer(key: string): Backend
   // For remote clients: the server's folders (any backend), files sent to
-  // the server to attach, and links that open an artifact, an upload or a
-  // session's file in the browser (http only).
+  // the server to attach (http only), and links that open an artifact, an
+  // upload (http only) or a session's file, in the browser or in the page
+  // (the desktop window's own open only in the window).
   listFolder(path: string): Promise<FolderListing>
   makeFolder(parent: string, name: string): Promise<string> // the new folder's path
   folderTemplate(path: string): Promise<FolderTemplate>

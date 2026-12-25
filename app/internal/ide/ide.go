@@ -173,10 +173,11 @@ func OpenInEditor(template, file string, line int, folder string) error {
 // scripts, shortcuts, installers) is only ever shown in its folder.
 var documentTypes = map[string]bool{
 	".html": true, ".htm": true, ".svg": true, ".md": true, ".markdown": true, ".fountain": true, ".txt": true, ".pdf": true,
-	".png": true, ".jpg": true, ".jpeg": true, ".gif": true, ".webp": true, ".bmp": true, ".ico": true,
+	".png": true, ".jpg": true, ".jpeg": true, ".gif": true, ".webp": true, ".avif": true, ".bmp": true, ".ico": true,
 	".csv": true, ".tsv": true, ".json": true, ".xml": true, ".yaml": true, ".yml": true, ".log": true,
 	".docx": true, ".xlsx": true, ".pptx": true, ".odt": true, ".ods": true, ".odp": true, ".rtf": true,
-	".mp3": true, ".wav": true, ".mp4": true, ".webm": true, ".mov": true,
+	".mp3": true, ".wav": true, ".m4a": true, ".aac": true, ".ogg": true, ".oga": true, ".opus": true, ".flac": true,
+	".mp4": true, ".m4v": true, ".webm": true, ".mov": true,
 }
 
 // CanOpenDefault says whether OpenDefault would open a file.

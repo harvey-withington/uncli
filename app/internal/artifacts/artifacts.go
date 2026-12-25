@@ -86,12 +86,21 @@ func (s *Store) Put(file string) (hash string, size int64, err error) {
 // ErrTooBig means a file is bigger than the caller will show.
 var ErrTooBig = errors.New("too big to show here")
 
+// Path is where a stored version's content is.
+func (s *Store) Path(hash string) (string, error) {
+	if !hashRE.MatchString(hash) {
+		return "", errors.New("not an artifact version")
+	}
+	return s.path(hash), nil
+}
+
 // Read returns a stored version's content.
 func (s *Store) Read(hash string, max int64) ([]byte, error) {
-	if !hashRE.MatchString(hash) {
-		return nil, errors.New("not an artifact version")
+	p, err := s.Path(hash)
+	if err != nil {
+		return nil, err
 	}
-	return readCapped(s.path(hash), max)
+	return readCapped(p, max)
 }
 
 // File is an artifact in the folder now.

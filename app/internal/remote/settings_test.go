@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -211,6 +213,71 @@ func TestFileLinks(t *testing.T) {
 	_ = r.srv.RevokeDevice("dev1", false)
 	if resp, _ := get(l); resp.StatusCode != http.StatusForbidden {
 		t.Errorf("revoked = %d", resp.StatusCode)
+	}
+}
+
+// The window's links work with Remote access off, a part at a time, for what
+// was signed only; everything else is the window's own page.
+func TestWindowFiles(t *testing.T) {
+	r := newRig(t)
+	dir := t.TempDir()
+	film := bytes.Repeat([]byte("0123456789"), windowPart/5) // twice what the window gets at once
+	if err := os.WriteFile(filepath.Join(dir, "film.mp4"), film, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	v, _, err := r.svc.CreateSession("code", dir, "haiku")
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := r.srv.WindowFiles(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusTeapot) }))
+	get := func(url, part string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodGet, url, nil)
+		req.Header.Set("If-Modified-Since", time.Now().Add(time.Hour).UTC().Format(http.TimeFormat))
+		if part != "" {
+			req.Header.Set("Range", part)
+		}
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, req)
+		return w
+	}
+	l, err := r.srv.WindowFileLink(v.ID, "film.mp4")
+	if err != nil {
+		t.Fatal(err)
+	}
+	total := strconv.Itoa(len(film))
+	w := get(l+"&v=1", "bytes=0-")
+	if w.Code != http.StatusPartialContent || w.Body.Len() != windowPart || w.Header().Get("Content-Type") != "video/mp4" ||
+		w.Header().Get("Content-Range") != "bytes 0-"+strconv.Itoa(windowPart-1)+"/"+total {
+		t.Errorf("first part = %d, %d bytes, %v", w.Code, w.Body.Len(), w.Header())
+	}
+	if w := get(l, "bytes="+strconv.Itoa(len(film)-3)+"-"); w.Code != http.StatusPartialContent || w.Body.String() != "789" {
+		t.Errorf("the end = %d, %d bytes", w.Code, w.Body.Len())
+	}
+	if w := get(l, ""); w.Code != http.StatusOK || w.Body.Len() != len(film) {
+		t.Errorf("whole = %d, %d bytes", w.Code, w.Body.Len())
+	}
+	if w := get(strings.Replace(l, "film", "other", 1), ""); w.Code != http.StatusForbidden {
+		t.Errorf("unsigned = %d", w.Code)
+	}
+	if _, err := r.srv.WindowFileLink(v.ID, "../x.mp4"); err == nil {
+		t.Error("a link out of the folder was made")
+	}
+	if w := get("/index.html", ""); w.Code != http.StatusTeapot {
+		t.Errorf("the page = %d", w.Code)
+	}
+	if w := get("/l/upload?id=1", ""); w.Code != http.StatusNotFound {
+		t.Errorf("another route = %d", w.Code)
+	}
+}
+
+func TestCapRange(t *testing.T) {
+	for in, want := range map[string]string{
+		"bytes=0-": "bytes=0-9", "bytes=5-": "bytes=5-14", "bytes=5-7": "bytes=5-7", "bytes=5-900": "bytes=5-14",
+		"bytes=-20": "bytes=-20", "bytes=0-1,5-6": "bytes=0-1,5-6", "nonsense": "nonsense",
+	} {
+		if got := capRange(in, 10); got != want {
+			t.Errorf("%s = %s, want %s", in, got, want)
+		}
 	}
 }
 

@@ -1,9 +1,9 @@
 // Files of a session on another machine (a phone, or a paired server's
 // session on this PC): what would open on that machine's screen opens here
-// instead (decision 0058). Text shows on the File tab; the rest in the
+// instead (decision 0058). Text and media show on the File tab; the rest in the
 // browser, through a signed link; and any of them can be downloaded.
 import type { Backend } from './api'
-import { readsAsText } from './files'
+import { showsOnFileTab } from './files'
 import { watchPathOf } from './watched'
 
 interface Chat {
@@ -12,11 +12,11 @@ interface Chat {
   watchFile(sessionId: string, path: string): void
 }
 
-// showFile shows a file by its full path: on the File tab when it's text in
-// the session's folder, else in the browser.
+// showFile shows a file by its full path: on the File tab when it's text or
+// media in the session's folder, else in the browser.
 export async function showFile(chat: Chat, sessionId: string, workdir: string, path: string): Promise<void> {
   const watch = watchPathOf(workdir, path)
-  if (watch && readsAsText(path) && chat.hasTab(sessionId, 'file')) chat.watchFile(sessionId, watch)
+  if (watch && showsOnFileTab(path) && chat.hasTab(sessionId, 'file')) chat.watchFile(sessionId, watch)
   else await openFile(chat, sessionId, path)
 }
 

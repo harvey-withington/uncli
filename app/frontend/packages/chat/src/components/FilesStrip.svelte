@@ -4,7 +4,7 @@
   import { useChat } from '../lib/chatcontext'
   import { artifactPathOf } from '../lib/artifacts'
   import { watchPathOf } from '../lib/watched'
-  import { canOpenDefault, editorLabel, HOW_ICON, moveLabel, relPath, splitByMove, splitPath } from '../lib/files'
+  import { canOpenDefault, editorLabel, HOW_ICON, mediaKind, moveLabel, relPath, splitByMove, splitPath } from '../lib/files'
   import { t } from '../lib/i18n.svelte'
   import { openFile, saveFile, showFile } from '../lib/awayfiles'
   import { atServer } from '../lib/remoteonly'
@@ -78,9 +78,12 @@
       {#if name.dir}<span class="dir">{name.dir}</span>{/if}<span class="name">{name.name}</span>{#if f.line}<span class="line">:{f.line}</span>{/if}
     {/snippet}
     <!-- The name opens the file the way its first action does: an
-         artifact in the Artifacts tab, else in the editor or app. -->
+         artifact in the Artifacts tab, a picture, sound or video on the
+         File tab, else in the editor or app. -->
     {#if artifact}
       <button class="path open" title={`${t('files.view')}: ${f.path}`} onclick={() => chat.openArtifact(sessionId, artifact)}>{@render path()}</button>
+    {:else if watchable && canWatch && mediaKind(f.path)}
+      <button class="path open" title={`${t('files.watch')}: ${f.path}`} onclick={() => chat.watchFile(sessionId, watchable)}>{@render path()}</button>
     {:else if label}
       <button class="path open" title={`${label}: ${f.path}`} onclick={() => run(here ? chat.backend.openFile(sessionId, f.path, f.line ?? 0) : showFile(chat, sessionId, session?.workdir ?? '', f.path))}>{@render path()}</button>
     {:else}

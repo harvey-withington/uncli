@@ -2,6 +2,7 @@
 // folder tree under C:\Users\you, uploads that remember only their name,
 // and a push subscription that's only remembered.
 import type { AttachmentKind, FolderListing, FolderTemplate, GitRepo, NotifySetting, PushState, PushSubscriptionInfo, Upload } from '../types.js'
+import { mockMediaLink } from './media.js'
 
 const tree = (): Record<string, string[]> => ({
   '': ['C:\\Users\\you', 'C:\\', 'D:\\'],
@@ -95,7 +96,7 @@ export function mockFiles() {
     async setPushNotifications(setting: NotifySetting) { push.setting = setting },
     async testPush() {},
     async artifactLink(): Promise<string> { return 'about:blank' },
-    async fileLink(): Promise<string> { return 'about:blank' },
+    async fileLink(_id: string, path: string): Promise<string> { return mockMediaLink(path) },
     async uploadLink(): Promise<string> { return 'about:blank' },
   }
 }

@@ -1,4 +1,5 @@
 import type { WatchEntry, WatchFile } from '../types.js'
+import { isMockMedia } from './media.js'
 
 // The mock's session folders for the File tab: a few text files a session
 // might watch, newest first by when they changed. writeWatched changes one
@@ -40,6 +41,9 @@ function seed(now: number): Record<string, { text: string; modified: number }> {
       ].join('\n'),
       modified: now - 4 * 24 * 60 * MIN,
     },
+    'assets/cover.png': { text: '', modified: now - 6 * 24 * 60 * MIN },
+    'assets/theme.wav': { text: '', modified: now - 7 * 24 * 60 * MIN },
+    'assets/teaser.mp4': { text: '', modified: now - 8 * 24 * 60 * MIN },
     'logo.bin': { text: '\0', modified: now - 5 * 24 * 60 * MIN },
   }
 }
@@ -64,6 +68,7 @@ export function mockWatch() {
       const f = folder(sid)[path]
       if (!f) return since === -1 ? null : { path, text: '', size: 0, modified: 0, missing: true }
       if (f.modified === since) return null
+      if (isMockMedia(path)) return { path, text: '', size: 2 << 20, modified: f.modified, media: true }
       const binary = f.text.includes('\0')
       return { path, text: binary ? '' : f.text, size: f.text.length, modified: f.modified, binary: binary || undefined }
     },

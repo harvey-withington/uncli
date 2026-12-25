@@ -2,7 +2,7 @@
   import { untrack } from 'svelte'
   import type { WatchFile } from '../lib/api'
   import { useChat } from '../lib/chatcontext'
-  import { canOpenDefault, editorLabel, splitPath } from '../lib/files'
+  import { canOpenDefault, editorLabel, MEDIA_ICON, mediaKind, splitPath } from '../lib/files'
   import { relativeTime } from '../lib/format'
   import { t } from '../lib/i18n.svelte'
   import { openFile, saveFile } from '../lib/awayfiles'
@@ -15,16 +15,18 @@
   import CodeBlock from './CodeBlock.svelte'
   import CopyButton from './CopyButton.svelte'
   import FileSwitcher from './FileSwitcher.svelte'
+  import MediaView from './MediaView.svelte'
   import Screenplay from './Screenplay.svelte'
   import Icon from './Icon.svelte'
   import { useShell } from '../lib/shell.svelte'
 
   const shell = useShell()
 
-  // The File tab: one text file from the session folder, read again about
+  // The File tab: one text or media file from the session folder, read again about
   // once a second while it shows, so it follows the agent's edits (a TODO
   // list, a plan, a log). Markdown is rendered, a Fountain screenplay is
-  // laid out as one; other text shows as code.
+  // laid out as one; other text shows as code. Pictures, sound and video
+  // are streamed from a link, however big (MediaView).
   // Where the viewer is in each file holds through updates and restarts,
   // and a view at the end stays at the end (a growing log; see
   // lib/scrollmemory.ts). A file that goes missing or empty for a moment
@@ -62,6 +64,7 @@
   // scripts reaching UNCLI, no network), or as its source when asked.
   const kind = $derived(pageKind(current))
   const screenplay = $derived(isFountain(current))
+  const media = $derived(mediaKind(current))
   const showRendered = $derived(screenplay ? 'watch.showScreenplay' : 'watch.showPage')
   let source = $state(false)
   $effect(() => {
@@ -108,7 +111,7 @@
           return
         }
         // Missing or emptied while it had text: likely mid-rewrite; give it a moment.
-        if (last?.text && (next.missing || (!next.text && !next.binary && !next.tooBig))) {
+        if (last?.text && (next.missing || (!next.text && !next.media && !next.binary && !next.tooBig))) {
           gone ||= Date.now()
           if (Date.now() - gone < GRACE_MS) return
         }
@@ -153,7 +156,7 @@
   {#if current}
     <div class="bar">
       <button class="pick" onclick={() => (switching = !switching)} aria-expanded={switching} aria-label={`${t('watch.switch')}: ${current}`} title={`${t('watch.switch')}: ${current}`}>
-        <Icon name={screenplay ? 'clapperboard' : isMarkdown(current) ? 'file-text' : 'file-code'} size={14} />
+        <Icon name={media ? MEDIA_ICON[media] : screenplay ? 'clapperboard' : isMarkdown(current) ? 'file-text' : 'file-code'} size={14} />
         <span class="name">{parts.name}</span>
         {#if parts.dir}<span class="dir">{parts.dir.slice(0, -1)}</span>{/if}
         <Icon name="chevron-down" size={13} />
@@ -206,6 +209,8 @@
         <Icon name="file-x" size={14} /><span>{t('watch.missing', { path: current })}</span>
         <button class="btn ghost small" onclick={() => chat.setWatched(sessionId, forget(watched, current))}>{t('watch.forget')}</button>
       </p>
+    {:else if file.media && media}
+      <MediaView kind={media} name={parts.name} version={file.modified} link={() => chat.backend.fileLink(sessionId, current)} />
     {:else if file.binary}
       <p class="note">{t('watch.binary', { path: current })}</p>
     {:else if file.tooBig}

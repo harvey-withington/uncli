@@ -183,7 +183,7 @@ func Run(assets fs.FS, opts Options) error {
 		Height:           820,
 		MinWidth:         880,
 		MinHeight:        560,
-		AssetServer:      &assetserver.Options{Assets: assets},
+		AssetServer:      &assetserver.Options{Assets: assets, Middleware: a.remote.WindowFiles},
 		BackgroundColour: &options.RGBA{R: 250, G: 250, B: 249, A: 255},
 		StartHidden:      opts.Minimised || opts.Quit,
 		SingleInstanceLock: &options.SingleInstanceLock{

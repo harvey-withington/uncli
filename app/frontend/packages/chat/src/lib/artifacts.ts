@@ -4,13 +4,14 @@
 // Mermaid render in. Model output is untrusted: HTML runs in an iframe
 // with an opaque origin and a policy that allows no network at all.
 import type { ArtifactFile, Page } from './api'
+import { extOf as ext, MEDIA_ICON, mediaKind, type MediaKind } from './files'
 
-export type ArtifactKind = 'html' | 'svg' | 'mermaid' | 'markdown' | 'screenplay' | 'image' | 'text' | 'pdf' | 'other'
+export type ArtifactKind = 'html' | 'svg' | 'mermaid' | 'markdown' | 'screenplay' | MediaKind | 'text' | 'pdf' | 'other'
 
 const KINDS: Record<string, ArtifactKind> = {
   html: 'html', htm: 'html', svg: 'svg', mmd: 'mermaid', mermaid: 'mermaid', md: 'markdown', markdown: 'markdown',
   fountain: 'screenplay', spmd: 'screenplay',
-  png: 'image', jpg: 'image', jpeg: 'image', gif: 'image', webp: 'image', bmp: 'image', ico: 'image', pdf: 'pdf',
+  pdf: 'pdf',
 }
 
 // Text files shown with highlighting, by extension, with their Shiki language.
@@ -21,15 +22,9 @@ const TEXT: Record<string, string> = {
   c: 'c', h: 'c', cpp: 'cpp', swift: 'swift', svelte: 'svelte', vue: 'vue', ini: 'ini',
 }
 
-const ext = (path: string) => {
-  const name = path.slice(Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\')) + 1)
-  const dot = name.lastIndexOf('.')
-  return dot > 0 ? name.slice(dot + 1).toLowerCase() : ''
-}
-
 export function artifactKind(path: string): ArtifactKind {
   const e = ext(path)
-  return KINDS[e] ?? (e in TEXT ? 'text' : 'other')
+  return mediaKind(path) ?? KINDS[e] ?? (e in TEXT ? 'text' : 'other')
 }
 
 export function artifactLang(path: string): string {
@@ -37,15 +32,7 @@ export function artifactLang(path: string): string {
 }
 
 export const KIND_ICON: Record<ArtifactKind, string> = {
-  html: 'code', svg: 'image', mermaid: 'layers', markdown: 'file-text', screenplay: 'clapperboard', image: 'image', text: 'file-code', pdf: 'file', other: 'file',
-}
-
-const IMAGE_TYPES: Record<string, string> = {
-  png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', bmp: 'image/bmp', ico: 'image/x-icon',
-}
-
-export function imageType(path: string): string {
-  return IMAGE_TYPES[ext(path)] ?? 'application/octet-stream'
+  html: 'code', svg: 'image', mermaid: 'layers', markdown: 'file-text', screenplay: 'clapperboard', ...MEDIA_ICON, text: 'file-code', pdf: 'file', other: 'file',
 }
 
 // An artifact as of a page: the version to show (by hash), or the file

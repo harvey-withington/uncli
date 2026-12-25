@@ -40,6 +40,8 @@ describe('artifactKind', () => {
     expect(artifactKind('notes.md')).toBe('markdown')
     expect(artifactKind('Pilot.fountain')).toBe('screenplay')
     expect(artifactKind('x.png')).toBe('image')
+    expect(artifactKind('theme.MP3')).toBe('audio')
+    expect(artifactKind('clip.webm')).toBe('video')
     expect(artifactKind('data.json')).toBe('text')
     expect(artifactKind('deck.pptx')).toBe('other')
     expect(artifactKind('Makefile')).toBe('other')

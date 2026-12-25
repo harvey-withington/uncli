@@ -1,6 +1,6 @@
-// Package watch finds and reads the text files of a session's folder, for
-// the side panel's File tab: a live view of one file (a TODO the agent
-// keeps, a log, a config). Only files inside the folder are listed or
+// Package watch finds and reads the files of a session's folder that the
+// side panel's File tab shows: a live view of one file (a TODO the agent
+// keeps, a log, a picture or song it made). Only files inside the folder are listed or
 // read, and nothing goes to the model.
 package watch
 
@@ -29,11 +29,12 @@ type File struct {
 	Size     int64  `json:"size"`
 	Modified int64  `json:"modified"`
 	Missing  bool   `json:"missing,omitempty"` // not there (deleted, or not yet written)
-	Binary   bool   `json:"binary,omitempty"`  // not text
+	Media    bool   `json:"media,omitempty"`   // a picture, sound or video: played from a link, however big
+	Binary   bool   `json:"binary,omitempty"`  // neither text nor media
 	TooBig   bool   `json:"tooBig,omitempty"`  // over the cap
 }
 
-// MaxSize is the most of a file the panel shows.
+// MaxSize is the most text the panel shows.
 const MaxSize = 1 << 20
 
 // maxWalk stops a listing of a huge folder.
@@ -48,17 +49,27 @@ var skipDirs = map[string]bool{
 	"coverage": true, ".idea": true, ".vs": true, ".gradle": true,
 }
 
-// binaryExt are kinds of file that aren't text.
+// mediaExt are the pictures, sound and video the panel shows (kept in step
+// with mediaKind in the frontend's lib/files.ts).
+var mediaExt = map[string]bool{
+	".png": true, ".jpg": true, ".jpeg": true, ".gif": true, ".webp": true, ".avif": true, ".bmp": true, ".ico": true,
+	".mp3": true, ".wav": true, ".m4a": true, ".aac": true, ".ogg": true, ".oga": true, ".opus": true, ".flac": true,
+	".mp4": true, ".m4v": true, ".webm": true, ".mov": true,
+}
+
+func isMedia(name string) bool { return mediaExt[strings.ToLower(filepath.Ext(name))] }
+
+// binaryExt are kinds of file the panel can't show.
 var binaryExt = map[string]bool{
-	".png": true, ".jpg": true, ".jpeg": true, ".gif": true, ".webp": true, ".ico": true, ".bmp": true, ".tif": true, ".tiff": true,
+	".tif": true, ".tiff": true, ".heic": true,
 	".pdf": true, ".zip": true, ".gz": true, ".tgz": true, ".tar": true, ".7z": true, ".rar": true, ".xz": true, ".bz2": true,
 	".exe": true, ".dll": true, ".so": true, ".dylib": true, ".bin": true, ".o": true, ".a": true, ".lib": true, ".obj": true,
 	".class": true, ".jar": true, ".pyc": true, ".wasm": true, ".woff": true, ".woff2": true, ".ttf": true, ".otf": true, ".eot": true,
-	".mp3": true, ".mp4": true, ".mov": true, ".avi": true, ".wav": true, ".flac": true, ".ogg": true, ".webm": true,
+	".avi": true, ".mkv": true, ".wmv": true, ".wma": true, ".aiff": true,
 	".db": true, ".sqlite": true, ".db-wal": true, ".db-shm": true, ".psd": true, ".blend": true,
 }
 
-// List finds the folder's text files whose path contains query (any case;
+// List finds the folder's text and media files whose path contains query (any case;
 // all of them when it's empty), most recently changed first, at most limit.
 func List(root, query string, limit int) ([]Entry, error) {
 	q := strings.ToLower(strings.TrimSpace(filepath.ToSlash(query)))
@@ -154,6 +165,10 @@ func Read(root, rel string, since int64) (f File, ok bool, err error) {
 	f.Size, f.Modified = st.Size(), st.ModTime().UnixMilli()
 	if since == f.Modified {
 		return File{}, false, nil
+	}
+	if isMedia(rel) {
+		f.Media = true
+		return f, true, nil
 	}
 	if f.Size > MaxSize {
 		f.TooBig = true

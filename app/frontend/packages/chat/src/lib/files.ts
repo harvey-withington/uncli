@@ -66,25 +66,44 @@ export function editorLabel(prefs: Pick<Preferences, 'editor' | 'editorCommand'>
 // Documents and media the default app may open (kept in step with
 // documentTypes in internal/ide): anything else is only shown in its folder.
 const DOCUMENT_TYPES = new Set([
-  'html', 'htm', 'svg', 'md', 'markdown', 'fountain', 'txt', 'pdf', 'png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'ico',
+  'html', 'htm', 'svg', 'md', 'markdown', 'fountain', 'txt', 'pdf', 'png', 'jpg', 'jpeg', 'gif', 'webp', 'avif', 'bmp', 'ico',
   'csv', 'tsv', 'json', 'xml', 'yaml', 'yml', 'log', 'docx', 'xlsx', 'pptx', 'odt', 'ods', 'odp', 'rtf',
-  'mp3', 'wav', 'mp4', 'webm', 'mov',
+  'mp3', 'wav', 'm4a', 'aac', 'ogg', 'oga', 'opus', 'flac', 'mp4', 'm4v', 'webm', 'mov',
 ])
 
 export function canOpenDefault(path: string): boolean {
-  const name = splitPath(path).name
-  const dot = name.lastIndexOf('.')
-  return dot > 0 && DOCUMENT_TYPES.has(name.slice(dot + 1).toLowerCase())
+  return DOCUMENT_TYPES.has(extOf(path))
 }
 
-// Files that aren't text, by extension, so the File tab can't show them:
-// away from the PC they open in the browser.
-const NOT_TEXT = new Set([
-  'pdf', 'png', 'jpg', 'jpeg', 'gif', 'webp', 'avif', 'bmp', 'ico', 'docx', 'xlsx', 'pptx', 'odt', 'ods', 'odp',
-  'mp3', 'wav', 'm4a', 'ogg', 'opus', 'flac', 'mp4', 'webm', 'mov', 'zip', 'gz', 'tgz', '7z', 'rar', 'exe', 'dll', 'msi',
-])
+// extOf is a file's extension, lower case and without its dot; '' for none
+// (.env and Makefile have none).
+export function extOf(path: string): string {
+  const { name } = splitPath(path)
+  const dot = name.lastIndexOf('.')
+  return dot > 0 ? name.slice(dot + 1).toLowerCase() : ''
+}
 
-export function readsAsText(path: string): boolean {
-  const name = splitPath(path).name
-  return !NOT_TEXT.has(name.slice(name.lastIndexOf('.') + 1).toLowerCase())
+export type MediaKind = 'image' | 'audio' | 'video'
+
+// Pictures, sound and video MediaView shows (kept in step with mediaExt in
+// internal/watch).
+const MEDIA: Record<MediaKind, readonly string[]> = {
+  image: ['png', 'jpg', 'jpeg', 'gif', 'webp', 'avif', 'bmp', 'ico'],
+  audio: ['mp3', 'wav', 'm4a', 'aac', 'ogg', 'oga', 'opus', 'flac'],
+  video: ['mp4', 'm4v', 'webm', 'mov'],
+}
+const MEDIA_KINDS = new Map((Object.keys(MEDIA) as MediaKind[]).flatMap(k => MEDIA[k].map(e => [e, k] as const)))
+
+export function mediaKind(path: string): MediaKind | null {
+  return MEDIA_KINDS.get(extOf(path)) ?? null
+}
+
+export const MEDIA_ICON: Record<MediaKind, 'image' | 'music' | 'film'> = { image: 'image', audio: 'music', video: 'film' }
+
+// Files the File tab can't show, by extension: away from the PC they open
+// in the browser.
+const NOT_SHOWN = new Set(['pdf', 'docx', 'xlsx', 'pptx', 'odt', 'ods', 'odp', 'zip', 'gz', 'tgz', '7z', 'rar', 'exe', 'dll', 'msi'])
+
+export function showsOnFileTab(path: string): boolean {
+  return !NOT_SHOWN.has(extOf(path))
 }

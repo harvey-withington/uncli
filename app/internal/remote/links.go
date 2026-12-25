@@ -111,12 +111,7 @@ func (s *Server) serveArtifact(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "This link has expired. Open it again from UNCLI.", http.StatusForbidden)
 		return
 	}
-	content, err := s.svc.ReadArtifact(sess, app.ArtifactRef{Hash: hash, Path: rel})
-	if err != nil {
-		http.Error(w, "Not found", http.StatusNotFound)
-		return
-	}
-	data, err := base64.StdEncoding.DecodeString(content.Data)
+	p, err := s.svc.ArtifactFile(sess, app.ArtifactRef{Hash: hash, Path: rel})
 	if err != nil {
 		http.Error(w, "Not found", http.StatusNotFound)
 		return
@@ -125,8 +120,7 @@ func (s *Server) serveArtifact(w http.ResponseWriter, r *http.Request) {
 	if rel == "" {
 		name = "artifact"
 	}
-	showFile(w, r, name, data)
-	_, _ = w.Write(data)
+	serveDisk(w, r, p, name)
 }
 
 // serveUpload serves GET /l/upload.
@@ -217,8 +211,9 @@ func showFile(w http.ResponseWriter, r *http.Request, name string, head []byte) 
 var shownTypes = map[string]string{
 	".html": "text/html; charset=utf-8", ".htm": "text/html; charset=utf-8", ".svg": "image/svg+xml", ".pdf": "application/pdf",
 	".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp", ".avif": "image/avif",
-	".bmp": "image/bmp", ".ico": "image/x-icon", ".mp3": "audio/mpeg", ".wav": "audio/wav", ".m4a": "audio/mp4", ".ogg": "audio/ogg",
-	".opus": "audio/ogg", ".flac": "audio/flac", ".mp4": "video/mp4", ".webm": "video/webm", ".mov": "video/quicktime",
+	".bmp": "image/bmp", ".ico": "image/x-icon", ".mp3": "audio/mpeg", ".wav": "audio/wav", ".m4a": "audio/mp4", ".aac": "audio/aac",
+	".ogg": "audio/ogg", ".oga": "audio/ogg", ".opus": "audio/ogg", ".flac": "audio/flac",
+	".mp4": "video/mp4", ".m4v": "video/mp4", ".webm": "video/webm", ".mov": "video/quicktime",
 }
 
 func contentType(name string, head []byte) string {

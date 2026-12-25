@@ -175,11 +175,11 @@ export function wailsBackend(): Backend {
     folderTemplate: p => call('FolderTemplate', p),
     applyFolderTemplate: (p, values) => call('ApplyFolderTemplate', p, values),
     gitRepo: f => call('GitRepo', f),
-    // Only remote clients send files or open links to them.
+    // Files are this PC's: attached by path, and shown in the window itself.
     upload: () => Promise.reject(new Error('uploads are for remote clients')),
-    artifactLink: () => Promise.reject(new Error('links are for remote clients')),
+    artifactLink: (s, ref) => call('ArtifactLink', s, ref),
     uploadLink: () => Promise.reject(new Error('links are for remote clients')),
-    fileLink: () => Promise.reject(new Error('links are for remote clients')),
+    fileLink: (s, p) => call('FileLink', s, p),
     // The window notifies through the desktop; push is for remote clients.
     pushKey: () => Promise.reject(new Error('push is for remote clients')),
     pushState: async () => ({ subscribed: false, setting: 'off' }),

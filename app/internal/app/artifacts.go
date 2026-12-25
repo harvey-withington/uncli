@@ -13,7 +13,8 @@ import (
 // session's artifacts folder now (one no turn has versioned yet, such as
 // files from before versions were kept).
 
-// maxArtifactShown is the biggest artifact the pane loads.
+// maxArtifactShown is the biggest artifact the pane loads as data. Pictures,
+// sound and video come from the disk through a link instead.
 const maxArtifactShown = 10 << 20
 
 // ArtifactRef names an artifact to read: a version's hash, or a path in
@@ -66,6 +67,15 @@ func (s *Service) ReadArtifact(sessionID string, ref ArtifactRef) (ArtifactConte
 		return ArtifactContent{}, err
 	}
 	return ArtifactContent{Data: base64.StdEncoding.EncodeToString(data), Size: len(data)}, nil
+}
+
+// ArtifactFile is the file that holds an artifact's content: the version by
+// its hash, or the file in the session's artifacts folder.
+func (s *Service) ArtifactFile(sessionID string, ref ArtifactRef) (string, error) {
+	if ref.Hash != "" {
+		return s.artifactStore.Path(ref.Hash)
+	}
+	return s.ArtifactPath(sessionID, ref.Path)
 }
 
 // ArtifactPath is where an artifact is on disk now, for Open and Show in

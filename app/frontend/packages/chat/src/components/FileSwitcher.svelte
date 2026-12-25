@@ -8,7 +8,7 @@
   import { choices } from '../lib/watched'
   import Icon from './Icon.svelte'
 
-  // The File tab's switcher: the session folder's text files, found by any
+  // The File tab's switcher: the session folder's text and media files, found by any
   // part of their path. With nothing typed it lists starred files, then the
   // ones shown lately, then the rest; with a search, the matches newest
   // first, so "todo" puts the latest TODO file at the top. ↑/↓ choose,

@@ -1,9 +1,9 @@
 <script lang="ts">
   import { untrack } from 'svelte'
   import type { ArtifactEntry } from '../lib/artifacts'
-  import { artifactKind, artifactLang, decodeText, imageType, sandboxDoc, svgDoc } from '../lib/artifacts'
+  import { artifactKind, artifactLang, decodeText, sandboxDoc, svgDoc } from '../lib/artifacts'
   import { useChat } from '../lib/chatcontext'
-  import { canOpenDefault } from '../lib/files'
+  import { canOpenDefault, mediaKind } from '../lib/files'
   import { t } from '../lib/i18n.svelte'
   import { download } from '../lib/awayfiles'
   import { atServer } from '../lib/remoteonly'
@@ -12,6 +12,7 @@
   import AnswerBlocks from './AnswerBlocks.svelte'
   import CodeBlock from './CodeBlock.svelte'
   import CopyButton from './CopyButton.svelte'
+  import MediaView from './MediaView.svelte'
   import Screenplay from './Screenplay.svelte'
   import Icon from './Icon.svelte'
   import { useShell } from '../lib/shell.svelte'
@@ -23,7 +24,8 @@
   // network, so it can't reach UNCLI, the bridge or the web; SVG and
   // Mermaid diagrams show the same way with no scripts at all. Markdown
   // goes through the app's renderer (raw HTML cleaned), a Fountain
-  // screenplay is laid out as one, text goes through Shiki.
+  // screenplay is laid out as one, text goes through Shiki. Pictures, sound
+  // and video are streamed from a link, however big (MediaView).
 
   interface Props {
     sessionId: string
@@ -34,7 +36,7 @@
   const chat = useChat()
   const kind = $derived(artifactKind(entry.path))
   const name = $derived(entry.path.slice(entry.path.lastIndexOf('/') + 1))
-  let data = $state<string | null>(null) // base64
+  const media = $derived(mediaKind(entry.path))
   let text = $state('')
   let diagram = $state('') // a rendered Mermaid diagram (SVG)
   let error = $state('')
@@ -50,16 +52,14 @@
     const e = untrack(() => entry)
     const k = kind
     const mine = ++seq
-    data = null
     text = diagram = error = ''
-    if (k === 'pdf' || k === 'other') return
+    if (mediaKind(e.path) || k === 'pdf' || k === 'other') return
     loading = true
     chat.backend
       .readArtifact(sessionId, e.hash ? { hash: e.hash } : { path: e.path })
       .then(async c => {
         if (mine !== seq) return
-        data = c.data
-        if (k !== 'image') text = decodeText(c.data)
+        text = decodeText(c.data)
         if (k !== 'mermaid') return
         const svg = await renderMermaid(text)
         if (mine === seq) diagram = svg
@@ -94,7 +94,7 @@
     const p = await onDisk()
     if (p) chat.backend.openFile(sessionId, p, 0).catch(e => shell.toast(String(e), 'error'))
   }
-  const link = () => chat.backend.artifactLink(sessionId, entry.hash ? { hash: entry.hash } : { path: entry.path })
+  const link = () => chat.backend.artifactLink(sessionId, { hash: entry.hash, path: entry.path })
   // Away, the folder is out of reach: the file is downloaded instead.
   async function save() {
     try {
@@ -114,7 +114,7 @@
     <span class="name" title={entry.path}>{name}</span>
     <span class="from">{entry.live ? t('artifacts.fromFolder') : t('artifacts.fromPage', { n: entry.seq })}</span>
     <span class="gap"></span>
-    {#if text && kind !== 'image'}<CopyButton {text} label={t('artifacts.copy')} />{/if}
+    {#if text}<CopyButton {text} label={t('artifacts.copy')} />{/if}
     {#if canOpenDefault(entry.path)}
       <button class="btn ghost small icon" onclick={open} aria-label={t('artifacts.open')} title={t('artifacts.open')}><Icon name="external-link" size={14} /></button>
     {/if}
@@ -125,7 +125,9 @@
     {/if}
   </div>
   <div class="body" class:framed={kind === 'html' || kind === 'svg' || kind === 'mermaid'} use:keepScroll={{ key: `artifact:${sessionId}:${entry.path}` }}>
-    {#if error}
+    {#if media}
+      <MediaView kind={media} {name} {version} {link} />
+    {:else if error}
       <p class="note err" role="alert"><Icon name="triangle-alert" size={14} />{error}</p>
     {:else if loading}
       <p class="note" role="status"><Icon name="loader" spin size={14} />{t('artifacts.loading')}</p>
@@ -139,8 +141,6 @@
       <div class="doc"><AnswerBlocks markdown={text} diagrams /></div>
     {:else if kind === 'screenplay'}
       <Screenplay {text} />
-    {:else if kind === 'image' && data}
-      <div class="picture"><img src={`data:${imageType(entry.path)};base64,${data}`} alt={name} /></div>
     {:else if kind === 'text'}
       <div class="doc"><CodeBlock code={text} lang={artifactLang(entry.path)} /></div>
     {:else}
@@ -198,17 +198,6 @@
   }
   .doc {
     padding: var(--space-3) var(--space-4);
-  }
-  .picture {
-    display: grid;
-    place-items: center;
-    min-height: 100%;
-    padding: var(--space-4);
-    background: var(--surface-2);
-  }
-  .picture img {
-    max-width: 100%;
-    height: auto;
   }
   .note {
     display: flex;

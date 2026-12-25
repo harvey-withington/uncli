@@ -21,7 +21,7 @@ func write(t *testing.T, root, rel, text string, age time.Duration) {
 }
 
 // A search finds paths containing it, most recently changed first; folders
-// nobody watches and binary files are left out.
+// nobody watches and files the tab can't show are left out.
 func TestList(t *testing.T) {
 	root := t.TempDir()
 	write(t, root, "TODO.md", "old", 3*time.Hour)
@@ -30,7 +30,8 @@ func TestList(t *testing.T) {
 	write(t, root, "README.md", "readme", 2*time.Hour)
 	write(t, root, "node_modules/pkg/TODO.md", "skip", 0)
 	write(t, root, ".git/TODO", "skip", 0)
-	write(t, root, "logo.png", "\x89PNG", 0)
+	write(t, root, "todo.zip", "PK", 0)
+	write(t, root, "song.MP3", "ID3", 4*time.Hour)
 
 	got, err := List(root, "todo", 10)
 	if err != nil {
@@ -48,6 +49,9 @@ func TestList(t *testing.T) {
 		if paths[i] != want[i] {
 			t.Fatalf("paths = %v, want %v", paths, want)
 		}
+	}
+	if got, _ := List(root, "song", 10); len(got) != 1 || got[0].Path != "song.MP3" {
+		t.Errorf("media = %+v", got)
 	}
 	all, _ := List(root, "", 2)
 	if len(all) != 2 || all[0].Path != "plan/todo.txt" {
@@ -90,5 +94,14 @@ func TestRead(t *testing.T) {
 	_ = os.WriteFile(filepath.Join(root, "big.log"), big, 0o644)
 	if g, _, _ := Read(root, "big.log", 0); !g.TooBig {
 		t.Errorf("too big = %+v", g)
+	}
+	// Media is played from a link, so it's never too big, and never sent.
+	_ = os.WriteFile(filepath.Join(root, "film.mp4"), big, 0o644)
+	g, ok, _ := Read(root, "film.mp4", 0)
+	if !ok || !g.Media || g.TooBig || g.Binary || g.Text != "" || g.Size != int64(len(big)) {
+		t.Errorf("media = %+v", g)
+	}
+	if _, ok, _ := Read(root, "film.mp4", g.Modified); ok {
+		t.Error("unchanged media: nothing to send")
 	}
 }

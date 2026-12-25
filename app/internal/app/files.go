@@ -72,7 +72,7 @@ func (s *Service) OpenPath(sessionID, path string, line int) error {
 // RevealFile shows a file in its folder.
 func (s *Service) RevealFile(path string) error { return ide.Reveal(path) }
 
-// WatchFiles lists the text files in a session's folder whose path contains
+// WatchFiles lists the text and media files in a session's folder whose path contains
 // query, most recently changed first: the File tab's switcher.
 func (s *Service) WatchFiles(sessionID, query string) ([]watched.Entry, error) {
 	v, err := s.Sessions.View(sessionID)
