@@ -1033,8 +1033,9 @@ export interface Handlers {
   // must be fetched afresh; connection says whether it's connected.
   resync?(): void
   connection?(c: Connection): void
-  pairRequest?(r: PairRequest): void // a device waits for "Allow <name>?" (the server's window only)
-  devicesChanged?(d: PairedDevice[]): void // paired devices changed (the server's window only)
+  pairRequest?(r: PairRequest): void // a device waits for "Allow <name>?" (the server's window, or the phone that showed the code)
+  pairAnswered?(id: string): void // that request was answered, here or there
+  devicesChanged?(d: PairedDevice[]): void // paired devices changed
   updateStatus?(s: UpdateStatus): void // an update check or install moved on
   peersChanged?(p: PeerState[]): void // the servers this PC is paired with, or their connections, changed
 }
@@ -1056,12 +1057,38 @@ export interface PairRequest {
   user?: string
   local?: boolean
   expires: string
+  by?: string // the paired device that showed the code; absent: the PC did
 }
 export interface PairedDevice {
   id: string
   name: string
   paired: string
   lastSeen: string
+  approvedBy?: string // the paired device that let it in, and its name; absent: the PC did
+  approvedName?: string
+  this?: boolean // it's the device asking (only in pairedDevices' answer)
+}
+
+// Unlocking a paired device with its screen lock, before a change to who
+// can reach the PC (decision 0057): the server's challenge, and what the
+// browser's WebAuthn made of it (each part base64url).
+export interface UnlockAsk {
+  challenge: string
+  host: string
+  credential: string // '' the first time: a new one is set up
+  device: string
+  name: string
+}
+export interface UnlockAnswer {
+  credential: string
+  clientData: string
+  authData: string
+  signature?: string
+  key?: string
+}
+export interface Unlocking {
+  start(): Promise<UnlockAsk>
+  finish(a: UnlockAnswer): Promise<void>
 }
 
 // Push on a remote client (decision 0021): its browser's subscription, as
@@ -1260,7 +1287,8 @@ export interface Backend {
   cancelPairing(): Promise<void>
   answerPairing(id: string, allow: boolean): Promise<void>
   pairedDevices(): Promise<PairedDevice[]>
-  revokeDevice(id: string): Promise<void>
+  // approved: the devices it let in too.
+  revokeDevice(id: string, approved?: boolean): Promise<void>
   // Remote servers (decision 0031): other UNCLIs this PC is paired with,
   // the desktop's only. Pairing waits for Allow on the server.
   remoteServers(): Promise<PeerState[]>

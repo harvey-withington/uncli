@@ -6,6 +6,7 @@ const EN = {
   'remote.unpaired': 'This device is no longer paired.',
   'remote.badReply': 'The server sent something UNCLI didn’t expect ({status}). Try again in a moment.',
   'remote.unreachable': 'Couldn’t reach the server. Check the connection and try again.',
+  'remote.notUnlocked': 'Not unlocked, so nothing was changed.',
   'remote.closed': 'the server closed the connection',
 }
 

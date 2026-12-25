@@ -11,7 +11,9 @@
   // waits for the user at the server. The name is only what the device
   // says, so the dialog also says where it calls from, as Tailscale knows
   // it. Deny has the focus, so Enter alone never lets a device in; closing
-  // the dialog denies too, and it closes itself once the request expires.
+  // the dialog denies too, and it closes itself once the request expires,
+  // or is answered elsewhere: a phone that showed the code is asked as well
+  // (0057).
   const app = useApp()
   const request = $derived(app.pairRequest)
   let busy = $state(false)
@@ -54,6 +56,7 @@
 {#if request}
   <Modal title={t('pair.askTitle', { name: request.name })} width={420} onclose={() => answer(false)}>
     <p class="from" class:unknown={!request.local && !request.machine}>{from(request)}</p>
+    {#if request.by}<p class="by">{t('pair.shownBy', { name: request.by })}</p>{/if}
     <p>{t('pair.askBody')}</p>
     {#snippet footer()}
       <button class="btn" onclick={() => answer(false)} disabled={busy} data-autofocus>{t('pair.deny')}</button>
@@ -71,6 +74,9 @@
     margin-bottom: var(--space-2);
     color: var(--text);
     font-weight: 600;
+  }
+  .by {
+    margin-bottom: var(--space-2);
   }
   .from.unknown {
     color: var(--warning);

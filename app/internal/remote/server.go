@@ -53,11 +53,13 @@ type Config struct {
 	// Push sends notifications to paired devices' browsers (nil: none).
 	Push *push.Pusher
 	// OnStatus is told whenever the status changes, OnPairRequest when a
-	// device asks to pair, OnDevices when the paired devices change (the
+	// device asks to pair, OnPairAnswered (with the request's id) once it's
+	// allowed or denied, there or on a paired device, OnDevices when the paired devices change (the
 	// bridge passes them on to the window).
-	OnStatus      func(Status)
-	OnPairRequest func(PairRequest)
-	OnDevices     func([]PairedDevice)
+	OnStatus       func(Status)
+	OnPairRequest  func(PairRequest)
+	OnPairAnswered func(id string)
+	OnDevices      func([]PairedDevice)
 	// Methods is what clients may call (nil: a paired device's,
 	// rpcMethods). A host's own UNCLI passes EmbeddedMethods.
 	Methods []string
@@ -75,9 +77,11 @@ type Server struct {
 	pwa   fs.FS
 	names map[string]bool // the methods clients may call
 
-	devices *Devices
-	pair    *pairing
-	push    *push.Pusher
+	devices    *Devices
+	pair       *pairing
+	unlocks    *unlocks
+	onAnswered func(id string)
+	push       *push.Pusher
 
 	onStatus func(Status)
 
@@ -94,7 +98,8 @@ type Server struct {
 
 func New(c Config) *Server {
 	s := &Server{api: c.API, svc: c.Service, hub: c.Hub, store: c.Store, certs: c.Certs, auth: c.Auth,
-		links: newLinks(), pwa: c.PWA, push: c.Push, onStatus: c.OnStatus, streams: map[string]int{}, names: rpcNames}
+		links: newLinks(), pwa: c.PWA, push: c.Push, onStatus: c.OnStatus, streams: map[string]int{}, names: rpcNames,
+		unlocks: newUnlocks(), onAnswered: c.OnPairAnswered}
 	if c.Methods != nil {
 		s.names = map[string]bool{}
 		for _, m := range c.Methods {
@@ -103,14 +108,27 @@ func New(c Config) *Server {
 	}
 	if c.Store != nil {
 		s.devices = NewDevices(c.Store)
-		if c.OnDevices != nil {
-			s.devices.changed = func() { c.OnDevices(s.devices.List()) }
+		s.devices.changed = func() {
+			l := s.devices.List()
+			if s.hub != nil {
+				s.hub.Emit(evtDevices, l)
+			}
+			if c.OnDevices != nil {
+				c.OnDevices(l)
+			}
 		}
 		if s.auth == nil {
 			s.auth = s.devices
 		}
 		s.pair = newPairing(s.devices)
-		s.pair.asked = c.OnPairRequest
+		s.pair.asked = func(r PairRequest) {
+			if r.byID != "" && s.hub != nil {
+				s.hub.EmitTo(r.byID, evtPairRequest, r)
+			}
+			if c.OnPairRequest != nil {
+				c.OnPairRequest(r)
+			}
+		}
 		// Subscriptions of devices no longer paired go.
 		if s.push != nil && s.auth == Authenticator(s.devices) {
 			_ = s.push.Retain(s.devices.Has)
@@ -141,7 +159,7 @@ func (s *Server) routes() *http.ServeMux {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /version", serveVersion)
 	mux.Handle("POST /rpc", s.authed(func(w http.ResponseWriter, r *http.Request, d Device) {
-		serveRPC(w, r, &client{API: s.api, svc: s.svc, server: s, device: d}, s.names)
+		serveRPC(w, r, &client{API: s.api, svc: s.svc, server: s, device: d, host: r.Host}, s.names)
 	}))
 	mux.Handle("GET /events", s.authed(s.serveEvents))
 	mux.Handle("POST /upload", s.authed(s.serveUploadPost))
@@ -386,27 +404,67 @@ func (s *Server) serveUploadPost(w http.ResponseWriter, r *http.Request, _ Devic
 // StartPairing opens a pairing code for the window's QR code, replacing
 // any open one. Remote access must be on with Tailscale: that's the
 // address a device opens.
-func (s *Server) StartPairing() (Pairing, error) {
+func (s *Server) StartPairing() (Pairing, error) { return s.startPairing(Device{}) }
+
+func (s *Server) startPairing(by Device) (Pairing, error) {
 	st := s.Status()
 	if st.State != StateOn || st.URL == "" {
 		return Pairing{}, errors.New("turn Remote access on, with Tailscale connected, to pair a device")
 	}
-	return s.pair.start(st.URL)
+	return s.pair.start(st.URL, by)
 }
 
 // CancelPairing closes the open code.
 func (s *Server) CancelPairing() { s.pair.cancel() }
 
 // AnswerPairing is the window's Allow or Deny for a device waiting to pair.
-func (s *Server) AnswerPairing(id string, allow bool) error { return s.pair.answer(id, allow) }
+func (s *Server) AnswerPairing(id string, allow bool) error {
+	_, err := s.answerPairing(id, allow, "")
+	return err
+}
+
+// answerPairing answers, and closes the question where else it's asked.
+func (s *Server) answerPairing(id string, allow bool, by string) (PairRequest, error) {
+	r, err := s.pair.answer(id, allow, by)
+	if err != nil {
+		return r, err
+	}
+	if r.byID != "" && s.hub != nil {
+		s.hub.EmitTo(r.byID, evtPairAnswered, id)
+	}
+	if s.onAnswered != nil {
+		s.onAnswered(id)
+	}
+	return r, nil
+}
 
 // Devices lists the paired devices.
 func (s *Server) Devices() []PairedDevice { return s.devices.List() }
 
-// RevokeDevice unpairs a device, ends its open connections and stops its
+// RevokeDevice unpairs a device, and with approved every device it let in.
+func (s *Server) RevokeDevice(id string, approved bool) error { return s.revoke(id, approved, "") }
+
+// revoke is RevokeDevice, never of the device that asks for it.
+func (s *Server) revoke(id string, approved bool, by string) error {
+	ids := []string{id}
+	if approved {
+		ids = append(ids, s.devices.letInBy(id)...)
+	}
+	var errs []error
+	for _, id := range ids {
+		if id != by {
+			errs = append(errs, s.shutOut(id))
+		}
+	}
+	return errors.Join(errs...)
+}
+
+// shutOut unpairs one device, ends its open connections and stops its
 // notifications.
-func (s *Server) RevokeDevice(id string) error {
+func (s *Server) shutOut(id string) error {
 	err := s.devices.Revoke(id)
+	s.unlocks.forget(id)
+	s.pair.cancelBy(id)
 	s.links.revoke(id)
 	s.hub.CloseDevice(id)
 	if s.push != nil {
@@ -418,11 +476,14 @@ func (s *Server) RevokeDevice(id string) error {
 // Notify pushes a note about a session to the paired devices that want
 // it, while Remote access is on (a device couldn't open the session
 // otherwise). The app calls it for every change worth a note.
-func (s *Server) Notify(n notify.Note, approval bool) {
+func (s *Server) Notify(n notify.Note, approval bool) { s.pushNote(n, n.Key, approval) }
+
+// pushNote pushes a note, which opens the session it's about, if any.
+func (s *Server) pushNote(n notify.Note, session string, approval bool) {
 	if s.push == nil || !s.Status().Enabled {
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	s.push.Notify(ctx, push.Note{Title: n.Title, Body: n.Body, Session: n.Key, Tag: n.Key, Approval: approval})
+	s.push.Notify(ctx, push.Note{Title: n.Title, Body: n.Body, Session: session, Tag: n.Key, Approval: approval})
 }

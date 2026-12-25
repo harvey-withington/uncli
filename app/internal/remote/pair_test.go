@@ -127,7 +127,7 @@ func TestPairing(t *testing.T) {
 			}
 		}
 	}()
-	if err := r.srv.RevokeDevice(devs[0].ID); err != nil {
+	if err := r.srv.RevokeDevice(devs[0].ID, false); err != nil {
 		t.Fatal(err)
 	}
 	select {
@@ -171,7 +171,7 @@ func TestPairingCodes(t *testing.T) {
 	p := newPairing(d)
 	now := time.Now()
 	p.now = func() time.Time { return now }
-	pr, _ := p.start("")
+	pr, _ := p.start("", Device{})
 	now = now.Add(pairLife + time.Second)
 	if _, _, err := p.request("a", pr.Code, "Late", PairRequest{}); err != errBadCode {
 		t.Errorf("expired code = %v", err)
@@ -180,7 +180,7 @@ func TestPairingCodes(t *testing.T) {
 	for i := 0; i < maxBadTry; i++ {
 		_, _, _ = p.request("a", "NOPE", "x", PairRequest{})
 	}
-	pr, _ = p.start("")
+	pr, _ = p.start("", Device{})
 	for i := 0; i < maxBadTry; i++ {
 		_, _, _ = p.request("a", "NOPE", "x", PairRequest{})
 	}
@@ -191,7 +191,7 @@ func TestPairingCodes(t *testing.T) {
 	if _, _, err := p.request("phone", pr.Code, "Right", PairRequest{}); err != nil {
 		t.Errorf("the real device = %v", err)
 	}
-	pr, _ = p.start("")
+	pr, _ = p.start("", Device{})
 	now = now.Add(time.Minute)
 	if _, _, err := p.request("a", pr.Code, "Right", PairRequest{}); err != nil {
 		t.Errorf("a minute later = %v", err)
@@ -214,16 +214,16 @@ func TestPairingUncollected(t *testing.T) {
 	p := newPairing(d)
 	now := time.Now()
 	p.now = func() time.Time { return now }
-	pr, _ := p.start("")
+	pr, _ := p.start("", Device{})
 	id, _, err := p.request("phone", pr.Code, "Gave up", PairRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := p.answer(id, true); err != nil || len(d.List()) != 1 {
+	if _, err := p.answer(id, true, ""); err != nil || len(d.List()) != 1 {
 		t.Fatalf("allow = %v, %d devices", err, len(d.List()))
 	}
 	now = now.Add(answerLife + claimWait + time.Second)
-	pr, _ = p.start("")
+	pr, _ = p.start("", Device{})
 	_, _, _ = p.request("x", "NOPE", "x", PairRequest{})
 	if len(d.List()) != 0 {
 		t.Error("a device nobody collected stayed paired")

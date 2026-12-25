@@ -3,6 +3,7 @@
   import ConfirmDialog from '@goodegg/uncli-chat/components/ConfirmDialog.svelte'
   import Icon from '@goodegg/uncli-chat/components/Icon.svelte'
   import ImportDialog from '../components/ImportDialog.svelte'
+  import PairRequestDialog from '../components/PairRequestDialog.svelte'
   import NewSessionDialog from '../components/NewSessionDialog.svelte'
   import Toasts from '@goodegg/uncli-chat/components/Toasts.svelte'
   import type { Backend } from '@goodegg/uncli-chat/lib/api'
@@ -258,6 +259,7 @@
     {#snippet notifications()}<PushSection />{/snippet}
   </MobileSettings>
 {/if}
+<PairRequestDialog />
 <ConfirmDialog />
 <Toasts />
 

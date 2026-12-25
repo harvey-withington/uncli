@@ -6,7 +6,7 @@
 // connection from the last one seen.
 import { dispatchEvent, remoteBackend, RPCError } from './remote.js'
 import { text } from './text.js'
-import type { Backend, Connection, Handlers, Upload } from './types.js'
+import type { Backend, Connection, Handlers, Unlocking, Upload } from './types.js'
 
 export { absolute, RemoteOnlyError, RPCError } from './remote.js'
 
@@ -21,8 +21,15 @@ export interface HttpOptions {
   // headers: what the host's server needs on every request to reach its
   // UNCLI, its own sign-in say (Authorization: Bearer <the host's token>).
   headers?: () => Record<string, string> | null | undefined
+  // unlock: a call the server takes only from an unlocked device asks for
+  // its screen lock with this, then is made again (decision 0057). It
+  // rejects when the user doesn't unlock.
+  unlock?: (u: Unlocking) => Promise<void>
   fetch?: typeof fetch
 }
+
+// The server's code for a call that needs the device unlocked.
+const DEVICE_LOCKED = -32001
 
 // How long to wait before reconnecting, by attempt; a stream that says
 // nothing (the server pings every 20 s) for STALL_MS is given up on. The
@@ -127,9 +134,26 @@ export function httpBackend(opts: HttpOptions): Backend {
     return body.result as T
   }
 
+  // Two calls waiting for the same unlock ask once.
+  let unlocking: Promise<void> | null = null
+  function unlock(ask: (u: Unlocking) => Promise<void>): Promise<void> {
+    unlocking ??= ask({ start: () => callWithin(0, 'UnlockStart'), finish: a => callWithin(0, 'UnlockFinish', a) }).finally(() => (unlocking = null))
+    return unlocking
+  }
+
+  async function call<T>(method: string, ...params: unknown[]): Promise<T> {
+    try {
+      return await callWithin<T>(0, method, ...params)
+    } catch (e) {
+      if (!opts.unlock || !(e instanceof RPCError) || e.code !== DEVICE_LOCKED) throw e
+      await unlock(opts.unlock)
+      return callWithin<T>(0, method, ...params)
+    }
+  }
+
   return remoteBackend({
     base: () => opts.base,
-    call: (method, ...params) => callWithin(0, method, ...params),
+    call,
     callWithin,
     canSetUp: !!opts.setup,
     subscribe: h => stream(opts, raw, auth, h), // its banner says it can't reach the server itself

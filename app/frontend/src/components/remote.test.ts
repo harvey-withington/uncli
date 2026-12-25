@@ -109,7 +109,7 @@ describe('Settings → Remote access', () => {
     await fireEvent.click(within(dialog).getByRole('button', { name: 'Revoke' }))
     const sure = await screen.findByRole('dialog', { name: 'Revoke Pixel 9?' })
     await fireEvent.click(within(sure).getByRole('button', { name: 'Revoke' }))
-    await waitFor(() => expect(revoke).toHaveBeenCalledWith('d1'))
+    await waitFor(() => expect(revoke).toHaveBeenCalledWith('d1', false))
     expect(await within(dialog).findByText('No devices yet. Pair one to reach your sessions from it.')).toBeInTheDocument()
   })
 })

@@ -102,7 +102,7 @@ func TestPushOverHTTP(t *testing.T) {
 
 	// Revoked: the subscription goes with it. (The rig's device isn't in
 	// the paired list, so Revoke itself says so; the push side still goes.)
-	_ = r.srv.RevokeDevice("dev1")
+	_ = r.srv.RevokeDevice("dev1", false)
 	if p.StateOf("dev1").Subscribed {
 		t.Error("still subscribed after revoking")
 	}

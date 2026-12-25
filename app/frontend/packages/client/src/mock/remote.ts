@@ -2,6 +2,7 @@
 // sample tailnet address. ?remote=on starts it on; ?remote=stopped starts
 // it on with Tailscale stopped (loopback only). Pairing shows a sample
 // code; ?pair=ask has a phone ask to pair a moment after.
+import { letInBy } from '../devices.js'
 import type { PairRequest, PairedDevice, Pairing, RemoteStatus } from '../types.js'
 
 export interface RemoteEvents {
@@ -28,7 +29,11 @@ export function mockRemote(on: RemoteEvents) {
   let status = at(scenario === 'on' || scenario === 'stopped', 9871)
   const hour = 3600_000
   let devices: PairedDevice[] = scenario === 'on'
-    ? [{ id: 'd1', name: 'Pixel 9', paired: new Date(Date.now() - 50 * hour).toISOString(), lastSeen: new Date(Date.now() - 2 * hour).toISOString() }]
+    ? [
+        { id: 'd1', name: 'Pixel 9', paired: new Date(Date.now() - 50 * hour).toISOString(), lastSeen: new Date(Date.now() - 2 * hour).toISOString(), this: params.has('phone') },
+        { id: 'd2', name: 'Old tablet', paired: new Date(Date.now() - 900 * hour).toISOString(), lastSeen: new Date(Date.now() - 400 * hour).toISOString() },
+        { id: 'd3', name: 'Laptop', paired: new Date(Date.now() - 800 * hour).toISOString(), lastSeen: new Date(Date.now() - 30 * hour).toISOString(), approvedBy: 'd2', approvedName: 'Old tablet' },
+      ]
     : []
   const waiting = new Map<string, string>()
   return {
@@ -62,8 +67,9 @@ export function mockRemote(on: RemoteEvents) {
       }
     },
     async pairedDevices() { return structuredClone(devices) },
-    async revokeDevice(id: string) {
-      devices = devices.filter(d => d.id !== id)
+    async revokeDevice(id: string, approved = false) {
+      const gone = approved ? letInBy(devices, id) : []
+      devices = devices.filter(d => d.id !== id && !gone.some(g => g.id === d.id))
       on.devices(structuredClone(devices))
     },
   }

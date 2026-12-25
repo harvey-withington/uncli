@@ -7,14 +7,18 @@
   import DeviceList from './DeviceList.svelte'
   import Icon from '@goodegg/uncli-chat/components/Icon.svelte'
   import PairDialog from './PairDialog.svelte'
+  import { atServer } from '@goodegg/uncli-chat/lib/remoteonly'
   import { useShell } from '@goodegg/uncli-chat/lib/shell.svelte'
 
   const shell = useShell()
 
   // Settings → Remote access (decision 0021): serve this PC's sessions to
   // paired devices over Tailscale. The switch, the port, and the state: the
-  // address to open, or why there isn't one.
+  // address to open, or why there isn't one. A paired phone has it too
+  // (0057): it can turn it off, after being told that cuts it off as well;
+  // the port stays at the PC, since the phone would lose the address.
   const app = useApp()
+  const here = $derived(atServer(app.backend))
   const status = $derived(app.remote)
   const line = $derived(status ? remoteLine(status) : null)
   let port = $state('')
@@ -34,14 +38,19 @@
 
   // apply turns serving on or off. Turning on needs a valid port; turning
   // off never waits on one, keeping the port it had.
-  async function apply(on: boolean) {
+  async function apply(on: boolean, box?: HTMLInputElement) {
     const p = on ? portNumber : (portNumber ?? status?.port)
     if (!p) return
+    if (!here && !(await shell.confirm({ title: t('remote.offTitle'), message: t('remote.offBody'), confirmLabel: t('remote.off'), danger: true }))) {
+      if (box) box.checked = !!status?.enabled
+      return
+    }
     busy = true
     try {
       app.remote = await app.backend.setRemoteAccess(on, p)
     } catch (e) {
       shell.toast(String(e), 'error')
+      if (box) box.checked = !!status?.enabled
     } finally {
       busy = false
     }
@@ -53,17 +62,18 @@
   <p class="muted">{t('remote.body')}</p>
   <div class="row">
     <label class="check">
-      <input type="checkbox" checked={!!status?.enabled} disabled={!status || busy || (!portNumber && !status.enabled)} onchange={e => apply(e.currentTarget.checked)} />
+      <input type="checkbox" checked={!!status?.enabled} disabled={!status || busy || (!portNumber && !status.enabled)} onchange={e => apply(e.currentTarget.checked, e.currentTarget)} />
       {t('remote.enable')}
     </label>
     <label class="port">
       {t('remote.port')}
-      <input class="input" inputmode="numeric" bind:value={port} aria-invalid={!portNumber} disabled={busy} />
+      <input class="input" inputmode="numeric" bind:value={port} aria-invalid={!portNumber} disabled={busy || !here} title={here ? undefined : t('remote.portAtPC')} />
     </label>
     {#if status?.enabled && portNumber && portNumber !== status.port}
       <button class="btn small" onclick={() => apply(true)} disabled={busy}>{t('remote.applyPort')}</button>
     {/if}
   </div>
+  {#if !here}<p class="note">{t('remote.portAtPC')}</p>{/if}
   {#if !portNumber}<p class="note danger">{t('remote.badPort')}</p>{/if}
   {#if status && line}
     <p class="state {line.tone}" role="status">
@@ -76,7 +86,7 @@
         <CopyButton text={status.url} label={t('remote.copyAddress')} />
       </div>
     {/if}
-    {#if status.loopback}<p class="note">{t('remote.loopback', { loopback: status.loopback })}</p>{/if}
+    {#if status.loopback && here}<p class="note">{t('remote.loopback', { loopback: status.loopback })}</p>{/if}
   {/if}
   <div class="pair">
     <button class="btn" onclick={() => (pairing = true)} disabled={!canPair}><Icon name="qr-code" size={14} />{t('pair.start')}</button>

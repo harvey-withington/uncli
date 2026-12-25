@@ -208,7 +208,7 @@ func TestPeerRevoked(t *testing.T) {
 		t.Fatal(err)
 	}
 	pr.waitState("online", func(l []PeerState) bool { return len(l) == 1 && l[0].State == PeerOnline })
-	if err := pr.srv.RevokeDevice(st.Device); err != nil {
+	if err := pr.srv.RevokeDevice(st.Device, false); err != nil {
 		t.Fatal(err)
 	}
 	pr.waitState("unpaired", func(l []PeerState) bool { return len(l) == 1 && l[0].State == PeerUnpaired })

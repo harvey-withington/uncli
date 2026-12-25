@@ -153,13 +153,15 @@ func Run(assets fs.FS, opts Options) error {
 	a.remote = remote.New(remote.Config{API: app.NewAPI(svc, nil), Service: svc, Hub: hub, Store: svc.Store, PWA: pwa, Push: pusher,
 		Certs: &remote.Tailscale{}, OnStatus: a.remoteChanged,
 		OnPairRequest: func(p remote.PairRequest) {
-			// Someone is at the server to approve: bring the window up.
-			if svc.ShowWindow != nil {
+			// Someone is at the server to approve: bring the window up. A
+			// code another device showed is that device's to answer.
+			if p.By == "" && svc.ShowWindow != nil {
 				svc.ShowWindow()
 			}
 			a.Emit(EvtPairRequest, p)
 		},
-		OnDevices: func(d []remote.PairedDevice) { a.Emit(EvtDevices, d) }})
+		OnPairAnswered: func(id string) { a.Emit(EvtPairAnswered, id) },
+		OnDevices:      func(d []remote.PairedDevice) { a.Emit(EvtDevices, d) }})
 	// Every change worth a note goes to the paired devices too, off the
 	// session's own goroutine.
 	svc.SetRemoteNotes(func(n notify.Note, approval bool) { go a.remote.Notify(n, approval) })
@@ -275,14 +277,15 @@ func (b both) Emit(name string, data any) {
 
 // Remote access's events, for the window only.
 const (
-	EvtRemoteStatus = "remote:status"  // remote.Status
-	EvtPairRequest  = "remote:pair"    // remote.PairRequest: a device waits for Allow
-	EvtDevices      = "remote:devices" // []remote.PairedDevice
+	EvtRemoteStatus = "remote:status"        // remote.Status
+	EvtPairRequest  = "remote:pair"          // remote.PairRequest: a device waits for Allow
+	EvtPairAnswered = "remote:pair-answered" // the request's id: answered here or on a paired device
+	EvtDevices      = "remote:devices"       // []remote.PairedDevice
 )
 
 // RemoteStatus is Settings → Remote access's state: off, on (with the
-// address), or why not (decision 0021). Only the window can see or change
-// it; remote clients can't.
+// address), or why not (decision 0021). A paired device sees it and can turn
+// it off (0057).
 func (a *App) RemoteStatus() remote.Status { return a.remote.Status() }
 
 // SetRemoteAccess turns Remote access on or off, on a port.
@@ -302,8 +305,11 @@ func (a *App) AnswerPairing(id string, allow bool) error { return a.remote.Answe
 // PairedDevices lists the devices paired with this UNCLI.
 func (a *App) PairedDevices() []remote.PairedDevice { return a.remote.Devices() }
 
-// RevokeDevice unpairs a device and closes its connections.
-func (a *App) RevokeDevice(id string) error { return a.remote.RevokeDevice(id) }
+// RevokeDevice unpairs a device and closes its connections; with approved,
+// also every device it let in.
+func (a *App) RevokeDevice(id string, approved bool) error {
+	return a.remote.RevokeDevice(id, approved)
+}
 
 // instanceID is the single-instance lock's id: one UNCLI per data folder.
 // A copy run on a data folder of its own (UNCLI_DATA_DIR: tests, wails

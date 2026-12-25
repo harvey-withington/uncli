@@ -100,7 +100,8 @@ func TestPWAServing(t *testing.T) {
 }
 
 // TestPWAPreview serves the built phone app (frontend/dist/m) on loopback
-// with a real app service and the fake CLI, allows every pairing request,
+// with a real app service and the fake CLI, allows every pairing request
+// made with the server's own code,
 // and keeps running for UNCLI_PWA_PREVIEW minutes, so headless Edge can
 // drive it at a phone's size. It writes the loopback address and a
 // pairing code to UNCLI_PWA_PREVIEW_OUT. Never part of a normal run.
@@ -118,6 +119,9 @@ func TestPWAPreview(t *testing.T) {
 	}
 	var r *rig
 	r = newRigWith(t, Config{PWA: os.DirFS(dist), OnPairRequest: func(p PairRequest) {
+		if p.By != "" {
+			return // the device that showed the code answers
+		}
 		time.Sleep(1500 * time.Millisecond) // long enough to see "Waiting for Allow"
 		_ = r.srv.AnswerPairing(p.ID, true)
 	}})
@@ -132,7 +136,7 @@ func TestPWAPreview(t *testing.T) {
 		})
 	}
 	loop := fmt.Sprintf("http://localhost:%d", r.port)
-	p, _ := r.srv.pair.start(loop)
+	p, _ := r.srv.pair.start(loop, Device{})
 	// A session to look at, waiting on an approval, made through the API.
 	api := app.NewAPI(r.svc, nil)
 	created, err := api.CreateSession("code", t.TempDir(), "haiku", "", "", nil)

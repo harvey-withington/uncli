@@ -58,6 +58,9 @@ export function dispatchEvent(name: string, data: unknown, h: Handlers): void {
     case 'provider:status': return h.providerStatus?.(data as never)
     case 'providers:changed': return h.providersChanged?.(data as never)
     case 'containers:changed': return h.containersChanged?.(data as never)
+    case 'remote:pair': return h.pairRequest?.(data as never)
+    case 'remote:pair-answered': return h.pairAnswered?.(data as never)
+    case 'remote:devices': return h.devicesChanged?.(data as never)
     case 'update:status': return h.updateStatus?.(data as never)
   }
 }
@@ -211,13 +214,19 @@ export function remoteBackend(tr: Transport): Backend {
       if (/^https?:\/\//.test(u)) window.open(u, '_blank', 'noopener,noreferrer')
     },
     copyText: text => navigator.clipboard.writeText(text),
-    remoteStatus: only('remoteStatus'),
-    setRemoteAccess: only('setRemoteAccess'),
-    startPairing: only('startPairing'),
-    cancelPairing: async () => {},
-    answerPairing: only('answerPairing'),
-    pairedDevices: async () => [],
-    revokeDevice: only('revokeDevice'),
+    remoteStatus: () => call('RemoteStatus'),
+    // Off cuts this client off too (decision 0057); on, or on another port,
+    // is the server's own window's to do.
+    setRemoteAccess: async (on, port) => {
+      if (on) throw new RemoteOnlyError('setRemoteAccess')
+      await call('TurnOffRemoteAccess')
+      return { enabled: false, port, state: 'off' }
+    },
+    startPairing: () => call('StartPairing'),
+    cancelPairing: () => call('CancelPairing'),
+    answerPairing: (id, allow) => call('AnswerPairing', id, allow),
+    pairedDevices: () => call('PairedDevices'),
+    revokeDevice: (id, approved) => call('RevokeDevice', id, !!approved),
     // Other servers are the desktop's to pair with (decision 0031).
     remoteServers: async () => [],
     addRemoteServer: only('addRemoteServer'),

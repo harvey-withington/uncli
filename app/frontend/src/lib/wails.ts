@@ -56,6 +56,7 @@ export function wailsBackend(): Backend {
         rt.EventsOn('notify:open', d => h.notifyOpen?.(String(d ?? ''))),
         rt.EventsOn('remote:status', d => h.remoteStatus?.(d as never)),
         rt.EventsOn('remote:pair', d => h.pairRequest?.(d as never)),
+        rt.EventsOn('remote:pair-answered', d => h.pairAnswered?.(String(d ?? ''))),
         rt.EventsOn('remote:devices', d => h.devicesChanged?.(d as never)),
         rt.EventsOn('update:status', d => h.updateStatus?.(d as never)),
         rt.EventsOn('peer:status', d => h.peersChanged?.(d as never)),
@@ -158,7 +159,7 @@ export function wailsBackend(): Backend {
     cancelPairing: () => call('CancelPairing'),
     answerPairing: (id, allow) => call('AnswerPairing', id, allow),
     pairedDevices: () => call('PairedDevices'),
-    revokeDevice: id => call('RevokeDevice', id),
+    revokeDevice: (id, approved) => call('RevokeDevice', id, !!approved),
     remoteServers: async () => {
       const l = await call<PeerState[]>('RemoteServers')
       known(l)

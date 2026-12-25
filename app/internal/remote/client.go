@@ -24,18 +24,18 @@ type client struct {
 	svc    *app.Service
 	server *Server
 	device Device
+	host   string // the name and port the device reached this server at
 }
 
 // rpcMethods is everything a paired device may call. It covers what the
 // window does with sessions (decision 0021), setting up the CLIs and their
-// plugins (0054), and the containers (0033, 0055). Left out, and shown disabled on remote
+// plugins (0054), the containers (0033, 0055) and who may reach this PC (0057). Left out, and shown disabled on remote
 // clients with the reason: opening things on the server's screen
 // (folders, files, editors, links, the clipboard, dropped paths, a terminal
 // window), turning WSL on (Windows asks for administrator rights
 // on the server's screen), the theme file, the decision model's key and
 // test, desktop notification tests and the desktop's own preferences.
-// Remote access itself (devices, pairing, turning it off) is only changed
-// at the server.
+// Turning Remote access on and its port stay at the server.
 var rpcMethods = []string{
 	// Start-up and status.
 	"Bootstrap", "CLIStatus", "ProviderStatus", "CLIChannels", "ProviderChannels",
@@ -82,6 +82,10 @@ var rpcMethods = []string{
 	"MakeFolder", "FolderTemplate", "ApplyFolderTemplate",
 	// This device's notifications (push).
 	"PushKey", "PushState", "PushSubscribe", "PushUnsubscribe", "SetPushNotifications", "TestPush",
+	// Who can reach this PC: its devices, pairing and turning it off, each
+	// change with the device's screen lock and said on this PC (decision 0057).
+	"RemoteStatus", "PairedDevices", "StartPairing", "CancelPairing", "AnswerPairing", "RevokeDevice", "TurnOffRemoteAccess",
+	"UnlockStart", "UnlockFinish",
 	// UNCLI's own updates (decision 0025): the phone can start one, as a
 	// session on the PC could.
 	"UpdateStatus", "CheckForUpdates", "InstallUpdate",
@@ -103,10 +107,15 @@ func EmbeddedMethods() []string {
 			m == "UpdateStatus" || m == "CheckForUpdates" || m == "InstallUpdate" ||
 			m == "SetResumeCutOff" || m == "SetSmartBookmark" || m == "SetAutoSummary" ||
 			strings.HasSuffix(m, "SignInTerminal") || m == "SignOutGuests" || (strings.Contains(m, "Container") && m != "Containers") ||
-			m == "SetCLIVersion" || m == "SetProviderVersion" || strings.Contains(m, "Plugin")
+			hostManages[m] || m == "SetCLIVersion" || m == "SetProviderVersion" || strings.Contains(m, "Plugin")
 	})
 	return m
 }
+
+// hostManages is who can reach UNCLI, which for a host's own is the host's
+// to decide.
+var hostManages = map[string]bool{"RemoteStatus": true, "PairedDevices": true, "StartPairing": true, "CancelPairing": true,
+	"AnswerPairing": true, "RevokeDevice": true, "TurnOffRemoteAccess": true, "UnlockStart": true, "UnlockFinish": true}
 
 // StartSignIn starts a provider's sign-in. The page opens the link in its
 // user's browser; the CLI waits for the code, or for the link to be
@@ -164,7 +173,12 @@ func (c *client) SetProviderVersion(id, version string) (app.CLIStatus, error) {
 	return st, err
 }
 
+// EnablePlugin lets a plugin's program run here: the device's screen lock
+// is asked for first (decision 0057).
 func (c *client) EnablePlugin(id, hash string) error {
+	if err := c.locked(); err != nil {
+		return err
+	}
 	err := c.API.EnablePlugin(id, hash)
 	c.said(id, "enabled the "+c.svc.ProviderName(id)+" plugin", err)
 	return err

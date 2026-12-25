@@ -5,6 +5,7 @@ import (
 	"compress/gzip"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -44,6 +45,7 @@ const (
 	errInvalidParams  = -32602
 	errInternal       = -32603
 	errApp            = -32000
+	errDeviceLocked   = -32001 // unlock the device and call again (unlock.go)
 )
 
 // maxRPCBody caps a request: a message with pasted images still fits.
@@ -99,7 +101,12 @@ func dispatch(ctx context.Context, target any, names map[string]bool, method str
 	}
 	if n := len(out); n > 0 && ft.Out(n-1) == errorType {
 		if e := out[n-1]; !e.IsNil() {
-			return nil, &rpcError{Code: errApp, Message: e.Interface().(error).Error()}
+			err := e.Interface().(error)
+			code := errApp
+			if errors.Is(err, errLocked) {
+				code = errDeviceLocked
+			}
+			return nil, &rpcError{Code: code, Message: err.Error()}
 		}
 		out = out[:n-1]
 	}

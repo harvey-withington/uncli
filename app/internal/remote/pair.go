@@ -58,6 +58,10 @@ type PairRequest struct {
 	Local   bool   `json:"local,omitempty"`
 	// Expires is when the request stops waiting for an answer.
 	Expires time.Time `json:"expires"`
+	// By is the paired device that showed the code (its name), and may
+	// answer; empty, the PC did.
+	By   string `json:"by,omitempty"`
+	byID string
 }
 
 type pending struct {
@@ -80,6 +84,7 @@ type pairing struct {
 	mu      sync.Mutex
 	code    string
 	expires time.Time
+	by      Device // the paired device showing the code, or none: the window
 	waiting map[string]*pending
 	// bad is each caller's wrong codes in the last minute, by address: one
 	// caller's guessing can't keep another (the real phone) out.
@@ -106,9 +111,11 @@ func newCode() string {
 }
 
 // start opens a new code, replacing any open one. base is the address
-// devices reach the server at ("" when there's none yet).
-func (p *pairing) start(base string) (Pairing, error) {
+// devices reach the server at ("" when there's none yet); by is the paired
+// device showing it, or none.
+func (p *pairing) start(base string, by Device) (Pairing, error) {
 	p.mu.Lock()
+	p.by = by
 	p.code = newCode()
 	p.expires = p.now().Add(pairLife)
 	out := Pairing{Code: p.code, Expires: p.expires}
@@ -129,6 +136,15 @@ func (p *pairing) start(base string) (Pairing, error) {
 func (p *pairing) cancel() {
 	p.mu.Lock()
 	p.code = ""
+	p.mu.Unlock()
+}
+
+// cancelBy closes the open code if this device shows it.
+func (p *pairing) cancelBy(device string) {
+	p.mu.Lock()
+	if p.by.ID == device {
+		p.code = ""
+	}
 	p.mu.Unlock()
 }
 
@@ -163,6 +179,7 @@ func (p *pairing) request(from, code, name string, who PairRequest) (id, claim s
 	}
 	p.code = "" // one use
 	who.ID, who.Name, who.Expires = randomHex(8), name, now.Add(answerLife)
+	who.By, who.byID = p.by.Name, p.by.ID
 	r := &pending{PairRequest: who, claim: randomHex(32), expires: who.Expires, answer: make(chan bool)}
 	p.waiting[r.ID] = r
 	if p.asked != nil {
@@ -194,31 +211,39 @@ func (p *pairing) forgetLocked(now time.Time) {
 	}
 }
 
-// answer is the window's Allow or Deny.
-func (p *pairing) answer(id string, allow bool) error {
+// answer is Allow or Deny, from the window (by "") for any request, or from
+// a paired device for one that used the code it showed.
+func (p *pairing) answer(id string, allow bool, by string) (PairRequest, error) {
 	p.mu.Lock()
 	r, ok := p.waiting[id]
+	if ok && by != "" && r.byID != by {
+		ok = false
+	}
 	if ok && p.now().After(r.expires) {
 		delete(p.waiting, id)
 		ok = false
 	}
 	if !ok {
 		p.mu.Unlock()
-		return errNoRequest
+		return PairRequest{}, errNoRequest
 	}
 	select {
 	case <-r.answer:
 		p.mu.Unlock()
-		return errors.New("that request was already answered")
+		return PairRequest{}, errors.New("that request was already answered")
 	default:
 	}
 	if allow {
-		r.device, r.token, r.err = p.devices.add(r.Name)
+		letIn := Device{}
+		if by != "" {
+			letIn = Device{ID: by, Name: r.By}
+		}
+		r.device, r.token, r.err = p.devices.add(r.Name, letIn)
 		r.allowed = r.err == nil
 	}
 	close(r.answer)
 	p.mu.Unlock()
-	return r.err
+	return r.PairRequest, r.err
 }
 
 // Claim results.

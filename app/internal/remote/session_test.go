@@ -306,7 +306,7 @@ func TestUploadsAndLinks(t *testing.T) {
 		t.Errorf("the link for another device = %d", code)
 	}
 	// Revoking the device ends its links at once.
-	_ = r.srv.RevokeDevice("dev1")
+	_ = r.srv.RevokeDevice("dev1", false)
 	if code, _ := get(link); code != http.StatusForbidden {
 		t.Errorf("a revoked device's link = %d", code)
 	}

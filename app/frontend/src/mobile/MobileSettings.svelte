@@ -4,6 +4,7 @@
   import Modal from '@goodegg/uncli-chat/components/Modal.svelte'
   import PluginHub from '../components/PluginHub.svelte'
   import ProviderSection from '../components/ProviderSection.svelte'
+  import RemoteSection from '../components/RemoteSection.svelte'
   import SmartBookmarkSection from '../components/SmartBookmarkSection.svelte'
   import SummarySection from '../components/SummarySection.svelte'
   import UpdateSection from '../components/UpdateSection.svelte'
@@ -24,7 +25,9 @@
   // 0054 and 0055) and
   // Remote access (this device and the server it's paired with, its
   // nickname, and Forget this device, which drops its token here; the
-  // server keeps it listed until it's revoked there). The server's
+  // server keeps it listed until it's revoked there), then the desktop's own
+  // section: the PC's paired devices, pairing another and turning Remote
+  // access off (decision 0057). The server's
   // nickname, if any, is shown instead of its address everywhere but here.
 
   interface Props {
@@ -133,6 +136,7 @@
         <p class="muted">{t('mobile.forgetHint')}</p>
         <button class="btn danger-outline" onclick={forget}>{t('mobile.forget')}</button>
       </section>
+      <RemoteSection />
     {/if}
   </div>
 </Modal>
@@ -180,6 +184,11 @@
   section + section,
   :global(section) + section {
     margin-top: var(--space-5);
+    padding-top: var(--space-4);
+    border-top: 1px solid var(--border);
+  }
+  section + :global(#settings-remote) {
+    margin-top: var(--space-4);
     padding-top: var(--space-4);
     border-top: 1px solid var(--border);
   }

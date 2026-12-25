@@ -1,7 +1,10 @@
 <script lang="ts">
+  import { t } from '@goodegg/uncli-chat/lib/i18n.svelte'
   import { httpBackend, serverKey, withServer, type Backend } from '@goodegg/uncli-chat/lib/api'
   import MobileShell from './MobileShell.svelte'
   import PairScreen from './PairScreen.svelte'
+  import UnlockDialog from './UnlockDialog.svelte'
+  import type { Unlocking } from '@goodegg/uncli-chat/lib/api'
   import { loadDeviceName, loadToken, pairCodeFromHash, saveNickname, saveToken, type Paired } from './pairing'
 
   // The phone app UNCLI serves at /m/ (decision 0021). Not paired (or
@@ -45,10 +48,19 @@
     token = null
   }
 
+  // A change that needs this phone unlocked (decision 0057): the dialog
+  // asks, and the call waiting for it goes on, or fails if it's put away.
+  let unlocking = $state.raw<{ u: Unlocking; settle: (e?: Error) => void } | null>(null)
+  function unlock(u: Unlocking): Promise<void> {
+    return new Promise((resolve, reject) => {
+      unlocking = { u, settle: e => { unlocking = null; if (e) reject(e); else resolve() } }
+    })
+  }
+
   const backend = $derived.by(() => {
     if (given) return given
     if (!token) return null
-    return withServer(httpBackend({ base: '', token: () => token, unauthorized: () => forget(true), setup: true }), server)
+    return withServer(httpBackend({ base: '', token: () => token, unauthorized: () => forget(true), setup: true, unlock }), server)
   })
 </script>
 
@@ -58,4 +70,7 @@
   {/key}
 {:else}
   <PairScreen {code} {server} {revoked} onpaired={paired} oncode={c => (code = c)} />
+{/if}
+{#if unlocking}
+  <UnlockDialog unlocking={unlocking.u} onunlocked={() => unlocking?.settle()} oncancel={() => unlocking?.settle(new Error(t('remote.notUnlocked')))} />
 {/if}

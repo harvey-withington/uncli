@@ -336,6 +336,10 @@ func (s *Service) SetUpFrom(device, provider, did string) {
 		Body: fmt.Sprintf("%s %s on this PC.", device, did)})
 }
 
+// RemoteAccessNote says, on this PC, what a paired device changed about who
+// can reach it (decision 0057).
+func (s *Service) RemoteAccessNote(n notify.Note) { s.showNote(n) }
+
 func (s *Service) showNote(n notify.Note) {
 	if s.notifier != nil {
 		_ = s.notifier.Show(n) // a notification that can't be shown isn't worth an error

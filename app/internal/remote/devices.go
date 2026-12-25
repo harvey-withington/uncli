@@ -28,11 +28,18 @@ type PairedDevice struct {
 	Name     string    `json:"name"`
 	Paired   time.Time `json:"paired"`
 	LastSeen time.Time `json:"lastSeen"`
+	// ApprovedBy is the paired device that let this one in (its id, and its
+	// name then), or empty: the PC did.
+	ApprovedBy   string `json:"approvedBy,omitempty"`
+	ApprovedName string `json:"approvedName,omitempty"`
+	// This: it's the device asking.
+	This bool `json:"this,omitempty"`
 }
 
 type deviceRecord struct {
 	PairedDevice
-	TokenHash string `json:"tokenHash"`
+	TokenHash string     `json:"tokenHash"`
+	Screen    *screenKey `json:"screen,omitempty"` // its screen lock, once set up (unlock.go)
 }
 
 // Devices is the paired-device list, kept in the app's settings store.
@@ -58,11 +65,13 @@ func hashToken(token string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-func randomHex(n int) string {
+func randomBytes(n int) []byte {
 	b := make([]byte, n)
 	_, _ = rand.Read(b)
-	return hex.EncodeToString(b)
+	return b
 }
+
+func randomHex(n int) string { return hex.EncodeToString(randomBytes(n)) }
 
 // saveLocked writes the list. Caller holds d.mu.
 func (d *Devices) saveLocked() error {
@@ -91,11 +100,12 @@ func (d *Devices) Authenticate(token string) (Device, bool) {
 	return Device{}, false
 }
 
-// add pairs a device and returns its token, which is never stored.
-func (d *Devices) add(name string) (Device, string, error) {
+// add pairs a device, let in by another (or the PC: none), and returns its
+// token, which is never stored.
+func (d *Devices) add(name string, by Device) (Device, string, error) {
 	token := randomHex(32)
 	now := d.now()
-	r := deviceRecord{PairedDevice: PairedDevice{ID: randomHex(8), Name: name, Paired: now, LastSeen: now}, TokenHash: hashToken(token)}
+	r := deviceRecord{PairedDevice: PairedDevice{ID: randomHex(8), Name: name, Paired: now, LastSeen: now, ApprovedBy: by.ID, ApprovedName: by.Name}, TokenHash: hashToken(token)}
 	d.mu.Lock()
 	d.list = append(d.list, r)
 	err := d.saveLocked()
@@ -139,6 +149,58 @@ func (d *Devices) Revoke(id string) error {
 	d.mu.Unlock()
 	d.notify()
 	return err
+}
+
+// letInBy is every device a device let in, and those they let in.
+func (d *Devices) letInBy(id string) []string {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	found := []string{id}
+	for i := 0; i < len(found); i++ {
+		for _, r := range d.list {
+			if r.ApprovedBy == found[i] && !slices.Contains(found, r.ID) {
+				found = append(found, r.ID)
+			}
+		}
+	}
+	return found[1:]
+}
+
+func (d *Devices) name(id string) string {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if i := d.findLocked(id); i >= 0 {
+		return d.list[i].Name
+	}
+	return ""
+}
+
+func (d *Devices) findLocked(id string) int {
+	return slices.IndexFunc(d.list, func(r deviceRecord) bool { return r.ID == id })
+}
+
+func (d *Devices) screenKey(id string) (screenKey, bool) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if i := d.findLocked(id); i >= 0 && d.list[i].Screen != nil {
+		return *d.list[i].Screen, true
+	}
+	return screenKey{}, false
+}
+
+// setScreenKey keeps a device's key, once: another can't take its place.
+func (d *Devices) setScreenKey(id string, k screenKey) error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	i := d.findLocked(id)
+	switch {
+	case i < 0:
+		return errors.New("no such device")
+	case d.list[i].Screen != nil:
+		return errHasKey
+	}
+	d.list[i].Screen = &k
+	return d.saveLocked()
 }
 
 func (d *Devices) notify() {

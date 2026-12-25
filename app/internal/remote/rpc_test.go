@@ -16,26 +16,28 @@ import (
 // The methods a paired device may call. Adding one here is a deliberate
 // widening of what the network can do: check it belongs (decision 0021).
 var pinnedMethods = []string{
-	"AnswerApproval", "AnswerAsk", "AnswerElicitation", "ApplyFolderTemplate", "Archive", "ArtifactFiles",
-	"ArtifactLink", "Bootstrap", "BuildContainer", "CLIChannels", "CLIStatus", "CallViewTool",
-	"CancelContainerAccountSignIn", "CancelContainerSignIn", "CancelSignIn", "CheckForUpdates", "CloseSignInTerminal",
-	"Commands", "Containers", "CreateSession", "CreateSessionWith", "Delete", "DeleteSafeEntry", "DeleteWith",
-	"DisablePlugin", "Editors", "EnablePlugin", "ExplainCommand", "ExplainPage", "ExplainSize",
-	"FinishContainerAccountSignIn", "FinishContainerSignIn", "FinishSignIn", "Focus", "FolderTemplate", "GitRepo",
-	"HasDecisionKey", "ImportContainer", "ImportTranscript", "InstallCLI", "InstallHubPlugin", "InstallProvider",
-	"InstallUpdate", "Interrupt", "KnownTools", "ListFolder", "MCPCallback", "MCPCancel", "MCPReconnect", "MCPSignIn",
-	"MCPSignOut", "MCPToggle", "MakeFolder", "MarkSafe", "MoveSafeEntry", "PageChanges", "Pages", "Pinned",
-	"PluginHub", "PluginReportURL", "PluginShareURL", "PreviewClasses", "ProviderChannels", "ProviderStatus",
-	"PushKey", "PushState", "PushSubscribe", "PushUnsubscribe", "Queue", "ReadArtifact", "ReadSignInTerminal",
-	"ReadView", "ReloadPlugins", "RemoveContainer", "RemoveContainerConfig", "RemovePlugin", "Rename",
-	"ResizeSignInTerminal", "Restart", "SafeList", "SaveContainer", "Search", "Send", "SendQueued", "SendWith",
-	"SessionAllowlist", "SetAutoSummary", "SetBookmark", "SetCLIVersion", "SetMode", "SetModel", "SetPinned",
-	"SetProviderVersion", "SetPushNotifications", "SetResumeCutOff", "SetSafeEntry", "SetSafeLabel", "SetShares",
-	"SetSmartBookmark", "SetSortOrder", "SetUnattended", "SetViewContext", "SignIn", "SignInProgress",
-	"SignOutContainerAccount", "SignOutContainers", "SignOutGuests", "StartContainerAccountSignIn",
-	"StartContainerSignIn", "StartSignIn", "StartSignInTerminal", "StopContainers", "StopSignIn", "SubmitLoginCode",
-	"SuggestedContainers", "SummarisePage", "Teach", "TestPush", "ToggleModifier", "Transcripts", "Unqueue",
-	"UpdateStatus", "UploadLink", "Usage", "UsageReport", "WatchFiles", "WatchRead", "WriteSignInTerminal",
+	"AnswerApproval", "AnswerAsk", "AnswerElicitation", "AnswerPairing", "ApplyFolderTemplate", "Archive",
+	"ArtifactFiles", "ArtifactLink", "Bootstrap", "BuildContainer", "CLIChannels", "CLIStatus", "CallViewTool",
+	"CancelContainerAccountSignIn", "CancelContainerSignIn", "CancelPairing", "CancelSignIn", "CheckForUpdates",
+	"CloseSignInTerminal", "Commands", "Containers", "CreateSession", "CreateSessionWith", "Delete",
+	"DeleteSafeEntry", "DeleteWith", "DisablePlugin", "Editors", "EnablePlugin", "ExplainCommand", "ExplainPage",
+	"ExplainSize", "FinishContainerAccountSignIn", "FinishContainerSignIn", "FinishSignIn", "Focus",
+	"FolderTemplate", "GitRepo", "HasDecisionKey", "ImportContainer", "ImportTranscript", "InstallCLI",
+	"InstallHubPlugin", "InstallProvider", "InstallUpdate", "Interrupt", "KnownTools", "ListFolder", "MCPCallback",
+	"MCPCancel", "MCPReconnect", "MCPSignIn", "MCPSignOut", "MCPToggle", "MakeFolder", "MarkSafe", "MoveSafeEntry",
+	"PageChanges", "Pages", "PairedDevices", "Pinned", "PluginHub", "PluginReportURL", "PluginShareURL",
+	"PreviewClasses", "ProviderChannels", "ProviderStatus", "PushKey", "PushState", "PushSubscribe",
+	"PushUnsubscribe", "Queue", "ReadArtifact", "ReadSignInTerminal", "ReadView", "ReloadPlugins", "RemoteStatus",
+	"RemoveContainer", "RemoveContainerConfig", "RemovePlugin", "Rename", "ResizeSignInTerminal", "Restart",
+	"RevokeDevice", "SafeList", "SaveContainer", "Search", "Send", "SendQueued", "SendWith", "SessionAllowlist",
+	"SetAutoSummary", "SetBookmark", "SetCLIVersion", "SetMode", "SetModel", "SetPinned", "SetProviderVersion",
+	"SetPushNotifications", "SetResumeCutOff", "SetSafeEntry", "SetSafeLabel", "SetShares", "SetSmartBookmark",
+	"SetSortOrder", "SetUnattended", "SetViewContext", "SignIn", "SignInProgress", "SignOutContainerAccount",
+	"SignOutContainers", "SignOutGuests", "StartContainerAccountSignIn", "StartContainerSignIn", "StartPairing",
+	"StartSignIn", "StartSignInTerminal", "StopContainers", "StopSignIn", "SubmitLoginCode", "SuggestedContainers",
+	"SummarisePage", "Teach", "TestPush", "ToggleModifier", "Transcripts", "TurnOffRemoteAccess", "UnlockFinish",
+	"UnlockStart", "Unqueue", "UpdateStatus", "UploadLink", "Usage", "UsageReport", "WatchFiles", "WatchRead",
+	"WriteSignInTerminal",
 }
 
 func TestRPCMethods(t *testing.T) {
@@ -51,7 +53,7 @@ func TestRPCMethods(t *testing.T) {
 	// What stays at the server's own screen.
 	for _, m := range []string{"OpenFolder", "OpenFile", "OpenPath", "RevealFile", "RevealCLI",
 		"SetPreferences", "SetDecisionKey", "TestDecisionModel", "TestNotification",
-		"SignInTerminal",
+		"SignInTerminal", "SetRemoteAccess",
 		"InstallWSL", "Theme",
 		"ArtifactPath", "ClipboardFiles", "DescribePaths", "DescribeAttachments"} {
 		if rpcNames[m] {
@@ -78,7 +80,8 @@ func TestEmbeddedMethods(t *testing.T) {
 	for _, m := range []string{"PushSubscribe", "TestPush", "InstallUpdate", "CheckForUpdates", "SignInTerminal", "StartSignInTerminal", "WriteSignInTerminal", "OpenFolder", "SetPreferences",
 		"BuildContainer", "SaveContainer", "RemoveContainer", "RemoveContainerConfig", "StopContainers", "SuggestedContainers", "ImportContainer",
 		"StartContainerSignIn", "FinishContainerAccountSignIn", "SignOutContainerAccount", "SignOutGuests",
-		"SetCLIVersion", "SetProviderVersion", "EnablePlugin", "DisablePlugin", "ReloadPlugins", "PluginHub", "InstallHubPlugin", "RemovePlugin"} {
+		"SetCLIVersion", "SetProviderVersion", "EnablePlugin", "DisablePlugin", "ReloadPlugins", "PluginHub", "InstallHubPlugin", "RemovePlugin",
+		"RemoteStatus", "PairedDevices", "StartPairing", "CancelPairing", "AnswerPairing", "RevokeDevice", "TurnOffRemoteAccess", "UnlockStart", "UnlockFinish"} {
 		if slices.Contains(got, m) {
 			t.Errorf("%s must not be offered to a host's page", m)
 		}

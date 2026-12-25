@@ -126,6 +126,7 @@ export class ChatClient {
       notifyOpen: id => this.notice({ kind: 'notifyOpen', sessionId: id }),
       remoteStatus: s => this.set({ remote: s }),
       pairRequest: r => this.set({ pairRequest: r }),
+      pairAnswered: id => { if (this.s.pairRequest?.id === id) this.set({ pairRequest: null }) },
       devicesChanged: d => this.set({ devices: d }),
       peersChanged: p => this.set({ servers: p }),
       updateStatus: u => this.set({ update: u }),

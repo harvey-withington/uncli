@@ -28,6 +28,7 @@ type Event struct {
 	Name string          `json:"name"`
 	Data json.RawMessage `json:"data"`
 	page string          // a page event's page: its Data holds only the trace's tail
+	to   string          // the one device it's for; "" is every client
 }
 
 // Limits on what the hub keeps for clients catching up.
@@ -111,6 +112,17 @@ func (h *Hub) Emit(name string, data any) {
 	h.addLocked(Event{Name: name, Data: raw})
 }
 
+// EmitTo is Emit for one device only.
+func (h *Hub) EmitTo(device, name string, data any) {
+	raw, err := json.Marshal(data)
+	if err != nil {
+		return
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.addLocked(Event{Name: name, Data: raw, to: device})
+}
+
 // emitPage sends a page with the tail of its trace that changed.
 func (h *Hub) emitPage(p store.Page) {
 	items := make([]json.RawMessage, len(p.Trace))
@@ -184,6 +196,9 @@ func (h *Hub) addLocked(ev Event) {
 		h.ring = h.ring[1:]
 	}
 	for s := range h.subs {
+		if ev.to != "" && ev.to != s.Device {
+			continue
+		}
 		select {
 		case s.C <- ev:
 		default: // too far behind: drop it, and it catches up from the ring
@@ -223,7 +238,11 @@ func (h *Hub) Subscribe(device, cursor string) (*Subscription, Catchup) {
 	case len(h.ring) == 0 || h.ring[0].Seq > after+1:
 		c.Reload = true
 	default:
-		c.Missed = append([]Event(nil), h.ring[after+1-h.ring[0].Seq:]...)
+		for _, ev := range h.ring[after+1-h.ring[0].Seq:] {
+			if ev.to == "" || ev.to == device {
+				c.Missed = append(c.Missed, ev)
+			}
+		}
 		c.Cursor = h.cursorLocked(after)
 	}
 	return sub, c
