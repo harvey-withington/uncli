@@ -16,21 +16,25 @@ import (
 // The methods a paired device may call. Adding one here is a deliberate
 // widening of what the network can do: check it belongs (decision 0021).
 var pinnedMethods = []string{
-	"AnswerApproval", "AnswerAsk", "AnswerElicitation", "ApplyFolderTemplate", "Archive", "ArtifactFiles", "ArtifactLink",
-	"Bootstrap", "BuildContainer", "CLIChannels", "CLIStatus", "CallViewTool", "CancelSignIn", "CheckForUpdates",
-	"Commands", "Containers", "CreateSession", "CreateSessionWith", "Delete", "DeleteSafeEntry", "DeleteWith",
-	"DisablePlugin", "Editors", "EnablePlugin", "ExplainCommand", "ExplainPage", "ExplainSize", "FinishSignIn", "Focus",
-	"FolderTemplate", "GitRepo", "HasDecisionKey", "ImportContainer", "ImportTranscript", "InstallCLI", "InstallHubPlugin",
-	"InstallProvider", "InstallUpdate", "Interrupt", "KnownTools", "ListFolder", "MCPCallback", "MCPCancel",
-	"MCPReconnect", "MCPSignIn", "MCPSignOut", "MCPToggle", "MakeFolder", "MarkSafe", "MoveSafeEntry", "PageChanges",
-	"Pages", "Pinned", "PluginHub", "PluginReportURL", "PluginShareURL", "PreviewClasses", "ProviderChannels",
-	"ProviderStatus", "PushKey", "PushState", "PushSubscribe", "PushUnsubscribe", "Queue", "ReadArtifact", "ReadView",
-	"ReloadPlugins", "RemovePlugin", "Rename", "Restart", "SafeList", "Search", "Send", "SendQueued", "SendWith",
-	"SessionAllowlist", "SetAutoSummary", "SetBookmark", "SetCLIVersion", "SetMode", "SetModel", "SetPinned",
-	"SetProviderVersion", "SetPushNotifications", "SetResumeCutOff", "SetSafeEntry", "SetSafeLabel", "SetShares",
-	"SetSmartBookmark", "SetSortOrder", "SetUnattended", "SetViewContext", "SignIn", "SignInProgress", "StartSignIn",
-	"StopSignIn", "SubmitLoginCode", "SuggestedContainers", "SummarisePage", "Teach", "TestPush", "ToggleModifier",
-	"Transcripts", "Unqueue", "UpdateStatus", "UploadLink", "Usage", "UsageReport", "WatchFiles", "WatchRead",
+	"AnswerApproval", "AnswerAsk", "AnswerElicitation", "ApplyFolderTemplate", "Archive", "ArtifactFiles",
+	"ArtifactLink", "Bootstrap", "BuildContainer", "CLIChannels", "CLIStatus", "CallViewTool",
+	"CancelContainerAccountSignIn", "CancelContainerSignIn", "CancelSignIn", "CheckForUpdates", "Commands",
+	"Containers", "CreateSession", "CreateSessionWith", "Delete", "DeleteSafeEntry", "DeleteWith", "DisablePlugin",
+	"Editors", "EnablePlugin", "ExplainCommand", "ExplainPage", "ExplainSize", "FinishContainerAccountSignIn",
+	"FinishContainerSignIn", "FinishSignIn", "Focus", "FolderTemplate", "GitRepo", "HasDecisionKey",
+	"ImportContainer", "ImportTranscript", "InstallCLI", "InstallHubPlugin", "InstallProvider", "InstallUpdate",
+	"Interrupt", "KnownTools", "ListFolder", "MCPCallback", "MCPCancel", "MCPReconnect", "MCPSignIn", "MCPSignOut",
+	"MCPToggle", "MakeFolder", "MarkSafe", "MoveSafeEntry", "PageChanges", "Pages", "Pinned", "PluginHub",
+	"PluginReportURL", "PluginShareURL", "PreviewClasses", "ProviderChannels", "ProviderStatus", "PushKey",
+	"PushState", "PushSubscribe", "PushUnsubscribe", "Queue", "ReadArtifact", "ReadView", "ReloadPlugins",
+	"RemoveContainer", "RemoveContainerConfig", "RemovePlugin", "Rename", "Restart", "SafeList", "SaveContainer",
+	"Search", "Send", "SendQueued", "SendWith", "SessionAllowlist", "SetAutoSummary", "SetBookmark", "SetCLIVersion",
+	"SetMode", "SetModel", "SetPinned", "SetProviderVersion", "SetPushNotifications", "SetResumeCutOff",
+	"SetSafeEntry", "SetSafeLabel", "SetShares", "SetSmartBookmark", "SetSortOrder", "SetUnattended",
+	"SetViewContext", "SignIn", "SignInProgress", "SignOutContainerAccount", "SignOutContainers", "SignOutGuests",
+	"StartContainerAccountSignIn", "StartContainerSignIn", "StartSignIn", "StopContainers", "StopSignIn",
+	"SubmitLoginCode", "SuggestedContainers", "SummarisePage", "Teach", "TestPush", "ToggleModifier", "Transcripts",
+	"Unqueue", "UpdateStatus", "UploadLink", "Usage", "UsageReport", "WatchFiles", "WatchRead",
 }
 
 func TestRPCMethods(t *testing.T) {
@@ -47,8 +51,7 @@ func TestRPCMethods(t *testing.T) {
 	for _, m := range []string{"OpenFolder", "OpenFile", "OpenPath", "RevealFile", "RevealCLI",
 		"SetPreferences", "SetDecisionKey", "TestDecisionModel", "TestNotification",
 		"SignInTerminal",
-		"InstallWSL", "StopContainers", "SaveContainer", "RemoveContainer",
-		"RemoveContainerConfig", "StartContainerSignIn", "SignOutContainers", "SignOutGuests", "Theme",
+		"InstallWSL", "Theme",
 		"ArtifactPath", "ClipboardFiles", "DescribePaths", "DescribeAttachments"} {
 		if rpcNames[m] {
 			t.Errorf("%s must not be reachable remotely", m)
@@ -71,7 +74,9 @@ func TestEmbeddedMethods(t *testing.T) {
 			t.Errorf("a host's page can't call %s", m)
 		}
 	}
-	for _, m := range []string{"PushSubscribe", "TestPush", "InstallUpdate", "CheckForUpdates", "SignInTerminal", "OpenFolder", "SetPreferences", "BuildContainer",
+	for _, m := range []string{"PushSubscribe", "TestPush", "InstallUpdate", "CheckForUpdates", "SignInTerminal", "OpenFolder", "SetPreferences",
+		"BuildContainer", "SaveContainer", "RemoveContainer", "RemoveContainerConfig", "StopContainers", "SuggestedContainers", "ImportContainer",
+		"StartContainerSignIn", "FinishContainerAccountSignIn", "SignOutContainerAccount", "SignOutGuests",
 		"SetCLIVersion", "SetProviderVersion", "EnablePlugin", "DisablePlugin", "ReloadPlugins", "PluginHub", "InstallHubPlugin", "RemovePlugin"} {
 		if slices.Contains(got, m) {
 			t.Errorf("%s must not be offered to a host's page", m)

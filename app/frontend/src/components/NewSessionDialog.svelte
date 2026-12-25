@@ -256,7 +256,7 @@
     {/if}
 
     {#if place.boot?.platform === 'windows'}
-      <RunInField provider={chosen} info={place.containers} bind:value={container} onsetup={here ? section => { app.newSessionOpen = false; app.openSettings(section) } : undefined} />
+      <RunInField provider={chosen} info={place.containers} bind:value={container} onsetup={where === LOCAL ? section => { app.newSessionOpen = false; app.openSettings(section) } : undefined} />
       {#if built.length}
         <TickField
           label={t('newSession.ownCopy')}
@@ -268,8 +268,8 @@
       {/if}
     {/if}
     <!-- A project's containers, on the PC the session starts on: this one or
-         a paired server (decision 0033). The phone doesn't offer them yet. -->
-    {#if needsFolder && folder && place.boot?.platform === 'windows' && atServer(app.backend)}
+         a paired server (decision 0033), and on the phone (0055). -->
+    {#if needsFolder && folder && place.boot?.platform === 'windows'}
       <SuggestedContainers {folder} {place} {provider} bind:container refresh={imported} onimport={(s, repo, name) => (importing = { s, repo, name })} />
     {/if}
 

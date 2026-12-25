@@ -291,7 +291,8 @@ describe('the phone app', () => {
     await waitFor(() => expect(grok.queryByText('ABCD-1234')).toBeNull(), { timeout: 4000 })
 
     const example = within(screen.getByRole('region', { name: /^Example CLI/ }))
-    expect(example.getByText(/signs in only in a terminal, so sign in at the PC/)).toBeInTheDocument()
+    // On the PC and for containers alike.
+    expect(example.getAllByText(/signs in only in a terminal, so sign in at the PC/)).toHaveLength(2)
     expect(example.queryByRole('button', { name: /terminal/ })).toBeNull()
     history.replaceState(null, '', '/')
   })
@@ -380,7 +381,7 @@ describe('the phone app', () => {
     await screen.findByRole('list', { name: 'Sessions' })
     await fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
     const tabs = screen.getAllByRole('tab')
-    expect(tabs.map(x => x.textContent)).toEqual(['General', 'Application', 'AI Providers', 'Plugins', 'Remote access'])
+    expect(tabs.map(x => x.textContent)).toEqual(['General', 'Application', 'AI Providers', 'Plugins', 'Remote access', 'Containers'])
     expect(screen.getByRole('tab', { name: 'General' })).toHaveAttribute('aria-selected', 'true')
     expect(screen.getByRole('heading', { name: 'Appearance' })).toBeInTheDocument()
     await fireEvent.keyDown(screen.getByRole('tab', { name: 'General' }), { key: 'ArrowRight' })

@@ -38,7 +38,9 @@
   const here = $derived(byLink && !(container && ownForContainers))
   const server = $derived(parseRef(page.sessionId).server)
   const itsPC = $derived(server === LOCAL ? chat.backend : chat.backend.peer(server))
-  const atPC = $derived(!container && !here && !(chat.openSettings && server === LOCAL))
+  // This UNCLI's Settings are for its own PC, not a paired server's.
+  const openSettings = $derived(server === LOCAL ? chat.openSettings : undefined)
+  const atPC = $derived(!container && !here && !openSettings)
   const latest = $derived(chat.pages[page.sessionId]?.at(-1)?.id === page.id)
   let signedIn = $state(false)
   let signingIn = $state(false) // the code is being asked for: Send again waits
@@ -60,22 +62,22 @@
 <div class="signin-failed" role="alert">
   <p class="what"><Icon name="key-round" size={14} />{t('signinFailed.what', names)}</p>
   {#if errorDetail(page.error)}<p class="detail">{errorDetail(page.error)}</p>{/if}
-  {#if container}<p class="detail">{t(here || chat.openSettings ? 'signinFailed.container' : 'signinFailed.containerAtPC', { ...names, container })}</p>{/if}
+  {#if container}<p class="detail">{t(here || openSettings ? 'signinFailed.container' : 'signinFailed.containerAtPC', { ...names, container })}</p>{/if}
   {#if atPC}<p class="detail">{t('signinFailed.atPC', names)}</p>{/if}
   <div class="actions">
     {#if signedIn}
       <span class="ok"><Icon name="check" size={14} />{t('signinFailed.signedIn', names)}</span>
-    {:else if container && !here && chat.openSettings}
-      {@const open = chat.openSettings}
+    {:else if container && !here && openSettings}
+      {@const open = openSettings}
       <button class="btn small primary" onclick={() => open(`provider-containers-${provider?.id ?? ''}`)}>
         <Icon name="log-in" size={13} />{t('signinFailed.signInContainers')}
       </button>
     {:else if container && !here}
-      <!-- At the PC only, so far: the line above says where. -->
+      <!-- At that PC: the line above says where. -->
     {:else if here && provider}
       <CodeSignIn provider={container ? inContainers(provider.id) : provider.id} label={t(container ? 'signinFailed.signInContainers' : 'signinFailed.signIn')} primary backend={itsPC} onsignedin={() => { signedIn = true; signingIn = false }} bind:active={signingIn} />
-    {:else if provider && chat.openSettings && server === LOCAL}
-      {@const open = chat.openSettings}
+    {:else if provider && openSettings}
+      {@const open = openSettings}
       <button class="btn small primary" onclick={() => open(`provider-${provider.id}`)}>
         <Icon name="log-in" size={13} />{t('signinFailed.signInSettings')}
       </button>

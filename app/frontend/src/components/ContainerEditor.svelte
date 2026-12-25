@@ -6,6 +6,7 @@
   import { useApp } from '../lib/context'
   import { t } from '@goodegg/uncli-chat/lib/i18n.svelte'
   import ContainerFolders from './ContainerFolders.svelte'
+  import FolderBrowser from './FolderBrowser.svelte'
   import ContainerLocal from './ContainerLocal.svelte'
   import Icon from '@goodegg/uncli-chat/components/Icon.svelte'
   import { useShell } from '@goodegg/uncli-chat/lib/shell.svelte'
@@ -44,6 +45,7 @@
   let draft = $state<ContainerProfile>(untrack(() => structuredClone($state.snapshot(start))))
   let typed = $state('')
   let saving = $state(false)
+  let browsing = $state<{ start: string; pick: (path: string) => void } | null>(null) // a folder to mount
   const uid = untrack(() => `ce-${isNew ? 'new' : start.id}`)
 
   $effect(() => {
@@ -197,7 +199,7 @@
     </div>
 
     <span class="label">{t('containerEdit.folders')}</span>
-    <ContainerFolders bind:folders={() => draft.folders ?? [], v => (draft.folders = v)} {uid} />
+    <ContainerFolders bind:folders={() => draft.folders ?? [], v => (draft.folders = v)} {uid} onbrowse={(start, pick) => (browsing = { start, pick })} />
 
     <span class="label">{t('containerEdit.local')}</span>
     <ContainerLocal bind:paths={() => draft.local ?? [], v => (draft.local = v)} {uid} />
@@ -220,6 +222,10 @@
     </button>
   </div>
 </form>
+{#if browsing}
+  {@const { start: at, pick } = browsing}
+  <FolderBrowser {backend} title={t('containerEdit.pickFolder')} start={at} onpick={path => { pick(path); browsing = null }} onclose={() => (browsing = null)} />
+{/if}
 
 <style>
   .editor {
@@ -232,6 +238,12 @@
     grid-template-columns: 110px minmax(0, 1fr);
     gap: var(--space-2) var(--space-3);
     align-items: start;
+  }
+  /* A phone: each label above its field. */
+  @media (max-width: 600px) {
+    .grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
   }
   .grid > label,
   .label {

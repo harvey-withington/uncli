@@ -116,6 +116,42 @@ func TestSignedInFromADevice(t *testing.T) {
 	}
 }
 
+// What a paired device does to a container is said on this PC, by the
+// container's name; what fails isn't (decision 0055).
+func TestContainersFromADevice(t *testing.T) {
+	svc := editService(t)
+	n := &notes{}
+	svc.notifier = n
+	ctx := context.Background()
+	builtin := svc.Containers(ctx).Containers[0]
+	mine := ContainerProfile{ID: "phone-made", Label: "Phone made", Base: builtin.Base}
+	bad := mine
+	bad.Folders = []ContainerFolder{{Source: `\\attacker\share`, Name: "x"}}
+	if err := svc.SaveContainerFrom(bad, "Pixel"); err == nil {
+		t.Error("a network folder was saved")
+	}
+	edited := builtin.ContainerProfile
+	edited.Description = "Changed on the phone"
+	for _, step := range []struct {
+		do   func() error
+		said string
+	}{
+		{func() error { return svc.SaveContainerFrom(mine, "Pixel") }, `Pixel added the container "Phone made" here.`},
+		{func() error { return svc.SaveContainerFrom(mine, "Pixel") }, `Pixel changed the container "Phone made" here.`},
+		{func() error { return svc.RemoveContainerConfigFrom(ctx, "phone-made", "Pixel") }, `Pixel deleted the container "Phone made" here.`},
+		{func() error { return svc.SaveContainerFrom(edited, "Pixel") }, `Pixel changed the container "` + builtin.Label + `" here.`},
+		{func() error { return svc.RemoveContainerConfigFrom(ctx, builtin.ID, "Pixel") }, `Pixel reset the container "` + builtin.Label + `" here.`},
+	} {
+		before := len(n.shown)
+		if err := step.do(); err != nil {
+			t.Fatalf("%s: %v", step.said, err)
+		}
+		if len(n.shown) != before+1 || !strings.HasPrefix(n.shown[before].Body, step.said) {
+			t.Errorf("notes = %+v, want %s", n.shown[before:], step.said)
+		}
+	}
+}
+
 func TestSuggestedContainers(t *testing.T) {
 	svc := editService(t)
 	ctx := context.Background()

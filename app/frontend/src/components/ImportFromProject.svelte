@@ -1,6 +1,6 @@
 <script lang="ts">
   import { LOCAL, type SuggestedContainer } from '@goodegg/uncli-chat/lib/api'
-  import { atServer, onlyAtServer } from '@goodegg/uncli-chat/lib/remoteonly'
+  import { atServer } from '@goodegg/uncli-chat/lib/remoteonly'
   import { useApp } from '../lib/context'
   import { t } from '@goodegg/uncli-chat/lib/i18n.svelte'
   import Icon from '@goodegg/uncli-chat/components/Icon.svelte'
@@ -17,7 +17,7 @@
   // folder there, then one of the containers its repository suggests,
   // imported or synced on that PC as the new session dialog does
   // (ImportContainerDialog). Without paired servers it starts at the
-  // folder. Setup stays at a PC: the phone's screens don't offer it.
+  // folder. The phone browses its PC's folders (decision 0055).
   const app = useApp()
   const shell = useShell()
   const here = $derived(atServer(app.backend))
@@ -41,7 +41,7 @@
   }
 
   // start opens the dialog: on Where when there are paired servers, else
-  // straight at this PC's folder dialog.
+  // straight at choosing this PC's folder.
   function start() {
     where = LOCAL
     folder = ''
@@ -50,7 +50,7 @@
   }
 
   async function pick() {
-    if (where !== LOCAL) {
+    if (where !== LOCAL || !here) {
       browsing = true
       return
     }
@@ -66,7 +66,7 @@
   }
 </script>
 
-<button class="btn small" onclick={start} disabled={!here} title={here ? undefined : onlyAtServer()}>
+<button class="btn small" onclick={start}>
   <Icon name="download" size={13} />{t('suggested.fromProject')}
 </button>
 
@@ -97,7 +97,7 @@
   </Modal>
 {/if}
 {#if browsing}
-  <FolderBrowser backend={place.backend} title={t('suggested.pickProject')} start={folder} onpick={dir => { browsing = false; folder = dir }} onclose={() => (browsing = false)} />
+  <FolderBrowser backend={place.backend} title={t('suggested.pickProject')} start={folder} onpick={dir => { browsing = false; folder = dir; open = true }} onclose={() => (browsing = false)} />
 {/if}
 {#if importing}
   <ImportContainerDialog suggestion={importing.s} repo={importing.repo} name={importing.name} place={importing.place} onclose={() => { importing = null; imported++ }} />

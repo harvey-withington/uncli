@@ -239,7 +239,7 @@
   {/if}
   {#if plugin}<PluginActions {provider} />{/if}
 
-  {#if here && containers && !plugin?.error && (!plugin || plugin.enabled)}<ContainerSignIn {provider} info={containers} />{/if}
+  {#if containers && !plugin?.error && (!plugin || plugin.enabled)}<ContainerSignIn {provider} info={containers} />{/if}
 </section>
 
 <style>

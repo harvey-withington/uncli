@@ -363,11 +363,7 @@ func (s *Service) BuildContainerFrom(id, device string) error {
 	if err := s.BuildContainer(id); err != nil {
 		return err
 	}
-	label := id
-	if p, ok := s.profile(id); ok && p.Label != "" {
-		label = p.Label
-	}
 	s.showNote(notify.Note{Key: "container-" + id, Title: "Building a container",
-		Body: fmt.Sprintf("%s started building the container %q here.", device, label)})
+		Body: fmt.Sprintf("%s started building the container %q here.", device, s.ContainerLabel(id))})
 	return nil
 }

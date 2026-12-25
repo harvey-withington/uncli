@@ -10,9 +10,10 @@
   interface Props {
     folders: ContainerFolder[]
     uid: string
+    onbrowse: (start: string, pick: (path: string) => void) => void // opens the folder browser, outside the editor's form
   }
 
-  let { folders = $bindable(), uid }: Props = $props()
+  let { folders = $bindable(), uid, onbrowse }: Props = $props()
   const named = new Set<number>() // rows whose name was typed
 
   function setSource(i: number, source: string) {
@@ -42,6 +43,9 @@
         aria-invalid={!!why}
         spellcheck="false"
       />
+      <button type="button" class="btn small ghost icon" aria-label={t('containerEdit.browseFolder', { n: i + 1 })} title={t('newSession.choose')} onclick={() => onbrowse(f.source.includes('%') ? '' : f.source, path => setSource(i, path))}>
+        <Icon name="folder-open" size={14} />
+      </button>
       <input
         class="input mono name"
         bind:value={f.name}
@@ -93,6 +97,14 @@
   .access {
     flex: none;
     width: auto;
+  }
+  @media (max-width: 600px) {
+    .row {
+      flex-wrap: wrap;
+    }
+    .src {
+      flex: 1 1 calc(100% - 48px);
+    }
   }
   .mono {
     font-family: var(--mono);

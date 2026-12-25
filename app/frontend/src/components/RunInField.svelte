@@ -12,7 +12,7 @@
     provider: Provider | undefined
     info: ContainersInfo | null
     value: string // bindable: the container's id, '' for this computer
-    onsetup?: (section: string) => void // opens Settings at a section; none away from the PC it runs on
+    onsetup?: (section: string) => void // opens Settings at a section; none for a paired server's containers
   }
   let { provider, info, value = $bindable(), onsetup }: Props = $props()
   const built = $derived((info?.containers ?? []).filter(c => c.built))

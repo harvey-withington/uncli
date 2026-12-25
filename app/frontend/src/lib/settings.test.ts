@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { PHONE_TABS, loadSettingsTab, nextTab, saveSettingsTab, tabOf, tabsFor } from './settings'
+import { loadSettingsTab, nextTab, saveSettingsTab, tabOf, tabsFor } from './settings'
 
 describe('settings tabs', () => {
   afterEach(() => localStorage.clear())
@@ -20,6 +20,8 @@ describe('settings tabs', () => {
   it('shows Containers only on Windows', () => {
     expect(tabsFor('windows')).toEqual(['general', 'application', 'approvals', 'providers', 'plugins', 'remote', 'containers'])
     expect(tabsFor('darwin')).toEqual(['general', 'application', 'approvals', 'providers', 'plugins', 'remote'])
+    expect(tabsFor('windows', true)).toEqual(['general', 'application', 'providers', 'plugins', 'remote', 'containers'])
+    expect(tabsFor('linux', true)).toEqual(['general', 'application', 'providers', 'plugins', 'remote'])
   })
 
   it('remembers the last tab, if it is shown', () => {
@@ -39,8 +41,9 @@ describe('settings tabs', () => {
   })
 
   it("moves along the phone's tabs with ← and →", () => {
-    expect(nextTab(PHONE_TABS, 'general', 'ArrowRight', true)).toBe('application')
-    expect(nextTab(PHONE_TABS, 'general', 'ArrowLeft', true)).toBe('remote')
-    expect(nextTab(PHONE_TABS, 'general', 'ArrowDown', true)).toBeNull()
+    const tabs = tabsFor('linux', true)
+    expect(nextTab(tabs, 'general', 'ArrowRight', true)).toBe('application')
+    expect(nextTab(tabs, 'general', 'ArrowLeft', true)).toBe('remote')
+    expect(nextTab(tabs, 'general', 'ArrowDown', true)).toBeNull()
   })
 })

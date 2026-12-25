@@ -7,6 +7,7 @@
   import ContainerEditor from './ContainerEditor.svelte'
   import ImportFromProject from './ImportFromProject.svelte'
   import Icon from '@goodegg/uncli-chat/components/Icon.svelte'
+  import { atServer } from '@goodegg/uncli-chat/lib/remoteonly'
   import { useShell } from '@goodegg/uncli-chat/lib/shell.svelte'
   import { confirmRebuild } from '../lib/rebuild'
 
@@ -15,9 +16,12 @@
   // Settings → Containers (decision 0011): sessions can run in a WSL
   // distro UNCLI builds and locks down. This tab turns WSL on and builds or
   // removes each container profile, and edits them (ContainerEditor). Each AI provider signs in for
-  // containers on its own (AI Providers); this says which have.
+  // containers on its own (AI Providers); this says which have. The same on
+  // a paired phone (decision 0055), except turning WSL on: Windows asks for
+  // administrator rights on the PC's own screen.
   const app = useApp()
   const info = $derived(app.containers)
+  const here = $derived(atServer(app.backend))
   let installing = $state(false)
   // The container being edited, 'new', or 'copy:<id>' for a new one like
   // it; one at a time.
@@ -152,9 +156,10 @@
     </button>
   {:else if !info.wsl.installed}
     <p class="note">{t('containers.noWSL')}</p>
-    <button class="btn primary" onclick={installWSL} disabled={installing}>
+    <button class="btn primary" onclick={installWSL} disabled={installing || !here}>
       {#if installing}<Icon name="loader" spin size={14} />{:else}<Icon name="download" size={14} />{/if}{t('containers.installWSL')}
     </button>
+    {#if !here}<p class="muted small wsl">{t('containers.wslAtPC')}</p>{/if}
   {:else}
     <p class="muted small">{t('containers.wslVersion', { version: info.wsl.version ?? '' })}</p>
     <ul class="list">
@@ -174,6 +179,7 @@
             {#if changed(c)}<span class="changed">{changedLine(c)}</span>{/if}
             {#if c.error}<span class="error" role="alert">{c.error}</span>{/if}
           </div>
+          <div class="act">
           <span class="status" class:ok={c.built && !busy(c) && !changed(c)} class:warn={changed(c)} aria-live="polite">
             {#if busy(c)}<Icon name="loader" spin size={14} />{/if}{status(c)}
           </span>
@@ -191,6 +197,7 @@
               <Icon name="trash" size={14} />
             </button>
           {/if}
+          </div>
         </li>
         {#if editing === c.id}
           <li class="editing">
@@ -291,6 +298,35 @@
     min-width: 0;
     display: flex;
     flex-direction: column;
+  }
+  .act {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+  }
+  /* A phone: a container's status and buttons go under what it is. */
+  @media (max-width: 600px) {
+    .list li {
+      flex-wrap: wrap;
+      align-items: flex-start;
+    }
+    .act {
+      flex-basis: 100%;
+      gap: var(--space-2);
+    }
+    .act .status {
+      flex: 1;
+      white-space: normal;
+    }
+    .list .detail {
+      white-space: normal;
+    }
+    .signin .muted {
+      flex-wrap: wrap;
+    }
+  }
+  .wsl {
+    margin-top: var(--space-2);
   }
   .name {
     color: var(--text);

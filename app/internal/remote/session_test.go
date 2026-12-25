@@ -195,7 +195,7 @@ func TestRefusals(t *testing.T) {
 		t.Errorf("path attachment with options = %v", err)
 	}
 	// Nor is a network path a folder it can browse or start a session in.
-	for _, p := range []string{`\\attacker\share`, "//attacker/share"} {
+	for _, p := range []string{`\\attacker\share`, "//attacker/share", `\/attacker/share`, ` \\attacker\share`} {
 		if err := r.call(nil, "ListFolder", p); err == nil || !strings.Contains(err.Error(), "network path") {
 			t.Errorf("ListFolder(%s) = %v", p, err)
 		}
@@ -221,6 +221,32 @@ func TestRefusals(t *testing.T) {
 		if err := r.call(nil, "ImportContainer", app.ContainerProfile{ID: "x"}, p, "x"); err == nil || !strings.Contains(err.Error(), "network path") {
 			t.Errorf("ImportContainer(%s) = %v", p, err)
 		}
+	}
+}
+
+// A container is saved from a device, but never with a folder on the
+// network, however it's written (decision 0055).
+func TestSaveContainerFromADevice(t *testing.T) {
+	r := newRig(t)
+	p := app.ContainerProfile{ID: "phone-made", Label: "Phone made", Base: "ubuntu-26.04", Brain: "sandboxed", MCP: "none", Connectors: "none"}
+	for _, src := range []string{`\\attacker\share`, `//attacker/share`, `\/attacker/share`, ` \\attacker\share`} {
+		bad := p
+		bad.Folders = []app.ContainerFolder{{Source: src, Name: "x"}}
+		if err := r.call(nil, "SaveContainer", bad); err == nil || !strings.Contains(err.Error(), "on a drive") {
+			t.Errorf("SaveContainer(%s) = %v", src, err)
+		}
+	}
+	if err := r.call(nil, "SaveContainer", p); err != nil {
+		t.Fatal(err)
+	}
+	if got := r.svc.ContainerLabel("phone-made"); got != "Phone made" {
+		t.Errorf("saved as %q", got)
+	}
+	if err := r.call(nil, "RemoveContainerConfig", "phone-made"); err != nil {
+		t.Fatal(err)
+	}
+	if got := r.svc.ContainerLabel("phone-made"); got != "phone-made" {
+		t.Errorf("still there: %q", got)
 	}
 }
 

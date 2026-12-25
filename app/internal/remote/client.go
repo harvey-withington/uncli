@@ -3,6 +3,7 @@ package remote
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"sort"
 	"strings"
@@ -26,13 +27,12 @@ type client struct {
 }
 
 // rpcMethods is everything a paired device may call. It covers what the
-// window does with sessions (decision 0021), and importing and building
-// the containers a project on the server suggests (decision 0033; the
-// phone's screens don't offer it). Left out, and shown disabled on remote
+// window does with sessions (decision 0021), setting up the CLIs and their
+// plugins (0054), and the containers (0033, 0055). Left out, and shown disabled on remote
 // clients with the reason: opening things on the server's screen
 // (folders, files, editors, links, the clipboard, dropped paths), signing
-// in in a terminal, editing and removing
-// containers and WSL itself, the theme file, the decision model's key and
+// in in a terminal, turning WSL on (Windows asks for administrator rights
+// on the server's screen), the theme file, the decision model's key and
 // test, desktop notification tests and the desktop's own preferences.
 // Remote access itself (devices, pairing, turning it off) is only changed
 // at the server.
@@ -40,9 +40,14 @@ var rpcMethods = []string{
 	// Start-up and status.
 	"Bootstrap", "CLIStatus", "ProviderStatus", "CLIChannels", "ProviderChannels",
 	"Containers", "Editors", "HasDecisionKey", "Usage", "UsageReport",
-	// The containers a project suggests: imported and built here, said so
-	// on this PC (decision 0033).
+	// Containers: a project's suggested ones, building, editing, removing
+	// and stopping them, and the CLIs' sign-ins for them; said so on this PC
+	// (decisions 0033, 0055).
 	"SuggestedContainers", "ImportContainer", "BuildContainer",
+	"SaveContainer", "RemoveContainer", "RemoveContainerConfig", "StopContainers",
+	"StartContainerSignIn", "FinishContainerSignIn", "CancelContainerSignIn", "SignOutContainers",
+	"StartContainerAccountSignIn", "FinishContainerAccountSignIn", "CancelContainerAccountSignIn", "SignOutContainerAccount",
+	"SignOutGuests",
 	// Signing any provider's CLI in, by link and code, when its sign-in
 	// expires away from the PC; said so on this PC (decisions 0034, 0051).
 	"StartSignIn", "FinishSignIn", "SignInProgress", "StopSignIn",
@@ -94,7 +99,7 @@ func EmbeddedMethods() []string {
 		return strings.HasPrefix(m, "Push") || m == "SetPushNotifications" || m == "TestPush" ||
 			m == "UpdateStatus" || m == "CheckForUpdates" || m == "InstallUpdate" ||
 			m == "SetResumeCutOff" || m == "SetSmartBookmark" || m == "SetAutoSummary" ||
-			m == "SuggestedContainers" || m == "ImportContainer" || m == "BuildContainer" ||
+			m == "SignOutGuests" || (strings.Contains(m, "Container") && m != "Containers") ||
 			m == "SetCLIVersion" || m == "SetProviderVersion" || strings.Contains(m, "Plugin")
 	})
 	return m
@@ -235,7 +240,9 @@ func (c *client) Queue(sessionID, text string, attachments []app.AttachmentRef, 
 var errNetworkPath = errors.New("choose a folder on this PC's own drives, not a network path")
 
 func networkPath(p string) bool {
-	return strings.HasPrefix(p, `\\`) || strings.HasPrefix(p, "//")
+	p = strings.TrimSpace(p)
+	slash := func(b byte) bool { return b == '\\' || b == '/' } // Windows takes either, mixed too
+	return len(p) > 1 && slash(p[0]) && slash(p[1])
 }
 
 func (c *client) ListFolder(path string) (app.FolderListing, error) {
@@ -307,6 +314,64 @@ func (c *client) ImportContainer(ctx context.Context, p app.ContainerProfile, re
 }
 
 func (c *client) BuildContainer(id string) error { return c.svc.BuildContainerFrom(id, c.device.Name) }
+
+// The rest of what Settings → Containers does (decision 0055), recorded the
+// same way. Whatever device saves one, a container's folders must be on a
+// drive, never a network path (app's validFolders).
+func (c *client) SaveContainer(p app.ContainerProfile) error {
+	return c.svc.SaveContainerFrom(p, c.device.Name)
+}
+
+func (c *client) RemoveContainer(ctx context.Context, id string) error {
+	return c.svc.RemoveContainerFrom(context.WithoutCancel(ctx), id, c.device.Name)
+}
+
+func (c *client) RemoveContainerConfig(ctx context.Context, id string) error {
+	return c.svc.RemoveContainerConfigFrom(context.WithoutCancel(ctx), id, c.device.Name)
+}
+
+func (c *client) StopContainers(ctx context.Context) error {
+	return c.svc.StopContainersFrom(context.WithoutCancel(ctx), c.device.Name)
+}
+
+// saidOwn is said for the provider with a sign-in made for containers.
+func (c *client) saidOwn(did string, err error) {
+	for _, p := range c.svc.Providers() {
+		if p.Containers != nil && p.Containers.SignIn == "own" {
+			c.said(p.ID, fmt.Sprintf(did, p.Name), err)
+		}
+	}
+}
+
+func (c *client) FinishContainerSignIn(code string) error {
+	err := c.API.FinishContainerSignIn(code)
+	c.saidOwn("signed %s in for containers", err)
+	return err
+}
+
+func (c *client) SignOutContainers() error {
+	err := c.API.SignOutContainers()
+	c.saidOwn("signed %s out of containers", err)
+	return err
+}
+
+func (c *client) FinishContainerAccountSignIn(code string) error {
+	err := c.API.FinishContainerAccountSignIn(code)
+	c.saidOwn("signed %s in for containers, with the whole account,", err)
+	return err
+}
+
+func (c *client) SignOutContainerAccount() error {
+	err := c.API.SignOutContainerAccount()
+	c.saidOwn("signed %s's whole account out of containers", err)
+	return err
+}
+
+func (c *client) SignOutGuests(id string) error {
+	err := c.API.SignOutGuests(id)
+	c.said(id, "signed "+c.svc.ProviderName(id)+" out of containers", err)
+	return err
+}
 
 // CreateSessionWith is CreateSession with its options: a title, more
 // folders (on the server's own drives, as its own folder is), and an
