@@ -201,7 +201,7 @@ func (d *acp) response(m rpc, raw []byte) ([]core.Event, [][]byte) {
 		authCode := ""
 		if signedOut(m.Error.Code, msg) {
 			authCode = core.ErrAuthFailed
-			msg = d.a.M.Name + " isn't signed in: sign in under Settings → AI Providers. (" + strings.TrimSpace(m.Error.Message) + ")"
+			msg = d.a.signInRefused(strings.TrimSpace(m.Error.Message))
 		}
 		switch method {
 		case "initialize", "session/new", "session/load":
@@ -322,6 +322,17 @@ func (d *acp) response(m rpc, raw []byte) ([]core.Event, [][]byte) {
 
 // acpAuthRequired is ACP's error code for "authenticate first".
 const acpAuthRequired = -32000
+
+// signInRefused is what a sign-in error means to the user. A CLI whose
+// sign-in is there was refused with it: it has expired, or the account may
+// not use this CLI (Google's personal accounts and the Gemini CLI), which
+// signing in again doesn't change, so the reason comes first.
+func (a *Adapter) signInRefused(why string) string {
+	if len(a.M.Status.SignedInFiles) > 0 && a.anyFile(a.M.Status.SignedInFiles) {
+		return a.M.Name + " is signed in, but its sign-in was refused: " + strings.TrimSuffix(why, ".") + ". If it has only expired, sign in again under Settings → AI Providers."
+	}
+	return a.M.Name + " isn't signed in: sign in under Settings → AI Providers. (" + why + ")"
+}
 
 // signedOut says whether an agent's error means it isn't signed in: ACP's
 // code for it, or words that say so (Gemini: "Gemini API key is missing or

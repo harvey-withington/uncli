@@ -38,6 +38,9 @@ type Manifest struct {
 	// Files are written into the state folder before the CLI starts: text
 	// as it is, anything else as JSON.
 	Files map[string]any `yaml:"files"`
+	// Settings are merged into the CLI's own JSON settings files in the state
+	// folder: these values are set, and the rest, the CLI's own, is kept.
+	Settings map[string]map[string]any `yaml:"settings"`
 
 	Install Install           `yaml:"install"`
 	Env     map[string]string `yaml:"env"`
@@ -399,13 +402,21 @@ func (m *Manifest) check() error {
 			bad("files %q: only files in {state} can be written", path)
 		}
 	}
+	for path := range m.Settings {
+		if !strings.HasPrefix(path, "{state}/") || strings.Contains(path, "..") {
+			bad("settings %q: only files in {state} can be written", path)
+		}
+		if _, both := m.Files[path]; both {
+			bad("settings %q: files writes it whole, so it can't be merged into too", path)
+		}
+	}
 	for _, path := range m.Status.SignedInFiles {
 		if !strings.HasPrefix(path, "{state}/") || strings.Contains(path, "..") || !m.State {
 			bad("status.signedInFiles %q: only files in {state} (with state on) are looked at", path)
 		}
 	}
-	if len(m.Files) > 0 && !m.State {
-		bad("files are written into the state folder: state must be on")
+	if len(m.Files)+len(m.Settings) > 0 && !m.State {
+		bad("files and settings are written into the state folder: state must be on")
 	}
 	if acp {
 		// ACP has its own approvals: the agent asks, UNCLI answers. Switching

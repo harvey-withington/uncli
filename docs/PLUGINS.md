@@ -332,6 +332,9 @@ files:                          # written into {state} before it starts
   "{state}/config.toml": |
     [cli]
     auto_update = false
+settings:                       # merged into the CLI's own JSON settings in {state}
+  "{state}/settings.json":      # these are set; the rest of the file is kept
+    general: {enableAutoUpdate: false}
 env: {GROK_HOME: "{state}"}     # {state} works in env values
 launch:
   args: ["agent", "--no-leader"]

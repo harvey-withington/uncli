@@ -151,7 +151,7 @@ func (a *Adapter) BuildCommand(bin string, s core.LaunchSpec) (core.Command, err
 	if a.M.State && a.StateDir == "" {
 		return core.Command{}, errors.New("this provider has no state folder")
 	}
-	if err := a.writeFiles(a.M.Files, nil); err != nil {
+	if err := a.prepareState(); err != nil {
 		return core.Command{}, err
 	}
 	gated := s.Approvals && a.M.HookGated()
@@ -242,19 +242,19 @@ func (a *Adapter) writeFiles(files map[string]any, lookup func(string) (string, 
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 			return err
 		}
-		if err := writeIfChanged(path, b); err != nil {
+		if err := writeIfChanged(path, b, 0o644); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func writeIfChanged(path string, b []byte) error {
+func writeIfChanged(path string, b []byte, mode os.FileMode) error {
 	if old, err := os.ReadFile(path); err == nil && bytes.Equal(old, b) {
 		return nil
 	}
 	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, b, 0o644); err != nil {
+	if err := os.WriteFile(tmp, b, mode); err != nil {
 		return err
 	}
 	return os.Rename(tmp, path)
@@ -325,8 +325,11 @@ func (a *Adapter) ParseModels(out []byte) []core.ModelInfo {
 }
 
 // LoginCommand: plugins' CLIs sign in in their own interface, which UNCLI
-// opens in a terminal window.
+// opens in a terminal. Its files are there first, as for a session: they may
+// be what stops it updating itself. If they can't be written, starting a
+// session says so.
 func (a *Adapter) LoginCommand(bin string) core.Command {
+	_ = a.prepareState()
 	return a.command(bin, a.expandAll(a.M.Status.Login, nil), a.env(nil))
 }
 
