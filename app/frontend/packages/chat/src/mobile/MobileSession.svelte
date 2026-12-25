@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { untrack } from 'svelte'
+  import { onDestroy, untrack } from 'svelte'
   import ElicitationCard from '../components/ElicitationCard.svelte'
   import ApprovalCard from '../components/ApprovalCard.svelte'
   import HostReviewCard from '../components/HostReviewCard.svelte'
@@ -40,11 +40,15 @@
   const app = useChat()
   // Narrow, the side panel covers the conversation: it opens closed, and
   // closes when the session changes (ChatStore.covering). Wide, beside it,
-  // it opens as it was left.
+  // it opens as it was left. Turning the phone can take it from one to the
+  // other, and keeps what's being looked at (a video, playing).
+  let placed = false
   $effect(() => {
-    app.setCovering(!isWide)
-    return () => app.setCovering(false)
+    const cover = !isWide
+    untrack(() => app.setCovering(cover, placed))
+    placed = true
   })
+  onDestroy(() => app.setCovering(false))
   // On the session's id only: the session itself is a new object at every
   // update (an answer streaming), which mustn't close it.
   const shownId = $derived(session.id)

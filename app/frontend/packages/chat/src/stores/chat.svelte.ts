@@ -316,10 +316,24 @@ export class ChatStore {
     return this.covering && this.coverOpen
   }
 
-  setCovering(on: boolean) {
+  // setCovering says which it is. When the layout turns from one to the
+  // other under an open session (turned), a panel that's open stays open, so
+  // a video on it plays on: beside the conversation for now, not as the
+  // remembered layout (lent); over it only for something being looked at, as
+  // the page's outline would just be in the way.
+  setCovering(on: boolean, turned = false) {
+    const open = turned && this.panelShown
+    if (on) {
+      this.coverOpen = open && this.tabFor(this.currentId) !== 'outline'
+      if (this.lent) this.outline.open = false
+      this.lent = false
+    } else {
+      if (open && this.covering && !this.outline.open) this.outline.open = this.lent = true
+      this.coverOpen = false
+    }
     this.covering = on
-    this.coverOpen = false
   }
+  private lent = false
 
   // closeCover closes a side panel that covers the conversation.
   closeCover() {
@@ -332,6 +346,7 @@ export class ChatStore {
       this.coverOpen = !this.coverOpen
     } else {
       this.outline.open = !this.outline.open
+      this.lent = false
       this.remember()
     }
     if (this.panelShown && this.currentId) void this.refreshArtifacts(this.currentId)
@@ -606,7 +621,7 @@ export class ChatStore {
   // remember saves the layout where this chat remembers it.
   private remember() {
     this.memory.save({
-      outline: { ...this.outline },
+      outline: { ...this.outline, open: this.outline.open && !this.lent },
       panel: { ...this.panel },
       questionCompact: this.questionCompact,
       headerCompact: this.headerCompact,

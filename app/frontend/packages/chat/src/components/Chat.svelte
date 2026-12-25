@@ -29,7 +29,15 @@
 
   let { store, session, compact }: Props = $props()
   let width = $state(0)
-  const narrow = $derived(compact ?? (width > 0 && width < COMPACT_AT))
+  // The two layouts are different components: while something in the chat has
+  // the whole screen (a video), turning the phone mustn't swap them, which
+  // would close it. It's looked at again once full screen ends.
+  let full = $state(false)
+  let narrow = $state(false)
+  $effect.pre(() => {
+    const now = compact ?? (width > 0 && width < COMPACT_AT)
+    if (!full) narrow = now
+  })
   // svelte-ignore state_referenced_locally
   provideChat(store)
   let failed = $state('')
@@ -45,6 +53,8 @@
     if (store.ready && session && store.currentId !== session) void store.select(session)
   })
 </script>
+
+<svelte:document onfullscreenchange={() => (full = !!document.fullscreenElement)} />
 
 <div class="chat" bind:clientWidth={width}>
   {#if failed}

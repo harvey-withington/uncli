@@ -2,12 +2,13 @@
   import type { MediaKind } from '../lib/files'
   import { t } from '../lib/i18n.svelte'
   import Icon from './Icon.svelte'
+  import ImageView from './ImageView.svelte'
 
   // A picture, sound or video of a session's, streamed from the disk it's on
   // through a link (this PC's own window, a paired device and a paired
   // server's session alike). A link lasts some minutes: when one ends while
   // something plays, a new one carries on from the same place. A file that
-  // changes is loaded again.
+  // changes is loaded again. A picture can be zoomed (ImageView).
 
   interface Props {
     kind: MediaKind
@@ -75,7 +76,7 @@
   {:else if !src}
     <p class="note" role="status"><Icon name="loader" spin size={14} />{t('artifacts.loading')}</p>
   {:else if kind === 'image'}
-    <img {src} alt={name} {onerror} />
+    {#key name}<ImageView {src} {name} {onerror} />{/key}
   {:else if kind === 'audio'}
     <audio {src} controls preload="metadata" aria-label={name} {onerror} {onloadedmetadata}></audio>
   {:else}
@@ -96,9 +97,15 @@
     min-height: 0;
     padding: var(--space-3);
     background: var(--surface-2);
+    touch-action: pan-x pan-y; /* a pinch here doesn't zoom the page */
   }
-  /* The whole picture in the panel, never larger than it is. */
-  img,
+  /* A picture has the whole panel to be moved about in. */
+  .media.image {
+    padding: 0;
+  }
+  .media.image .note {
+    margin: var(--space-3);
+  }
   video {
     display: block;
     min-width: 0;

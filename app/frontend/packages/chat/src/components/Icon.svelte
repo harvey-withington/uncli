@@ -34,6 +34,8 @@
   import Eye from 'lucide-svelte/icons/eye'
   import GlobeLock from 'lucide-svelte/icons/globe-lock'
   import Hand from 'lucide-svelte/icons/hand'
+  import ZoomIn from 'lucide-svelte/icons/zoom-in'
+  import ZoomOut from 'lucide-svelte/icons/zoom-out'
   import Zap from 'lucide-svelte/icons/zap'
   import Gauge from 'lucide-svelte/icons/gauge'
   import Film from 'lucide-svelte/icons/film'
@@ -127,7 +129,7 @@
     plus: Plus, clock: Clock, 'circle-pause': CirclePause, 'list-plus': ListPlus, play: Play, maximize: Maximize, minimize: Minimize, presentation: Presentation, rewind: Rewind, search: Search, plug: Plug, unplug: Unplug, 'lock-keyhole': LockKeyhole, 'lock-keyhole-open': LockKeyholeOpen, 'key-round': KeyRound, 'list-checks': ListChecks, 'pencil-line': PencilLine, 'message-circle-question': MessageCircleQuestion, 'rotate-ccw': RotateCcw, shield: Shield, 'fast-forward': FastForward, settings: Settings, 'shield-check': ShieldCheck, 'shield-x': ShieldX, shrink: Shrink, sparkles: Sparkles, square: Square,
     sun: Sun, table: Table, trash: Trash, flag: Flag, 'flask-conical': FlaskConical, info: Info,
     lightbulb: Lightbulb, 'list-ordered': ListOrdered, 'message-square-text': MessageSquareText, 'scan-search': ScanSearch, 'triangle-alert': TriangleAlert, users: Users, wrench: Wrench, x: X,
-    eye: Eye, 'globe-lock': GlobeLock, hand: Hand, zap: Zap,
+    eye: Eye, 'globe-lock': GlobeLock, hand: Hand, zap: Zap, 'zoom-in': ZoomIn, 'zoom-out': ZoomOut,
     bell: Bell, 'file-pen': FilePen, 'git-branch': GitBranch, 'git-branch-plus': GitBranchPlus,'radio-tower': RadioTower, 'circle-arrow-up': CircleArrowUp, 'sliders-horizontal': SlidersHorizontal, 'file-plus': FilePlus, terminal: Terminal, 'external-link': ExternalLink, 'folder-search': FolderSearch, layers: Layers, 'file-x': FileX, 'file-code': FileCode, history: History, star: Star, scale: Scale, 'table-of-contents': TableOfContents,
     pin: Pin, 'pin-off': PinOff, archive: Archive, 'archive-restore': ArchiveRestore,
     'folder-plus': FolderPlus, 'layout-template': LayoutTemplate, 'share-2': Share2, 'thumbs-up': ThumbsUp, 'thumbs-down': ThumbsDown,

@@ -232,24 +232,23 @@
     </main>
   {:else if !app.ready}
     <main class="center" aria-busy="true"><Icon name="loader" spin size={20} label={t('app.loading')} /></main>
-  {:else if wide.on}
-    <!-- A tablet: the list beside the open session (or a word to pick one).
-         Below 1200 px the side panel takes the list's place while it's
-         open, so the answer keeps a readable width. -->
-    <div class="split" class:panel-open={open && app.outline.open}>
-      <div class="home list"><MobileHome server={label} onsettings={() => (app.settingsOpen = true)} /></div>
-      <div class="pane">
-        {#if open && app.current}
-          <MobileSession session={app.current} onback={back} />
-        {:else}
-          <p class="pick">{t('mobile.pickSession')}</p>
-        {/if}
-      </div>
-    </div>
-  {:else if open && app.current}
-    <MobileSession session={app.current} onback={back} />
   {:else}
-    <div class="home"><MobileHome server={label} onsettings={() => (app.settingsOpen = true)} /></div>
+    <!-- A phone: the list, or the open session. A tablet's width: the list
+         beside the open session (or a word to pick one); below 1200 px the
+         side panel takes the list's place while it's open, so the answer
+         keeps a readable width. A phone turned sideways can be that wide:
+         the open session is the same one in both, never built again, so a
+         video in it plays on. -->
+    <div class="split" class:panel-open={wide.on && open && app.outline.open}>
+      {#if wide.on || !(open && app.current)}
+        <div class="home" class:list={wide.on}><MobileHome server={label} onsettings={() => (app.settingsOpen = true)} /></div>
+      {/if}
+      {#if open && app.current}
+        <div class="pane"><MobileSession session={app.current} onback={back} /></div>
+      {:else if wide.on}
+        <div class="pane"><p class="pick">{t('mobile.pickSession')}</p></div>
+      {/if}
+    </div>
   {/if}
 </div>
 {#if app.newSessionOpen}{#key app.newSessionSeq}<NewSessionDialog />{/key}{/if}
@@ -271,6 +270,7 @@
   }
   .home {
     flex: 1;
+    min-width: 0;
     min-height: 0;
     overflow-y: auto;
   }

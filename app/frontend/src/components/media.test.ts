@@ -73,6 +73,47 @@ describe('pictures, sound and video', () => {
     expect(play).toHaveBeenCalledOnce()
   })
 
+  it('a picture zooms with a double tap, a pinch, the wheel, keys and buttons', async () => {
+    for (const [k, v] of Object.entries({ offsetWidth: 400, offsetHeight: 200 })) vi.spyOn(HTMLElement.prototype, k as 'offsetWidth', 'get').mockReturnValue(v)
+    vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(400)
+    vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(600)
+    vi.spyOn(HTMLImageElement.prototype, 'naturalWidth', 'get').mockReturnValue(1200)
+    render(MediaView, { props: { kind: 'image', name: 'a.png', version: 1, link: async () => '/l/file?p=a' } })
+    const img = await screen.findByRole('img', { name: 'a.png' })
+    await fireEvent.load(img)
+    const stage = screen.getByRole('group', { name: /a\.png/ })
+    const scale = () => Number(/scale\(([\d.]+)\)/.exec(img.style.transform)?.[1])
+    const finger = (type: string, id: number, x: number, y = 0) => {
+      const e = new MouseEvent(type, { bubbles: true, clientX: x, clientY: y, button: 0 })
+      Object.defineProperty(e, 'pointerId', { value: id })
+      return fireEvent(stage, e)
+    }
+    const tap = async () => { await finger('pointerdown', 1, 50); await finger('pointerup', 1, 50) }
+
+    expect(screen.getByRole('button', { name: '33%: Show at its actual size' })).toBeInTheDocument()
+    await tap(); await tap()
+    expect(scale()).toBe(3) // its own pixels
+    await fireEvent.click(screen.getByRole('button', { name: '100%: Fit to the panel' }))
+    expect(scale()).toBe(1)
+
+    await finger('pointerdown', 1, -50); await finger('pointerdown', 2, 50)
+    await finger('pointermove', 2, 150)
+    expect(scale()).toBe(2)
+    await finger('pointerup', 1, -50); await finger('pointerup', 2, 150)
+    expect(scale()).toBe(2)
+
+    // The wheel zooms the picture, never the page.
+    const wheel = new WheelEvent('wheel', { deltaY: 1000, cancelable: true })
+    stage.dispatchEvent(wheel)
+    expect(wheel.defaultPrevented).toBe(true)
+    await waitFor(() => expect(scale()).toBe(1))
+    expect(screen.getByRole('button', { name: 'Zoom out' })).toBeDisabled()
+    await fireEvent.keyDown(stage, { key: '+' })
+    expect(scale()).toBe(1.5)
+    await fireEvent.keyDown(stage, { key: '0' })
+    expect(scale()).toBe(1)
+  })
+
   it('show on the Artifacts tab, as the page left them', async () => {
     const { backend, context } = await store()
     const link = vi.spyOn(backend, 'artifactLink').mockResolvedValue('/l/artifact?x=1')

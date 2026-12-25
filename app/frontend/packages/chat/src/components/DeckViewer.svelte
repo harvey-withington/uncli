@@ -2,6 +2,7 @@
   import { untrack } from 'svelte'
   import type { PageExplanation } from '../lib/api'
   import type { Deck } from '../lib/deck'
+  import { toggleFullscreen } from '../lib/fullscreen'
   import { t } from '../lib/i18n.svelte'
   import Icon from './Icon.svelte'
 
@@ -67,11 +68,6 @@
     e.preventDefault()
     go(to)
   }
-
-  function fullscreen() {
-    if (full) void document.exitFullscreen()
-    else void box?.requestFullscreen().catch(() => {})
-  }
 </script>
 
 <svelte:document onfullscreenchange={() => (full = !!document.fullscreenElement)} />
@@ -133,7 +129,7 @@
         <button class="btn small icon" onclick={explain.options} disabled={explain.busy} aria-label={t('explain.options')} title={t('explain.options')}><Icon name="chevron-down" size={13} /></button>
       </span>
     {/if}
-    <button class="btn ghost small fs" onclick={fullscreen} aria-label={full ? t('walk.leaveFullscreen') : t('walk.fullscreen')} title={full ? t('walk.leaveFullscreen') : t('walk.fullscreen')}>
+    <button class="btn ghost small fs" onclick={() => toggleFullscreen(box)} aria-label={full ? t('walk.leaveFullscreen') : t('walk.fullscreen')} title={full ? t('walk.leaveFullscreen') : t('walk.fullscreen')}>
       <Icon name={full ? 'minimize' : 'maximize'} size={13} /><span class="txt">{full ? t('walk.leaveFullscreen') : t('walk.fullscreen')}</span>
     </button>
   </div>
