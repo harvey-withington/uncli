@@ -73,7 +73,11 @@
   }
 
   async function native(item: ToolbarItem) {
-    if (item.action === 'open_workdir') return run(() => chat.backend.openFolder(session.workdir))
+    if (item.action === 'open_workdir') {
+      // Away from the PC, the folder's files are on the File tab.
+      if (!atServer(chat.backend, session.id)) return chat.chooseFile()
+      return run(() => chat.backend.openFolder(session.workdir))
+    }
     if (item.action === 'usage') {
       usageOpen = !usageOpen
       if (usageOpen) {
@@ -122,9 +126,9 @@
         <Icon name={item.icon ?? 'terminal'} size={13} />{item.label}
       </button>
     {:else if item.kind === 'native'}
-      {@const away = item.action === 'open_workdir' && !atServer(chat.backend, session.id)}
+      {@const away = item.action === 'open_workdir' && !atServer(chat.backend, session.id) && !chat.hasTab(session.id, 'file')}
       <span class="native">
-        <!-- Away from the server's screen it looks disabled but still takes a
+        <!-- Away from the server's screen, with no File tab, it looks disabled but still takes a
              tap, which says why: a phone shows no tooltip. -->
         <button class="btn small ghost" class:away onclick={() => (away ? shell.toast(onlyAtServer()) : native(item))} aria-disabled={away || undefined} title={away ? onlyAtServer() : undefined} aria-expanded={item.action === 'usage' ? usageOpen : undefined}>
           <Icon name={item.icon ?? 'sparkles'} size={13} />{item.label}

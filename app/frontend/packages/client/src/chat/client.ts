@@ -123,6 +123,7 @@ export class ChatClient {
         void this.loadProviders()
       },
       containersChanged: c => this.set({ containers: c }),
+      preferencesChanged: preferences => { if (this.s.boot) this.set({ boot: { ...this.s.boot, preferences } }) },
       notifyOpen: id => this.notice({ kind: 'notifyOpen', sessionId: id }),
       remoteStatus: s => this.set({ remote: s }),
       pairRequest: r => this.set({ pairRequest: r }),
@@ -153,8 +154,10 @@ export class ChatClient {
     void this.loadProviders()
     // Remote access, for the server's own window; later changes arrive as events.
     if (this.backend.kind !== 'http') void this.backend.remoteStatus().then(s => { if (!this.s.remote) this.set({ remote: s }) }, () => {})
-    // The servers this PC is paired with (decision 0031); changes arrive as events.
-    void this.loadServers()
+    // The servers this PC is paired with (decision 0031), whose sessions the
+    // window lists; changes arrive as events. A remote client shows them only
+    // in Settings, which asks.
+    if (this.backend.kind !== 'http') void this.loadServers()
     void this.backend.updateStatus().then(u => { if (!this.s.update) this.set({ update: u }) }, () => {})
     this.set({ ready: true })
     // A resync asked for while this was loading (a paired server coming

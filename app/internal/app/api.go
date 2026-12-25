@@ -173,9 +173,9 @@ func (a *API) Send(sessionID, text string, attachments []AttachmentRef) error {
 
 // SetResumeCutOff turns carrying on answers cut off by a restart on or
 // off (Preferences.ResumeCutOff). It, SetSmartBookmark and SetAutoSummary
-// are the preferences a paired device may change: how answers are kept
-// and read, which the phone notices as much as the PC. The rest (an
-// editor command, starting with Windows, the decision model) stay the PC's.
+// change one preference each, whatever the caller knows of the others. The
+// UI needs only SetSmartBookmark now; the other two are for a phone app
+// loaded before UNCLI updated (decision 0058).
 func (a *API) SetResumeCutOff(on bool) (Preferences, error) {
 	p := a.svc.Preferences()
 	p.ResumeCutOff = on

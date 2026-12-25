@@ -4,15 +4,18 @@
   import { useApp } from '../lib/context'
   import { t } from '@goodegg/uncli-chat/lib/i18n.svelte'
   import { parsePairLink } from '@goodegg/uncli-chat/lib/api'
+  import { atServer } from '@goodegg/uncli-chat/lib/remoteonly'
   import Icon from '@goodegg/uncli-chat/components/Icon.svelte'
   import PeerList from './PeerList.svelte'
 
   // Settings → Remote servers (decision 0031): pair this PC with another
   // UNCLI, as a phone pairs, to see its sessions in the sidebar. The link
   // comes from that PC's Settings → Remote access → Pair a device; Allow
-  // is clicked there.
+  // is clicked there. On the phone, the servers its PC pairs with, whose
+  // sessions the PC's window shows.
   const app = useApp()
   const shell = useShell()
+  const here = $derived(atServer(app.backend))
   let link = $state('')
   let name = $state('')
   let waiting = $state<string | null>(null) // the server waiting for Allow
@@ -20,6 +23,7 @@
   const parsed = $derived(parsePairLink(link))
 
   onMount(async () => {
+    if (!here) void app.loadServers() // the window has them already
     try {
       name = await app.backend.thisPCName()
     } catch (e) {
@@ -34,7 +38,7 @@
     try {
       const p = await app.backend.addRemoteServer(link.trim(), name.trim())
       link = ''
-      shell.toast(t('peers.paired', { name: p.name }), 'success')
+      shell.toast(t(here ? 'peers.paired' : 'peers.pairedPC', { name: p.name }), 'success')
       await app.loadServers()
     } catch (e) {
       if (waiting) error = e instanceof Error ? e.message : String(e)
@@ -55,14 +59,14 @@
 
 <section id="settings-peers">
   <h3>{t('peers.title')}</h3>
-  <p class="muted">{t('peers.body')}</p>
+  <p class="muted">{t(here ? 'peers.body' : 'peers.bodyPC')}</p>
   <div class="form">
     <label>
       {t('peers.link')}
       <input class="input" bind:value={link} placeholder="https://…ts.net:9871/m/#pair=…" aria-invalid={!!link.trim() && !parsed} disabled={!!waiting} />
     </label>
     <label>
-      {t('peers.name')}
+      {t(here ? 'peers.name' : 'peers.namePC')}
       <input class="input" bind:value={name} disabled={!!waiting} />
     </label>
   </div>
@@ -94,7 +98,7 @@
   }
   .form {
     display: grid;
-    grid-template-columns: 2fr 1fr;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
     gap: var(--space-3);
   }
   label {

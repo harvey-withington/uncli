@@ -40,6 +40,28 @@ describe('Changed files', () => {
     expect(list).toHaveAttribute('aria-expanded', 'false')
   })
 
+  it('away from the PC, opens a file here or downloads it, and its folder is the File tab', async () => {
+    const backend = { ...mockBackend(), kind: 'http' as const }
+    const link = vi.spyOn(backend, 'fileLink')
+    const openURL = vi.spyOn(backend, 'openURL').mockResolvedValue()
+    const openFile = vi.spyOn(backend, 'openFile')
+    const s = new AppStore(backend)
+    await s.init()
+    render(PageView, { props: { page: s.currentPage as Page }, context: ctx(s) })
+    const row = within(screen.getByText('parser.go').closest('li') as HTMLElement)
+    const path = 'C:\\Users\\you\\code\\internal\\adapter\\claude\\parser.go'
+    await fireEvent.click(row.getByRole('button', { name: 'Open: parser.go' }))
+    await waitFor(() => expect(openURL).toHaveBeenCalledTimes(1))
+    await fireEvent.click(row.getByRole('button', { name: 'Download: parser.go' }))
+    await waitFor(() => expect(link).toHaveBeenCalledTimes(2))
+    expect(link).toHaveBeenLastCalledWith('s-code', path)
+    expect(row.queryByRole('button', { name: /Show in folder/ })).toBeNull()
+    await fireEvent.click(row.getByTitle(/^Open: C:/))
+    await waitFor(() => expect(s.watchedFor('s-code').current).toBe('internal/adapter/claude/parser.go'))
+    expect(s.tabFor('s-code')).toBe('file')
+    expect(openFile).not.toHaveBeenCalled()
+  })
+
   it('Settings picks the editor, or a command of your own', async () => {
     const backend = mockBackend()
     const save = vi.spyOn(backend, 'setPreferences')

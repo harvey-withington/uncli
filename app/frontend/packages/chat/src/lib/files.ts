@@ -76,3 +76,15 @@ export function canOpenDefault(path: string): boolean {
   const dot = name.lastIndexOf('.')
   return dot > 0 && DOCUMENT_TYPES.has(name.slice(dot + 1).toLowerCase())
 }
+
+// Files that aren't text, by extension, so the File tab can't show them:
+// away from the PC they open in the browser.
+const NOT_TEXT = new Set([
+  'pdf', 'png', 'jpg', 'jpeg', 'gif', 'webp', 'avif', 'bmp', 'ico', 'docx', 'xlsx', 'pptx', 'odt', 'ods', 'odp',
+  'mp3', 'wav', 'm4a', 'ogg', 'opus', 'flac', 'mp4', 'webm', 'mov', 'zip', 'gz', 'tgz', '7z', 'rar', 'exe', 'dll', 'msi',
+])
+
+export function readsAsText(path: string): boolean {
+  const name = splitPath(path).name
+  return !NOT_TEXT.has(name.slice(name.lastIndexOf('.') + 1).toLowerCase())
+}

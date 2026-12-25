@@ -44,7 +44,7 @@ export const SESSION_FIRST = [
   'setUnattended', 'setMode', 'safeList', 'setSafeEntry', 'deleteSafeEntry', 'moveSafeEntry', 'setSafeLabel',
   'markSafe', 'teach', 'previewClasses', 'knownTools', 'explainCommand', 'sessionAllowlist', 'remove',
   'setBookmark', 'setPinned', 'archive', 'focus', 'summarisePage', 'pageChanges', 'explainPage', 'explainSize', 'openFile', 'openPath', 'watchFiles', 'watchRead',
-  'artifactFiles', 'readArtifact', 'artifactPath', 'artifactLink',
+  'artifactFiles', 'readArtifact', 'artifactPath', 'artifactLink', 'fileLink',
 ] as const satisfies readonly (keyof Backend)[]
 
 type Q = (id: string) => string

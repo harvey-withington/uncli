@@ -5,33 +5,20 @@
   import { relativeTime } from '@goodegg/uncli-chat/lib/format'
   import { t } from '@goodegg/uncli-chat/lib/i18n.svelte'
   import Icon from '@goodegg/uncli-chat/components/Icon.svelte'
-  import { useShell } from '@goodegg/uncli-chat/lib/shell.svelte'
+  import { atServer } from '@goodegg/uncli-chat/lib/remoteonly'
 
   // Settings → Updates (decision 0025): the version this is, whether it
   // looks for newer releases by itself, Check now, and Update now when
-  // there's one. A development build says it's updated another way. The
-  // phone's Settings has it without prefs: the PC's version, Check now and
-  // Update now, but not the automatic box (the PC's preferences are set at
-  // the PC); it does have "Carry on answers cut off by a restart", one of
-  // the few the phone may change (on the desktop it's under Tray and
-  // startup), since the phone is where a cut-off answer gets noticed.
+  // there's one. A development build says it's updated another way. On the
+  // phone it's the PC's version.
 
   interface Props {
-    prefs?: Preferences
-    savePrefs?: (next: Preferences) => Promise<boolean>
+    prefs: Preferences
+    savePrefs: (next: Preferences) => Promise<boolean>
   }
 
   let { prefs, savePrefs }: Props = $props()
   const app = useApp()
-  const shell = useShell()
-
-  async function resume(on: boolean) {
-    try {
-      app.patchBoot({ preferences: await app.backend.setResumeCutOff(on) })
-    } catch (e) {
-      shell.toast(String(e), 'error')
-    }
-  }
   const u = $derived(app.update)
   const busy = $derived(u?.state === 'checking' || u?.state === 'downloading' || u?.state === 'installing')
   const wentBack = $derived(busy ? '' : wentBackText(u))
@@ -53,30 +40,15 @@
 
 <section id="settings-updates">
   <h3>{t('update.title')}</h3>
-  {#if prefs && savePrefs}
-    <p class="muted">{u && !u.dev ? t('update.version', { version: u.current }) : t('update.body')}</p>
-    <label class="check">
-      <input
-        type="checkbox"
-        checked={(prefs.updateCheck ?? 'auto') === 'auto'}
-        disabled={!u || u.dev}
-        onchange={e => savePrefs({ ...prefs, updateCheck: e.currentTarget.checked ? 'auto' : 'off' })}
-      />{t('update.auto')}
-    </label>
-  {:else if u && !u.dev}
-    <p class="muted">{t('update.versionRemote', { version: u.current })}</p>
-  {/if}
-  {#if !prefs}
-    <label class="check resume">
-      <input
-        type="checkbox"
-        checked={!!app.boot?.preferences.resumeCutOff}
-        aria-describedby="phone-resume-hint"
-        onchange={e => void resume(e.currentTarget.checked)}
-      />{t('settings.resumeCutOff')}
-    </label>
-    <p class="muted hint" id="phone-resume-hint">{t('settings.resumeCutOffHint')}</p>
-  {/if}
+  <p class="muted">{u && !u.dev ? t(atServer(app.backend) ? 'update.version' : 'update.versionRemote', { version: u.current }) : t('update.body')}</p>
+  <label class="check">
+    <input
+      type="checkbox"
+      checked={(prefs.updateCheck ?? 'auto') === 'auto'}
+      disabled={!u || u.dev}
+      onchange={e => savePrefs({ ...prefs, updateCheck: e.currentTarget.checked ? 'auto' : 'off' })}
+    />{t('update.auto')}
+  </label>
   {#if wentBack}
     <p class="line err" role="status"><Icon name="triangle-alert" size={13} /><span>{wentBack}</span></p>
   {/if}
@@ -114,12 +86,6 @@
     margin: 0 0 var(--space-3);
     font-size: var(--text-sm);
     color: var(--text-muted);
-  }
-  .resume {
-    margin-top: var(--space-3);
-  }
-  .hint {
-    margin: var(--space-1) 0 0;
   }
   .check {
     display: flex;

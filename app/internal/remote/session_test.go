@@ -175,7 +175,7 @@ func TestRefusals(t *testing.T) {
 		t.Errorf("other host = %d", c)
 	}
 	// Methods kept for the server's own screen.
-	for _, m := range []string{"OpenFolder", "SetPreferences", "SetDecisionKey"} {
+	for _, m := range []string{"OpenFolder", "Theme"} {
 		if err := r.call(nil, m, "x"); err == nil || !strings.Contains(err.Error(), "doesn't offer") {
 			t.Errorf("%s = %v", m, err)
 		}

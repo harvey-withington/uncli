@@ -58,6 +58,8 @@ export function dispatchEvent(name: string, data: unknown, h: Handlers): void {
     case 'provider:status': return h.providerStatus?.(data as never)
     case 'providers:changed': return h.providersChanged?.(data as never)
     case 'containers:changed': return h.containersChanged?.(data as never)
+    case 'preferences:changed': return h.preferencesChanged?.(data as never)
+    case 'peer:status': return h.peersChanged?.(data as never)
     case 'remote:pair': return h.pairRequest?.(data as never)
     case 'remote:pair-answered': return h.pairAnswered?.(data as never)
     case 'remote:devices': return h.devicesChanged?.(data as never)
@@ -160,14 +162,12 @@ export function remoteBackend(tr: Transport): Backend {
     pinned: () => call('Pinned'),
     archive: (s, on) => call('Archive', s, on),
     focus: s => call('Focus', s),
-    setPreferences: only('setPreferences'),
-    setResumeCutOff: on => call('SetResumeCutOff', on),
+    setPreferences: p => call('SetPreferences', p),
     setSmartBookmark: s => call('SetSmartBookmark', s),
-    setAutoSummary: m => call('SetAutoSummary', m),
-    setDecisionKey: only('setDecisionKey'),
+    setDecisionKey: k => call('SetDecisionKey', k),
     hasDecisionKey: () => call('HasDecisionKey'),
-    testDecisionModel: only('testDecisionModel'),
-    testNotification: only('testNotification'),
+    testDecisionModel: () => call('TestDecisionModel'),
+    testNotification: () => call('TestNotification'), // on the server's screen
     summarisePage: (s, p, b) => call('SummarisePage', s, p, b),
     pageChanges: (s, p) => call('PageChanges', s, p),
     explainPage: (s, p, o) => call('ExplainPage', s, p, o),
@@ -227,12 +227,13 @@ export function remoteBackend(tr: Transport): Backend {
     answerPairing: (id, allow) => call('AnswerPairing', id, allow),
     pairedDevices: () => call('PairedDevices'),
     revokeDevice: (id, approved) => call('RevokeDevice', id, !!approved),
-    // Other servers are the desktop's to pair with (decision 0031).
-    remoteServers: async () => [],
-    addRemoteServer: only('addRemoteServer'),
-    cancelAddRemoteServer: async () => {},
-    removeRemoteServer: only('removeRemoteServer'),
-    thisPCName: async () => '',
+    // The servers the PC is paired with, whose sessions are its window's to
+    // show (decisions 0031, 0058).
+    remoteServers: () => call('RemoteServers'),
+    addRemoteServer: (link, name) => call('AddRemoteServer', link, name),
+    cancelAddRemoteServer: () => call('CancelAddRemoteServer'),
+    removeRemoteServer: key => call('RemoveRemoteServer', key),
+    thisPCName: () => call('ThisPCName'),
     peer: key => {
       throw new Error(`no server ${key} here`)
     },
@@ -249,6 +250,7 @@ export function remoteBackend(tr: Transport): Backend {
     setPushNotifications: setting => call('SetPushNotifications', setting),
     testPush: () => call('TestPush'),
     artifactLink: async (s, r) => absolute(tr.base(), await call<string>('ArtifactLink', s, r)),
+    fileLink: async (s, p) => absolute(tr.base(), await call<string>('FileLink', s, p)),
     uploadLink: async up => absolute(tr.base(), await call<string>('UploadLink', up)),
   }
 }

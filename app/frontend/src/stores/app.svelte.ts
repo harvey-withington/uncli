@@ -3,7 +3,7 @@
 // session; this adds what only the app has: dialogs, search, the sidebar
 // and its pinned pages, Settings, updates, the theme file, and starting on
 // the session open last time.
-import { namesOf, parseRef, providerOf, type Backend, type CLIStatus, type Notice, type PinnedPage, type SearchHit, type SearchResult, type DeleteOptions, type CreateOptions, type Share, type Bootstrap, type HubListing, type Provider } from '@goodegg/uncli-chat/lib/api'
+import { namesOf, parseRef, providerOf, type Backend, type CLIStatus, type Notice, type PinnedPage, type SearchHit, type SearchResult, type DeleteOptions, type CreateOptions, type Share, type Bootstrap, type Preferences, type HubListing, type Provider } from '@goodegg/uncli-chat/lib/api'
 import { loadSidebarWidth, saveSidebarWidth } from '@goodegg/uncli-chat/lib/panels'
 import { loadLastSession, saveLastSession } from '@goodegg/uncli-chat/lib/keep'
 import type { SearchRange } from '@goodegg/uncli-chat/lib/search'
@@ -115,6 +115,17 @@ export class AppStore extends ChatStore {
   // patchBoot changes what the server said at start (a setting saved).
   patchBoot(p: Partial<Bootstrap>) {
     if (this.boot) this.client.patch({ boot: { ...this.boot, ...p } })
+  }
+
+  // savePrefs saves the PC's preferences; false when it couldn't, said.
+  savePrefs = async (next: Preferences): Promise<boolean> => {
+    try {
+      this.patchBoot({ preferences: await this.backend.setPreferences($state.snapshot(next)) }) // plain data, not reactive proxies
+      return true
+    } catch (e) {
+      this.shell.toast(String(e), 'error')
+      return false
+    }
   }
 
   setProviderStatus(provider: string, st: CLIStatus) {

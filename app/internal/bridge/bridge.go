@@ -170,7 +170,8 @@ func Run(assets fs.FS, opts Options) error {
 	if dir, err := update.Dir(); err == nil && os.Getenv("UNCLI_DATA_DIR") == "" {
 		svc.UpdateWentBack(update.WentBack(dir))
 	}
-	a.peers = a.newPeers()
+	a.peers = a.newPeers(hub)
+	a.remote.SetPeers(a.peers)
 	defer a.peers.Close()
 	if !opts.Quit {
 		go a.peers.Start()

@@ -1131,16 +1131,8 @@ export function mockBackend(opts: { cli?: Partial<CLIStatus>; signInFailed?: boo
       const s = sessions.find(x => x.id === id)
       if (s && s.state === 'unread') setState(s, 'idle')
     },
-    async setResumeCutOff(on) {
-      prefs = { ...prefs, resumeCutOff: on }
-      return structuredClone(prefs)
-    },
     async setSmartBookmark(s) {
       prefs = { ...prefs, smartBookmark: structuredClone(s) }
-      return structuredClone(prefs)
-    },
-    async setAutoSummary(mode) {
-      prefs = { ...prefs, autoSummary: mode }
       return structuredClone(prefs)
     },
     async setPreferences(p) {
@@ -1150,6 +1142,7 @@ export function mockBackend(opts: { cli?: Partial<CLIStatus>; signInFailed?: boo
       }
       if (d?.provider === 'systemone' && !d.model?.trim()) throw new Error("enter the decision model's name, such as kev-latest or jev-1.13")
       prefs = structuredClone(p)
+      h?.preferencesChanged?.(structuredClone(prefs))
       return structuredClone(prefs)
     },
     async setDecisionKey(k) { decisionKey = k.trim() },

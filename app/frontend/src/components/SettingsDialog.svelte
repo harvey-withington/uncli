@@ -18,11 +18,7 @@
   import SmartBookmarkSection from './SmartBookmarkSection.svelte'
   import StartupSection from './StartupSection.svelte'
   import UpdateSection from './UpdateSection.svelte'
-  import type { Preferences } from '@goodegg/uncli-chat/lib/api'
   import { loadSettingsTab, nextTab, saveSettingsTab, showSection, tabsFor, type SettingsTab } from '../lib/settings'
-  import { useShell } from '@goodegg/uncli-chat/lib/shell.svelte'
-
-  const shell = useShell()
 
   // Settings, in tabs down the left (lib/settings.ts): General (appearance,
   // editor, quick tasks, Smart Bookmark), Application (notifications, tray and start-up,
@@ -60,17 +56,7 @@
   }
 
   const prefs = $derived(app.boot?.preferences)
-
-  async function savePrefs(next: Preferences): Promise<boolean> {
-    try {
-      const saved = await app.backend.setPreferences($state.snapshot(next)) // plain data, not reactive proxies
-      app.patchBoot({ preferences: saved })
-      return true
-    } catch (e) {
-      shell.toast(String(e), 'error')
-      return false
-    }
-  }
+  const savePrefs = app.savePrefs
 </script>
 
 <Modal title={t('settings.title')} width={820} onclose={() => (app.settingsOpen = false)}>

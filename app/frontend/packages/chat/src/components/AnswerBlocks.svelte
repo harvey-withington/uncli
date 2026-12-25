@@ -1,6 +1,7 @@
 <script lang="ts">
   import { useChat } from '../lib/chatcontext'
   import { t } from '../lib/i18n.svelte'
+  import { showFile } from '../lib/awayfiles'
   import { linkTarget } from '../lib/links'
   import { atServer } from '../lib/remoteonly'
   import type { OutlineEntry } from '../lib/outline'
@@ -40,9 +41,11 @@
     const target = linkTarget(href, session?.workdir ?? '')
     if (target?.kind === 'web') void chat.backend.openURL(target.url)
     else if (target?.kind === 'file' && session) {
-      // Files open on the server's screen; a remote client says so.
-      if (!atServer(chat.backend, session.id)) shell.toast(t('remote.onlyAtServerFor', { what: target.path }), 'info')
-      else chat.backend.openPath(session.id, target.path, target.line).catch(err => shell.toast(String(err), 'error'))
+      // Away from the PC, which opens them on its screen, they show here.
+      const opened = atServer(chat.backend, session.id)
+        ? chat.backend.openPath(session.id, target.path, target.line)
+        : showFile(chat, session.id, session.workdir, target.path)
+      opened.catch(err => shell.toast(String(err), 'error'))
     }
   }
 </script>

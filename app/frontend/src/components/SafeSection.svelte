@@ -9,17 +9,22 @@
   // Settings → "Safe and unsafe": the safe list for the current session's
   // project, filtered by scope or showing the session type's built-in list,
   // "Check a command", and what "Prompt when unsafe" does with what UNCLI
-  // can't place. The header's shield opens Settings here.
+  // can't place. The header's shield opens Settings here. With no session
+  // open (the phone's Settings, from its list), one is chosen here, starting
+  // with the latest.
   interface Props {
     savePrefs: (next: Preferences) => void
   }
 
   let { savePrefs }: Props = $props()
   const app = useApp()
+  let picked = $state('')
+  const choices = $derived(app.activeSessions)
+  const session = $derived(app.current ?? choices.find(s => s.id === picked) ?? choices[0])
   // Plain values, so a session update (its state, say) doesn't reload the list.
-  const sessionId = $derived(app.current?.id ?? '')
-  const workdir = $derived(app.current?.workdir ?? '')
-  const profileId = $derived(app.current?.profileId ?? '')
+  const sessionId = $derived(session?.id ?? '')
+  const workdir = $derived(session?.workdir ?? '')
+  const profileId = $derived(session?.profileId ?? '')
   const prefs = $derived(app.boot?.preferences)
   const typeLabel = $derived(app.boot?.profiles.find(p => p.id === profileId)?.label ?? '')
   const unknownModes: UnknownCommands[] = ['model', 'inside', 'ask']
@@ -30,6 +35,16 @@
 
 <section id="settings-safe">
   <h3>{t('safe.title')}</h3>
+  {#if !app.current && choices.length}
+    <label class="pick">
+      <span>{t('safe.session')}</span>
+      <select class="select wide" value={sessionId} onchange={e => (picked = e.currentTarget.value)}>
+        {#each choices as s (s.id)}
+          <option value={s.id}>{s.title}</option>
+        {/each}
+      </select>
+    </label>
+  {/if}
   {#if sessionId}
     <p class="muted">{t('safe.body', { folder: workdir })}</p>
     <div class="filters" role="radiogroup" aria-label={t('safe.filter')}>
@@ -77,6 +92,13 @@
     font-size: var(--text-sm);
     color: var(--text-muted);
     overflow-wrap: anywhere;
+  }
+  .pick {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    margin-bottom: var(--space-3);
+    font-size: var(--text-sm);
   }
   .filters {
     display: flex;

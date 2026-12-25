@@ -36,17 +36,10 @@ export function tabOf(section: string): SettingsTab | null {
   return SECTION_TAB[section] ?? null
 }
 
-// The phone's Settings has the desktop's tabs, in the same order, less
-// the one it doesn't have yet (Approvals): General (appearance,
-// summaries, Smart Bookmark), Application (notifications, updates), AI
-// Providers, Plugins and Containers (as on the desktop, decisions 0054
-// and 0055) and Remote access (this device and its pairing).
-const PHONE_TABS: SettingsTab[] = ['general', 'application', 'providers', 'plugins', 'remote', 'containers']
-
-// tabsFor is the tabs shown: Containers only where they run (Windows), and
-// on the phone only those it has.
-export function tabsFor(platform: string | undefined, phone = false): SettingsTab[] {
-  return (phone ? PHONE_TABS : SETTINGS_TABS).filter(t => t !== 'containers' || platform === 'windows')
+// tabsFor is the tabs shown, on the desktop and the phone alike: Containers
+// only where they run (Windows).
+export function tabsFor(platform: string | undefined): SettingsTab[] {
+  return SETTINGS_TABS.filter(t => t !== 'containers' || platform === 'windows')
 }
 
 // showSection opens Settings at a section (settingsAt, from a button

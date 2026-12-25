@@ -20,8 +20,6 @@ describe('settings tabs', () => {
   it('shows Containers only on Windows', () => {
     expect(tabsFor('windows')).toEqual(['general', 'application', 'approvals', 'providers', 'plugins', 'remote', 'containers'])
     expect(tabsFor('darwin')).toEqual(['general', 'application', 'approvals', 'providers', 'plugins', 'remote'])
-    expect(tabsFor('windows', true)).toEqual(['general', 'application', 'providers', 'plugins', 'remote', 'containers'])
-    expect(tabsFor('linux', true)).toEqual(['general', 'application', 'providers', 'plugins', 'remote'])
   })
 
   it('remembers the last tab, if it is shown', () => {
@@ -41,7 +39,7 @@ describe('settings tabs', () => {
   })
 
   it("moves along the phone's tabs with ← and →", () => {
-    const tabs = tabsFor('linux', true)
+    const tabs = tabsFor('linux')
     expect(nextTab(tabs, 'general', 'ArrowRight', true)).toBe('application')
     expect(nextTab(tabs, 'general', 'ArrowLeft', true)).toBe('remote')
     expect(nextTab(tabs, 'general', 'ArrowDown', true)).toBeNull()

@@ -1026,6 +1026,7 @@ export interface Handlers {
   providerStatus?(s: CLIStatus): void // any provider's, its provider field says which
   providersChanged?(p: Provider[]): void // a plugin added, removed, enabled or disabled, here or on another device
   containersChanged?(c: ContainersInfo): void
+  preferencesChanged?(p: Preferences): void // saved, here or on another device
   notifyOpen?(sessionId: string): void // the user clicked a notification ("" for the tray icon)
   remoteStatus?(s: RemoteStatus): void // Remote access changed state (the server's window only)
   // A remote client's connection to its server (decision 0021): resync
@@ -1271,11 +1272,7 @@ export interface Backend {
   archive(sessionId: string, on: boolean): Promise<SessionView> // archive (stops its CLI) or restore
   focus(sessionId: string): Promise<void>
   setPreferences(p: Preferences): Promise<Preferences>
-  // The preferences a paired device may change, each on its own: carrying
-  // on answers a restart cut off, Smart Bookmark and automatic summaries.
-  setResumeCutOff(on: boolean): Promise<Preferences>
   setSmartBookmark(s: SmartBookmark): Promise<Preferences>
-  setAutoSummary(mode: AutoSummary): Promise<Preferences>
   setDecisionKey(key: string): Promise<void> // the decision model's API key; never read back
   hasDecisionKey(): Promise<boolean>
   testDecisionModel(): Promise<DecisionTest> // a sample question to the decision model
@@ -1289,8 +1286,8 @@ export interface Backend {
   pairedDevices(): Promise<PairedDevice[]>
   // approved: the devices it let in too.
   revokeDevice(id: string, approved?: boolean): Promise<void>
-  // Remote servers (decision 0031): other UNCLIs this PC is paired with,
-  // the desktop's only. Pairing waits for Allow on the server.
+  // Remote servers (decision 0031): other UNCLIs the PC is paired with,
+  // whose sessions its window shows. Pairing waits for Allow on the server.
   remoteServers(): Promise<PeerState[]>
   addRemoteServer(link: string, name: string): Promise<PeerState>
   cancelAddRemoteServer(): Promise<void>
@@ -1300,8 +1297,8 @@ export interface Backend {
   // its key (identity.ts): New session there, its providers and folders.
   peer(key: string): Backend
   // For remote clients: the server's folders (any backend), files sent to
-  // the server to attach, and links that open an artifact or an upload in
-  // the browser (http only).
+  // the server to attach, and links that open an artifact, an upload or a
+  // session's file in the browser (http only).
   listFolder(path: string): Promise<FolderListing>
   makeFolder(parent: string, name: string): Promise<string> // the new folder's path
   folderTemplate(path: string): Promise<FolderTemplate>
@@ -1310,6 +1307,9 @@ export interface Backend {
   upload(file: Blob, name: string): Promise<Upload>
   artifactLink(sessionId: string, ref: ArtifactRef): Promise<string>
   uploadLink(id: string): Promise<string>
+  // A file in a session's folders, or one its pages list (a full path, or
+  // relative to its folder).
+  fileLink(sessionId: string, path: string): Promise<string>
   // This device's push notifications (http only).
   pushKey(): Promise<string>
   pushState(): Promise<PushState>

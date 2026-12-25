@@ -1,13 +1,21 @@
 <script lang="ts">
   import AppearanceSection from '../components/AppearanceSection.svelte'
+  import CacheSection from '../components/CacheSection.svelte'
   import ContainersSection from '../components/ContainersSection.svelte'
   import Modal from '@goodegg/uncli-chat/components/Modal.svelte'
+  import DecisionSection from '../components/DecisionSection.svelte'
+  import EditorSection from '../components/EditorSection.svelte'
+  import NotifySection from '../components/NotifySection.svelte'
+  import PeersSection from '../components/PeersSection.svelte'
   import PluginHub from '../components/PluginHub.svelte'
   import ProviderSection from '../components/ProviderSection.svelte'
+  import QuickSection from '../components/QuickSection.svelte'
   import RemoteSection from '../components/RemoteSection.svelte'
+  import SafeSection from '../components/SafeSection.svelte'
   import SmartBookmarkSection from '../components/SmartBookmarkSection.svelte'
-  import SummarySection from '../components/SummarySection.svelte'
+  import StartupSection from '../components/StartupSection.svelte'
   import UpdateSection from '../components/UpdateSection.svelte'
+  import ViewsSection from '../components/ViewsSection.svelte'
   import { t } from '@goodegg/uncli-chat/lib/i18n.svelte'
   import { onMount, untrack, type Snippet } from 'svelte'
   import { useShell } from '@goodegg/uncli-chat/lib/shell.svelte'
@@ -17,18 +25,14 @@
   const shell = useShell()
   const app = useApp()
 
-  // The phone's Settings, in the desktop's tabs (lib/settings.ts, tabsFor)
-  // along the top: General (its look, summaries and Smart Bookmark, the
-  // PC's preferences it may change), Application (what it's told about:
-  // notifications, from the slot; the PC's updates, decision 0025), AI
-  // Providers, Plugins and Containers (the desktop's own sections, decisions
-  // 0054 and 0055) and
-  // Remote access (this device and the server it's paired with, its
-  // nickname, and Forget this device, which drops its token here; the
-  // server keeps it listed until it's revoked there), then the desktop's own
-  // section: the PC's paired devices, pairing another and turning Remote
-  // access off (decision 0057). The server's
-  // nickname, if any, is shown instead of its address everywhere but here.
+  // The phone's Settings: the desktop's tabs (lib/settings.ts), along the
+  // top, with the desktop's own sections, which change the PC's settings
+  // (decisions 0054, 0055, 0057, 0058). What's the phone's own is its look
+  // (Appearance), its notifications (Application, from the slot, above the
+  // PC's) and, first on Remote access, this device and the server it's
+  // paired with: its nickname, shown instead of its address everywhere but
+  // here, and Forget this device, which drops its token here; the server
+  // keeps it listed until it's revoked there.
 
   interface Props {
     server: string
@@ -43,7 +47,9 @@
 
   let { server, nickname, onrename, deviceName, version, onforget, onclose, notifications }: Props = $props()
 
-  const tabs = $derived(tabsFor(app.boot?.platform, true))
+  const tabs = $derived(tabsFor(app.boot?.platform))
+  const prefs = $derived(app.boot?.preferences)
+  const savePrefs = app.savePrefs
   let tab = $state<SettingsTab>(untrack(() => loadSettingsTab(tabs)))
   let panel: HTMLElement | undefined = $state()
 
@@ -101,15 +107,29 @@
   <div class="panel" id="settings-panel" role="tabpanel" aria-labelledby="settings-tab-{tab}" tabindex="-1" bind:this={panel}>
     {#if tab === 'general'}
       <AppearanceSection />
-      <SummarySection />
-      <SmartBookmarkSection />
+      {#if prefs}
+        <EditorSection {prefs} {savePrefs} />
+        <QuickSection {prefs} {savePrefs} />
+        <SmartBookmarkSection />
+      {/if}
     {:else if tab === 'application'}
       {@render notifications?.()}
-      <UpdateSection />
+      {#if prefs}
+        <NotifySection {prefs} {savePrefs} />
+        <StartupSection {prefs} {savePrefs} />
+        <UpdateSection {prefs} {savePrefs} />
+      {/if}
+    {:else if tab === 'approvals'}
+      <SafeSection {savePrefs} />
+      {#if prefs}<DecisionSection {prefs} {savePrefs} />{/if}
     {:else if tab === 'providers'}
       {#each app.boot?.providers ?? [] as p (p.id)}
         <ProviderSection provider={p} />
       {/each}
+      {#if prefs}
+        <CacheSection {prefs} {savePrefs} />
+        <ViewsSection {prefs} {savePrefs} />
+      {/if}
     {:else if tab === 'plugins'}
       <PluginHub />
     {:else if tab === 'containers'}
@@ -137,6 +157,7 @@
         <button class="btn danger-outline" onclick={forget}>{t('mobile.forget')}</button>
       </section>
       <RemoteSection />
+      <PeersSection />
     {/if}
   </div>
 </Modal>

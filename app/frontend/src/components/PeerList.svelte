@@ -5,6 +5,7 @@
   import { relativeTime } from '@goodegg/uncli-chat/lib/format'
   import { t } from '@goodegg/uncli-chat/lib/i18n.svelte'
   import { peerStatus } from '@goodegg/uncli-chat/lib/servers'
+  import { atServer } from '@goodegg/uncli-chat/lib/remoteonly'
   import Icon from '@goodegg/uncli-chat/components/Icon.svelte'
   import PeerDot from './PeerDot.svelte'
 
@@ -29,7 +30,7 @@
 
 <h4>{t('peers.list')}</h4>
 {#if app.servers.length === 0}
-  <p class="empty">{t('peers.none')}</p>
+  <p class="empty">{t(atServer(app.backend) ? 'peers.none' : 'peers.nonePC')}</p>
 {:else}
   <ul aria-label={t('peers.list')}>
     {#each app.servers as p (p.key)}

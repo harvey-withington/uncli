@@ -29,12 +29,12 @@ type client struct {
 
 // rpcMethods is everything a paired device may call. It covers what the
 // window does with sessions (decision 0021), setting up the CLIs and their
-// plugins (0054), the containers (0033, 0055) and who may reach this PC (0057). Left out, and shown disabled on remote
-// clients with the reason: opening things on the server's screen
+// plugins (0054), the containers (0033, 0055), who may reach this PC (0057)
+// and its settings (0058). Left out: opening things on the server's screen
 // (folders, files, editors, links, the clipboard, dropped paths, a terminal
-// window), turning WSL on (Windows asks for administrator rights
-// on the server's screen), the theme file, the decision model's key and
-// test, desktop notification tests and the desktop's own preferences.
+// window), which a client does its own way or shows disabled with the
+// reason; turning WSL on (Windows asks for administrator rights on the
+// server's screen); and the theme file, as each device has its own look.
 // Turning Remote access on and its port stay at the server.
 var rpcMethods = []string{
 	// Start-up and status.
@@ -76,7 +76,7 @@ var rpcMethods = []string{
 	"MCPSignIn", "MCPCallback", "MCPReconnect", "MCPSignOut", "MCPCancel", "MCPToggle",
 	// Files, artifacts and folders on the server, read only.
 	"WatchFiles", "WatchRead", "ArtifactFiles", "ReadArtifact", "ListFolder",
-	"ArtifactLink", "UploadLink",
+	"ArtifactLink", "UploadLink", "FileLink",
 	// Making a session's folder while picking it: an empty one, or one from
 	// a folder template.
 	"MakeFolder", "FolderTemplate", "ApplyFolderTemplate",
@@ -89,8 +89,12 @@ var rpcMethods = []string{
 	// UNCLI's own updates (decision 0025): the phone can start one, as a
 	// session on the PC could.
 	"UpdateStatus", "CheckForUpdates", "InstallUpdate",
-	// The preferences for how answers are kept and read (app/api.go).
+	// This PC's preferences and decision model, said so on this PC
+	// (decision 0058); the first three are one preference each.
 	"SetResumeCutOff", "SetSmartBookmark", "SetAutoSummary",
+	"SetPreferences", "SetDecisionKey", "TestDecisionModel", "TestNotification",
+	// The servers this PC is paired with (decisions 0031, 0058).
+	"RemoteServers", "AddRemoteServer", "CancelAddRemoteServer", "RemoveRemoteServer", "ThisPCName",
 }
 
 // EmbeddedMethods is what a host's own UNCLI offers its page (decision
@@ -105,17 +109,18 @@ func EmbeddedMethods() []string {
 	m := slices.DeleteFunc(slices.Clone(rpcMethods), func(m string) bool {
 		return strings.HasPrefix(m, "Push") || m == "SetPushNotifications" || m == "TestPush" ||
 			m == "UpdateStatus" || m == "CheckForUpdates" || m == "InstallUpdate" ||
-			m == "SetResumeCutOff" || m == "SetSmartBookmark" || m == "SetAutoSummary" ||
 			strings.HasSuffix(m, "SignInTerminal") || m == "SignOutGuests" || (strings.Contains(m, "Container") && m != "Containers") ||
-			hostManages[m] || m == "SetCLIVersion" || m == "SetProviderVersion" || strings.Contains(m, "Plugin")
+			hostManages[m] || strings.HasSuffix(m, "RemoteServer") || m == "SetCLIVersion" || m == "SetProviderVersion" || strings.Contains(m, "Plugin")
 	})
 	return m
 }
 
-// hostManages is who can reach UNCLI, which for a host's own is the host's
-// to decide.
+// hostManages is what a host decides for its own UNCLI: who can reach it,
+// its preferences, and the servers it's paired with.
 var hostManages = map[string]bool{"RemoteStatus": true, "PairedDevices": true, "StartPairing": true, "CancelPairing": true,
-	"AnswerPairing": true, "RevokeDevice": true, "TurnOffRemoteAccess": true, "UnlockStart": true, "UnlockFinish": true}
+	"AnswerPairing": true, "RevokeDevice": true, "TurnOffRemoteAccess": true, "UnlockStart": true, "UnlockFinish": true,
+	"SetResumeCutOff": true, "SetSmartBookmark": true, "SetAutoSummary": true, "SetPreferences": true,
+	"SetDecisionKey": true, "TestDecisionModel": true, "TestNotification": true, "RemoteServers": true, "ThisPCName": true}
 
 // StartSignIn starts a provider's sign-in. The page opens the link in its
 // user's browser; the CLI waits for the code, or for the link to be

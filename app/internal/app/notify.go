@@ -336,6 +336,15 @@ func (s *Service) SetUpFrom(device, provider, did string) {
 		Body: fmt.Sprintf("%s %s on this PC.", device, did)})
 }
 
+// SettingsFrom says, on this PC, that a paired device changed its settings
+// (decision 0058).
+func (s *Service) SettingsFrom(device, did string) {
+	if device == "" {
+		return
+	}
+	s.showNote(notify.Note{Key: "settings", Title: "Settings", Body: fmt.Sprintf("%s %s.", device, did)})
+}
+
 // RemoteAccessNote says, on this PC, what a paired device changed about who
 // can reach it (decision 0057).
 func (s *Service) RemoteAccessNote(n notify.Note) { s.showNote(n) }

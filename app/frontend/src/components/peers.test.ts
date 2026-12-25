@@ -25,12 +25,14 @@ describe('Remote servers (decision 0031)', () => {
     expect(within(studio).getByText("Can't reach studio: connection timed out", { selector: 'p' })).toBeInTheDocument()
   })
 
-  it('disables what needs the session’s own machine, with the reason', async () => {
+  it('shows the folder of a session on another PC on the File tab', async () => {
     render(App, { props: { backend: withPeers() } })
     await fireEvent.click(await screen.findByText('Nightly build keeps timing out'))
     const open = await screen.findByRole('button', { name: /Open folder/ })
-    await waitFor(() => expect(open).toHaveAttribute('aria-disabled', 'true'))
-    expect(open).toHaveAttribute('title', 'Only on the PC that runs this session')
+    expect(open).not.toHaveAttribute('aria-disabled')
+    // The folder is on the other PC: its files show on the File tab.
+    await fireEvent.click(open)
+    expect(await screen.findByRole('tab', { name: /File/, selected: true })).toBeInTheDocument()
   })
 
   it('lists paired servers in Settings, and removes one after asking', async () => {

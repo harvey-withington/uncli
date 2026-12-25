@@ -27,8 +27,9 @@ type PeerEvent struct {
 }
 
 // newPeers passes each server's events to the window, and through the
-// desktop's notification rules (app.PeerNotes).
-func (a *App) newPeers() *remote.Peers {
+// desktop's notification rules (app.PeerNotes). The servers' connections go
+// to the paired devices too, through devices.
+func (a *App) newPeers(devices *remote.Hub) *remote.Peers {
 	var mu sync.Mutex
 	notes := map[string]*app.PeerNotes{}
 	return remote.NewPeers(remote.PeersConfig{Store: a.svc.Store,
@@ -43,7 +44,10 @@ func (a *App) newPeers() *remote.Peers {
 			mu.Unlock()
 			n.Event(name, data)
 		},
-		OnStatus: func(l []remote.PeerState) { a.Emit(EvtPeerStatus, l) }})
+		OnStatus: func(l []remote.PeerState) {
+			a.Emit(EvtPeerStatus, l)
+			devices.Emit(EvtPeerStatus, l)
+		}})
 }
 
 // RemoteServers lists the paired servers and their connections.

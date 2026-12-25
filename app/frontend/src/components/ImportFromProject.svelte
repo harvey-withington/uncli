@@ -40,12 +40,15 @@
     folder = '' // a folder is one PC's
   }
 
+  // A phone's PC's servers aren't the phone's to reach.
+  const servers = $derived(app.backend.kind === 'http' ? [] : app.servers)
+
   // start opens the dialog: on Where when there are paired servers, else
   // straight at choosing this PC's folder.
   function start() {
     where = LOCAL
     folder = ''
-    if (app.servers.length) open = true
+    if (servers.length) open = true
     else void pick()
   }
 
@@ -72,7 +75,7 @@
 
 {#if open}
   <Modal title={t('suggested.fromProjectTitle')} width={560} onclose={() => (open = false)}>
-    {#if app.servers.length}
+    {#if servers.length}
       <WhereField {where} onchoose={choose} error={where === LOCAL ? '' : remote[where]?.error ?? ''} loading={!place.boot} />
     {/if}
     <div class="field">

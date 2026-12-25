@@ -144,6 +144,11 @@ func (s *Service) Preferences() Preferences {
 	return p
 }
 
+// EvtPreferences is the preferences as saved, for every window and paired
+// device showing them: each saves them whole, so an old copy would put back
+// what another changed.
+const EvtPreferences = "preferences:changed" // Preferences
+
 func (s *Service) SetPreferences(p Preferences) (Preferences, error) {
 	if _, err := s.textTasker(p.QuickTaskModel.Provider); err != nil {
 		return s.Preferences(), err
@@ -214,7 +219,11 @@ func (s *Service) SetPreferences(p Preferences) (Preferences, error) {
 	if err := s.Store.SetSetting(settingPrefs, string(b)); err != nil {
 		return s.Preferences(), err
 	}
-	return s.Preferences(), nil
+	saved := s.Preferences()
+	if s.emit != nil {
+		s.emit.Emit(EvtPreferences, saved)
+	}
+	return saved, nil
 }
 
 func (s *Service) textTasker(provider string) (core.TextTasker, error) {

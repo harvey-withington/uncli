@@ -1044,7 +1044,7 @@ describe('Decision model', () => {
     await fireEvent.change(use, { target: { value: 'systemone' } })
     await fireEvent.input(within(dlg).getByRole('textbox', { name: 'Address' }), { target: { value: 'http://localhost:8009' } })
     await fireEvent.input(within(dlg).getByRole('textbox', { name: 'Model' }), { target: { value: 'kev-0.8b' } })
-    await fireEvent.click(within(dlg).getByRole('checkbox', { name: 'Only on this computer or my network' }))
+    await fireEvent.click(within(dlg).getByRole('checkbox', { name: 'Only on the PC or my network' }))
     await fireEvent.click(within(dlg).getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(save).toHaveBeenLastCalledWith(expect.objectContaining({
       decisionModel: expect.objectContaining({ provider: 'systemone', endpoint: 'http://localhost:8009', model: 'kev-0.8b', localOnly: true }),

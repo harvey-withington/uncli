@@ -5,7 +5,8 @@
   import { canOpenDefault, editorLabel, splitPath } from '../lib/files'
   import { relativeTime } from '../lib/format'
   import { t } from '../lib/i18n.svelte'
-  import { atServer, serverTitle } from '../lib/remoteonly'
+  import { openFile, saveFile } from '../lib/awayfiles'
+  import { atServer } from '../lib/remoteonly'
   import { keepScroll } from '../lib/scrollmemory'
   import { sandboxDoc, svgDoc } from '../lib/artifacts'
   import { isFountain } from '../lib/fountain'
@@ -50,7 +51,10 @@
   const session = $derived(chat.sessions.find(s => s.id === sessionId))
   const ideLinks = $derived(!!chat.boot?.profiles.find(p => p.id === session?.profileId)?.ideLinks)
   const editor = $derived(editorLabel(chat.boot?.preferences, chat.boot?.editors ?? []))
-  const openLabel = $derived(ideLinks && editor ? t('files.openIn', { editor }) : canOpenDefault(current) ? t('files.open') : '')
+  const here = $derived(atServer(chat.backend, sessionId))
+  // Away from the PC it opens in the browser and is downloaded, in place of
+  // its editor and its folder.
+  const openLabel = $derived(!here ? t('files.open') : ideLinks && editor ? t('files.openIn', { editor }) : canOpenDefault(current) ? t('files.open') : '')
   let file = $state<WatchFile | null>(null)
   let error = $state('')
   let switching = $state(false)
@@ -168,10 +172,14 @@
       {/if}
       {#if file?.text}<CopyButton text={file.text} label={t('watch.copy')} />{/if}
       {#if openLabel && !file?.missing}
-        <button class="btn ghost small icon" onclick={() => run(chat.backend.openFile(sessionId, abs(), 0))} disabled={!atServer(chat.backend, sessionId)} aria-label={openLabel} title={serverTitle(chat.backend, openLabel, sessionId)}><Icon name="external-link" size={14} /></button>
+        <button class="btn ghost small icon" onclick={() => run(here ? chat.backend.openFile(sessionId, abs(), 0) : openFile(chat, sessionId, current))} aria-label={openLabel} title={openLabel}><Icon name="external-link" size={14} /></button>
       {/if}
       {#if !file?.missing}
-        <button class="btn ghost small icon" onclick={() => run(chat.backend.revealFile(abs()))} disabled={!atServer(chat.backend, sessionId)} aria-label={t('files.reveal')} title={serverTitle(chat.backend, t('files.reveal'), sessionId)}><Icon name="folder-search" size={14} /></button>
+        {#if here}
+          <button class="btn ghost small icon" onclick={() => run(chat.backend.revealFile(abs()))} aria-label={t('files.reveal')} title={t('files.reveal')}><Icon name="folder-search" size={14} /></button>
+        {:else}
+          <button class="btn ghost small icon" onclick={() => run(saveFile(chat, sessionId, current))} aria-label={t('files.download')} title={t('files.download')}><Icon name="download" size={14} /></button>
+        {/if}
       {/if}
       <span class="sep" aria-hidden="true"></span>
       <button class="btn ghost small icon" onclick={() => chat.closeFile(sessionId)} aria-label={t('watch.close')} title={t('watch.close')}><Icon name="x" size={14} /></button>

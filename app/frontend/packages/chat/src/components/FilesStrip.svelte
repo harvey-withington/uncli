@@ -6,7 +6,8 @@
   import { watchPathOf } from '../lib/watched'
   import { canOpenDefault, editorLabel, HOW_ICON, moveLabel, relPath, splitByMove, splitPath } from '../lib/files'
   import { t } from '../lib/i18n.svelte'
-  import { atServer, serverTitle } from '../lib/remoteonly'
+  import { openFile, saveFile, showFile } from '../lib/awayfiles'
+  import { atServer } from '../lib/remoteonly'
   import Icon from './Icon.svelte'
   import Walkthrough from './Walkthrough.svelte'
   import { useShell } from '../lib/shell.svelte'
@@ -35,7 +36,8 @@
 
   let { files: raw, sessionId, pageId, question, explanation, move }: Props = $props()
   const chat = useChat()
-  // Opening a file or its folder happens on the server's screen.
+  // Opening a file or its folder happens on the server's screen; away from
+  // it, a file shows here or in the browser, and is downloaded.
   const here = $derived(atServer(chat.backend, sessionId))
   const files = $derived(raw ?? [])
   const session = $derived(chat.sessions.find(s => s.id === sessionId))
@@ -49,6 +51,7 @@
   let movedOpen = $state(false)
 
   function openLabel(f: TouchedFile): string {
+    if (!here) return t('files.open')
     if (ideLinks && editor) return t('files.openIn', { editor })
     return canOpenDefault(f.path) ? t('files.open') : ''
   }
@@ -78,8 +81,8 @@
          artifact in the Artifacts tab, else in the editor or app. -->
     {#if artifact}
       <button class="path open" title={`${t('files.view')}: ${f.path}`} onclick={() => chat.openArtifact(sessionId, artifact)}>{@render path()}</button>
-    {:else if label && here}
-      <button class="path open" title={`${label}: ${f.path}`} onclick={() => run(chat.backend.openFile(sessionId, f.path, f.line ?? 0))}>{@render path()}</button>
+    {:else if label}
+      <button class="path open" title={`${label}: ${f.path}`} onclick={() => run(here ? chat.backend.openFile(sessionId, f.path, f.line ?? 0) : showFile(chat, sessionId, session?.workdir ?? '', f.path))}>{@render path()}</button>
     {:else}
       <span class="path" title={f.path}>{@render path()}</span>
     {/if}
@@ -106,13 +109,19 @@
           </button>
         {/if}
         {#if label}
-          <button class="btn ghost small icon" onclick={() => run(chat.backend.openFile(sessionId, f.path, f.line ?? 0))} disabled={!here} aria-label={`${label}: ${name.name}`} title={serverTitle(chat.backend, label, sessionId)}>
+          <button class="btn ghost small icon" onclick={() => run(here ? chat.backend.openFile(sessionId, f.path, f.line ?? 0) : openFile(chat, sessionId, f.path))} aria-label={`${label}: ${name.name}`} title={label}>
             <Icon name="external-link" size={13} />
           </button>
         {/if}
-        <button class="btn ghost small icon" onclick={() => run(chat.backend.revealFile(f.path))} disabled={!here} aria-label={`${t('files.reveal')}: ${name.name}`} title={serverTitle(chat.backend, t('files.reveal'), sessionId)}>
-          <Icon name="folder-search" size={13} />
-        </button>
+        {#if here}
+          <button class="btn ghost small icon" onclick={() => run(chat.backend.revealFile(f.path))} aria-label={`${t('files.reveal')}: ${name.name}`} title={t('files.reveal')}>
+            <Icon name="folder-search" size={13} />
+          </button>
+        {:else}
+          <button class="btn ghost small icon" onclick={() => run(saveFile(chat, sessionId, f.path))} aria-label={`${t('files.download')}: ${name.name}`} title={t('files.download')}>
+            <Icon name="download" size={13} />
+          </button>
+        {/if}
       </span>
     {/if}
   </li>

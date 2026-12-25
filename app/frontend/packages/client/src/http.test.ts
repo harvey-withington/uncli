@@ -201,7 +201,7 @@ describe('httpBackend', () => {
   it('refuses what only works at the server', async () => {
     const b = httpBackend({ base: '', token: () => 'tok', fetch: vi.fn() as never })
     await expect(b.openFolder('C:\\')).rejects.toBeInstanceOf(RemoteOnlyError)
-    await expect(b.setPreferences({} as never)).rejects.toBeInstanceOf(RemoteOnlyError)
+    await expect(b.openFile('s1', 'C:\\a.txt', 1)).rejects.toBeInstanceOf(RemoteOnlyError)
     expect(await b.theme()).toEqual({ path: '', found: false })
   })
 

@@ -80,6 +80,7 @@ type Server struct {
 	devices    *Devices
 	pair       *pairing
 	unlocks    *unlocks
+	peers      *Peers // the servers this PC is paired with (nil: none)
 	onAnswered func(id string)
 	push       *push.Pusher
 
@@ -165,6 +166,7 @@ func (s *Server) routes() *http.ServeMux {
 	mux.Handle("POST /upload", s.authed(s.serveUploadPost))
 	mux.HandleFunc("GET /l/artifact", s.serveArtifact)
 	mux.HandleFunc("GET /l/upload", s.serveUpload)
+	mux.HandleFunc("GET /l/file", s.serveSessionFile)
 	mux.HandleFunc("GET /l/view-frame", serveViewFrame)
 	if s.pair != nil {
 		mux.HandleFunc("POST /pair/request", s.servePairRequest)

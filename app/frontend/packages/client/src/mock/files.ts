@@ -95,6 +95,7 @@ export function mockFiles() {
     async setPushNotifications(setting: NotifySetting) { push.setting = setting },
     async testPush() {},
     async artifactLink(): Promise<string> { return 'about:blank' },
+    async fileLink(): Promise<string> { return 'about:blank' },
     async uploadLink(): Promise<string> { return 'about:blank' },
   }
 }
