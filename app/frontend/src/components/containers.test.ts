@@ -408,6 +408,7 @@ describe('Containers', () => {
 
 describe('Settings tabs', () => {
   it('opens on a section\'s tab and moves with the arrow keys', async () => {
+    localStorage.removeItem('uncli-settings-fold')
     render(App, { props: { backend: mockBackend() } })
     await fireEvent.click(await screen.findByRole('button', { name: /UNCLI (\d|dev)/ }))
     const dialog = within(await screen.findByRole('dialog', { name: 'Settings' }))
@@ -415,7 +416,6 @@ describe('Settings tabs', () => {
     expect(tabs).toEqual(['General', 'Application', 'Approvals', 'AI Providers', 'Plugins', 'Remote access', 'Containers'])
     const general = dialog.getByRole('tab', { name: 'General' })
     await fireEvent.click(general)
-    await fireEvent.click(dialog.getByRole('button', { name: 'Appearance' }))
     expect(dialog.getByRole('combobox', { name: 'Theme' })).toBeInTheDocument()
     await fireEvent.keyDown(general, { key: 'ArrowDown' })
     expect(dialog.getByRole('tab', { name: 'Application' })).toHaveAttribute('aria-selected', 'true')

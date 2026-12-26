@@ -6,7 +6,7 @@ publishes a version's section as its release notes, so each heading is
 
 ## Unreleased
 
-- **Settings at a glance.** Each section in Settings folds to one line saying what's set, on the PC and the phone; click it to open it. Buttons at the top expand or collapse them all, and choose whether one section is open at a time or as many as you like, which UNCLI remembers.
+- **Settings at a glance.** Each section in Settings folds to one line saying what's set, on the PC and the phone; click it to open it. Buttons at the top expand or collapse them all, and choose whether one section is open at a time or as many as you like, which UNCLI remembers. One at a time, each tab starts with its first section open.
 - **Quick tasks on any CLI.** Page summaries and command checks can run on the Antigravity CLI and every plugin; choosing anything but Claude Code gave an error. The model list now shows the chosen CLI's own models.
 - **Explain uses the session's own CLI,** with that CLI's models to choose from. It used to run on Claude Code whichever CLI the session was on.
 

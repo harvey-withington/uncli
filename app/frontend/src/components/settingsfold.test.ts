@@ -22,20 +22,28 @@ const heads = (d: Dialog): HTMLElement[] => d.getAllByRole('button').filter((b: 
 const open = (d: Dialog) => heads(d).filter(b => b.getAttribute('aria-expanded') === 'true').map(b => b.textContent?.trim())
 
 describe("Settings' sections", () => {
-  it('start folded, each saying what is set, and open one at a time', async () => {
+  it('start on the first, the others saying what is set, and open one at a time', async () => {
     const d = await settings('General')
     expect(heads(d).map(b => b.textContent?.trim())).toEqual(['Appearance', 'Editor', 'Quick tasks', 'Smart Bookmark'])
-    expect(open(d)).toEqual([])
-    expect(d.getByRole('button', { name: 'Appearance' })).toHaveAccessibleDescription('Follow the system')
-    expect(d.queryByRole('combobox', { name: 'Theme' })).toBeNull()
-
-    await fireEvent.click(d.getByRole('button', { name: 'Appearance' }))
+    expect(open(d)).toEqual(['Appearance'])
+    expect(d.getByRole('button', { name: 'Editor' })).toHaveAccessibleDescription(/^Automatic/)
     await fireEvent.change(d.getByRole('combobox', { name: 'Theme' }), { target: { value: 'dark' } })
     await fireEvent.click(d.getByRole('button', { name: 'Editor' }))
     expect(open(d)).toEqual(['Editor'])
     expect(d.getByRole('button', { name: 'Appearance' })).toHaveAccessibleDescription('Dark')
+    expect(d.queryByRole('combobox', { name: 'Theme' })).toBeNull()
     await fireEvent.click(d.getByRole('button', { name: 'Editor' }))
     expect(open(d)).toEqual([])
+    // Folded by the user, so it stays that way; a tab not seen yet starts on its first.
+    await fireEvent.click(d.getByRole('tab', { name: 'Remote access' }))
+    expect(open(d)).toEqual(['Remote access'])
+    await fireEvent.click(d.getByRole('tab', { name: 'General' }))
+    expect(open(d)).toEqual([])
+  })
+
+  it('start folded when many may be open', async () => {
+    localStorage.setItem('uncli-settings-fold', 'multi')
+    expect(open(await settings('General'))).toEqual([])
   })
 
   it('open many at once when told to, which is remembered', async () => {
@@ -45,18 +53,22 @@ describe("Settings' sections", () => {
     await fireEvent.click(mode)
     expect(mode).toHaveAttribute('aria-pressed', 'false')
     expect(localStorage.getItem('uncli-settings-fold')).toBe('multi')
+    expect(open(d)).toEqual(['Appearance'])
     await fireEvent.click(d.getByRole('button', { name: 'Quick tasks' }))
     await fireEvent.click(d.getByRole('button', { name: 'Editor' }))
+    await fireEvent.click(d.getByRole('button', { name: 'Appearance' }))
     expect(open(d)).toEqual(['Editor', 'Quick tasks'])
     // Back to one: the topmost stays.
     await fireEvent.click(mode)
     expect(open(d)).toEqual(['Editor'])
   })
 
-  it('all open and all fold, whatever the mode', async () => {
+  it('all open, which leaves one at a time, and all fold', async () => {
     const d = await settings('Application')
     await fireEvent.click(d.getByRole('button', { name: 'Expand all' }))
     expect(open(d)).toHaveLength(3)
+    expect(d.getByRole('button', { name: 'One section at a time' })).toHaveAttribute('aria-pressed', 'false')
+    expect(localStorage.getItem('uncli-settings-fold')).toBe('multi')
     await fireEvent.click(d.getByRole('button', { name: 'Collapse all' }))
     expect(open(d)).toEqual([])
   })
@@ -71,7 +83,7 @@ describe("Settings' sections", () => {
     await fireEvent.click(d.getByRole('button', { name: 'Remote servers' }))
     expect(d.getByRole('textbox', { name: 'Pairing link' })).toHaveValue('half a li')
     await fireEvent.click(d.getByRole('tab', { name: 'General' }))
-    expect(open(d)).toEqual([])
+    expect(open(d)).toEqual(['Appearance'])
     await fireEvent.click(d.getByRole('tab', { name: 'Remote access' }))
     expect(open(d)).toEqual(['Remote servers'])
   })
