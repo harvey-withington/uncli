@@ -4,7 +4,9 @@ What changed in each release of UNCLI, newest first. The release workflow
 publishes a version's section as its release notes, so each heading is
 `## <version>` exactly as tagged, without the v.
 
-## Unreleased
+## 0.30.0-alpha
+
+Uninstall plugins, an easier phone, and an app's own rules always applied with the Antigravity CLI.
 
 - **An app's own tools are always recognised with the Antigravity CLI.** It sometimes gives a tool a different name, and UNCLI then didn't know whose it was, so the app's rules weren't applied and you could be asked to approve a call the app would have refused. Both names now count as the same tool. One UNCLI can't place for certain always asks you, even when you've chosen never to be prompted.
 - **The Antigravity CLI says why a call was refused.** Its reply could be blank after you or the app refused something. The model is now told the reason and answers.
