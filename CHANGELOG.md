@@ -11,6 +11,8 @@ publishes a version's section as its release notes, so each heading is
 - **For apps that embed UNCLI:** `MCPServer.Tools` (optional) lists a server's tools, to tell servers with similar names apart.
 - **Uninstall a plugin where you installed it.** Settings → Plugins has an Uninstall button on each installed plugin, on the PC and the phone; before, there was only a faint Remove at the bottom of the plugin's own section. It now deletes the CLI the plugin downloaded too. Its sessions keep their pages, and its sign-in is left as it is.
 - **Settings from anywhere on the phone.** A session's header has a Settings button, so you no longer leave the chat to get there, and Back returns you to it.
+- **More room for a session's title on the phone.** The header's buttons sit closer together.
+- **Readable approvals on the phone.** Settings → Approvals shows each command or tool's name in full, on its own line above its choices.
 - **One button for the phone's side panel.** The panel opens under the header, so the button that opens it stays in its place and closes it too, as on the desktop.
 
 ## 0.29.0-alpha

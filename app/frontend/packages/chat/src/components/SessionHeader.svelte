@@ -189,12 +189,12 @@
              button carried while closed); the safe list is in the options. -->
         <McpServers {session} />
       {/if}
-      <button class="btn ghost icon touch dotted" onclick={() => chat.setOptionsOpen(!options)} aria-expanded={options} aria-label={options ? t('mobile.options') : withMarks(attentionLabel(t('mobile.options')))} title={options ? t('mobile.options') : withMarks(attentionLabel(t('mobile.options')))}><Icon name="sliders-horizontal" />{#if !options && attention}<span class="dot" aria-hidden="true"></span>{/if}{#if !options}{@render markIcons()}{/if}</button>
+      <button class="btn ghost icon touch tight dotted" onclick={() => chat.setOptionsOpen(!options)} aria-expanded={options} aria-label={options ? t('mobile.options') : withMarks(attentionLabel(t('mobile.options')))} title={options ? t('mobile.options') : withMarks(attentionLabel(t('mobile.options')))}><Icon name="sliders-horizontal" />{#if !options && attention}<span class="dot" aria-hidden="true"></span>{/if}{#if !options}{@render markIcons()}{/if}</button>
       {#if chat.openSettings}
         {@const open = chat.openSettings}
-        <button class="btn ghost icon touch" onclick={() => open()} aria-label={t('mobile.settings')} title={t('mobile.settings')}><Icon name="settings" /></button>
+        <button class="btn ghost icon touch tight" onclick={() => open()} aria-label={t('mobile.settings')} title={t('mobile.settings')}><Icon name="settings" /></button>
       {/if}
-      {#if panelTabs}<button class="btn ghost icon touch" onclick={() => chat.togglePanel()} aria-pressed={chat.panelShown} aria-label={panelLabel} title={panelLabel}><Icon name={chat.panelShown ? 'panel-right-close' : 'panel-right-open'} /></button>{/if}
+      {#if panelTabs}<button class="btn ghost icon touch tight" onclick={() => chat.togglePanel()} aria-pressed={chat.panelShown} aria-label={panelLabel} title={panelLabel}><Icon name={chat.panelShown ? 'panel-right-close' : 'panel-right-open'} /></button>{/if}
       {@render hostEnd()}
     </header>
     {@render extra()}
@@ -422,6 +422,14 @@
     height: 44px;
     flex: none;
   }
+  /* The buttons at the right end: side by side, 16 px between their icons,
+     which leaves the title the room. As tall to tap as the others. */
+  .tight {
+    width: 32px;
+  }
+  .tight + .tight {
+    margin-left: calc(-1 * var(--space-1));
+  }
   .title {
     flex: 1;
     min-width: 0;
@@ -482,12 +490,16 @@
     background: var(--warning);
     box-shadow: 0 0 0 2px var(--surface);
   }
+  /* On the compact bar's taller button, at its icon's corner. */
+  .tight .dot {
+    top: 10px;
+  }
   /* Never and Unattended, on a button whose toolbar is folded: small,
-     bottom right, in the warning tone. */
+     over its icon's bottom right corner, in the warning tone. */
   .marks {
     position: absolute;
     right: 1px;
-    bottom: 1px;
+    bottom: 8px;
     display: inline-flex;
     gap: 1px;
     padding: 1px;

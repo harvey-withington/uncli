@@ -185,6 +185,7 @@
     color: var(--text-faint);
   }
   .entries {
+    container-type: inline-size;
     display: flex;
     flex-direction: column;
     gap: 2px;
@@ -234,6 +235,31 @@
   .label-edit {
     flex: 1;
     min-width: 0;
+  }
+  /* Too narrow for one line (a phone): the name gets the first, in full,
+     and what's done with it the second. */
+  @container (max-width: 480px) {
+    .entries li {
+      display: grid;
+      grid-template-columns: auto auto 1fr auto;
+      padding-block: var(--space-2);
+    }
+    .what {
+      grid-column: 1 / 4;
+      flex-wrap: wrap;
+    }
+    .what code,
+    .what .label {
+      max-width: 100%;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+    .label-edit {
+      grid-column: 1 / -1;
+    }
+    .entries li > :last-child {
+      grid-column: 4;
+    }
   }
   .small {
     height: 28px;
