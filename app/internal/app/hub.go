@@ -172,8 +172,10 @@ func (s *Service) InstallHubPlugin(id string) ([]Provider, error) {
 	return s.ReloadPlugins(), nil
 }
 
-// RemovePlugin disables a plugin and deletes its folder. Its downloaded
-// CLI stays in the cache, and its sessions keep their pages.
+// RemovePlugin uninstalls a plugin: it's disabled, and its folder and the
+// CLI it downloaded are deleted. Its sessions keep their pages and an answer
+// in progress is left to finish; what the CLI keeps for itself (its sign-in)
+// stays, for installing it again.
 func (s *Service) RemovePlugin(id string) ([]Provider, error) {
 	p, ok := s.plugin(id)
 	if !ok || !validPluginID(id) {
@@ -182,10 +184,39 @@ func (s *Service) RemovePlugin(id string) ([]Provider, error) {
 	if err := s.setPluginEnabled(id, ""); err != nil {
 		return nil, err
 	}
+	// A folder that took a built-in's id never ran: that CLI isn't its own.
+	s.provMu.RLock()
+	own := !contains(s.builtinIDs(), id)
+	s.provMu.RUnlock()
+	if own && s.Sessions != nil {
+		s.Sessions.Reconnect(id) // its idle CLIs end, and let go of their files
+	}
 	if err := os.RemoveAll(p.folder); err != nil {
 		return nil, err
 	}
+	if own {
+		removeDownload(filepath.Join(s.Paths.Cache, "cli", id))
+	}
 	return s.ReloadPlugins(), nil
+}
+
+// removeDownload deletes a CLI's download, whole or not at all: moved aside
+// first, which Windows refuses while the CLI runs. One still in use after a
+// moment stays in the cache, where installing the plugin again finds it.
+func removeDownload(dir string) {
+	gone := dir + ".removed"
+	_ = os.RemoveAll(gone) // left by one that couldn't be deleted whole
+	for try := 0; try < 8; try++ {
+		err := os.Rename(dir, gone)
+		if err == nil {
+			_ = os.RemoveAll(gone)
+			return
+		}
+		if os.IsNotExist(err) {
+			return
+		}
+		time.Sleep(250 * time.Millisecond)
+	}
 }
 
 // validPluginID: a folder name in the plugins folder, never a path.

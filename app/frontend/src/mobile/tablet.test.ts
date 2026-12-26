@@ -28,9 +28,8 @@ describe('the phone app on a tablet', () => {
     expect(screen.getByRole('list', { name: 'Sessions' })).toBeInTheDocument()
     await fireEvent.click(screen.getByRole('button', { name: /side panel/i }))
     await waitFor(() => expect(screen.getByRole('tab', { name: /On this page/ })).toBeInTheDocument())
-    // Beside, not over: no dialog, no Close button of its own.
+    // Beside, not over: no dialog.
     expect(screen.queryByRole('dialog', { name: /side panel/i })).toBeNull()
-    expect(document.querySelector('.panel .close')).toBeNull()
   })
 
   // A phone held sideways can be a tablet's width: what's open isn't built
@@ -54,7 +53,7 @@ describe('the phone app on a tablet', () => {
       expect(screen.queryAllByRole('list', { name: 'Sessions' })).toHaveLength(sideways ? 1 : 0)
     }
     // Closed by hand, it stays closed when turned again.
-    await fireEvent.click(document.querySelector('.panel .close')!)
+    await fireEvent.click(screen.getByRole('button', { name: /side panel/i }))
     wide.on = true
     await waitFor(() => expect(screen.getByRole('list', { name: 'Sessions' })).toBeInTheDocument())
     expect(screen.queryByLabelText('theme.wav', { selector: 'audio' })).toBeNull()

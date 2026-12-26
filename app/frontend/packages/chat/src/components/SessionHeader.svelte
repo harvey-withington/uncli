@@ -186,14 +186,14 @@
       {#if options}
         <!-- Open, Options shows every icon the desktop's title line has, each
              with its own warning: the MCP servers (whose dot the Options
-             button carried while closed) and the safe list. -->
+             button carried while closed); the safe list is in the options. -->
         <McpServers {session} />
-        {#if chat.openSettings}
-          {@const open = chat.openSettings}
-          <button class="btn ghost icon touch" onclick={() => open('safe')} aria-label={t('safe.open')} title={t('safe.open')}><Icon name="shield" /></button>
-        {/if}
       {/if}
       <button class="btn ghost icon touch dotted" onclick={() => chat.setOptionsOpen(!options)} aria-expanded={options} aria-label={options ? t('mobile.options') : withMarks(attentionLabel(t('mobile.options')))} title={options ? t('mobile.options') : withMarks(attentionLabel(t('mobile.options')))}><Icon name="sliders-horizontal" />{#if !options && attention}<span class="dot" aria-hidden="true"></span>{/if}{#if !options}{@render markIcons()}{/if}</button>
+      {#if chat.openSettings}
+        {@const open = chat.openSettings}
+        <button class="btn ghost icon touch" onclick={() => open()} aria-label={t('mobile.settings')} title={t('mobile.settings')}><Icon name="settings" /></button>
+      {/if}
       {#if panelTabs}<button class="btn ghost icon touch" onclick={() => chat.togglePanel()} aria-pressed={chat.panelShown} aria-label={panelLabel} title={panelLabel}><Icon name={chat.panelShown ? 'panel-right-close' : 'panel-right-open'} /></button>{/if}
       {@render hostEnd()}
     </header>
@@ -203,6 +203,10 @@
         {@render toolbar()}
         <p class="mode-hint"><Icon name={mode === 'never' ? 'zap' : mode === 'always' ? 'hand' : 'shield'} size={13} />{t(`mode.${mode}.hint`, names)}</p>
         {#if session.unattended}<p class="mode-hint warn"><Icon name="coffee" size={13} />{t('unattended.on', names)}</p>{/if}
+        {#if chat.openSettings}
+          {@const open = chat.openSettings}
+          <p class="chat-actions"><button class="btn ghost small away" onclick={() => open('safe')}><Icon name="shield" size={15} />{t('safe.open')}</button></p>
+        {/if}
         {#if chat.newChat || chat.deleted}
           <p class="chat-actions">{@render chatActions(true)}</p>
         {/if}

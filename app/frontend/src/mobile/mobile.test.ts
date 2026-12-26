@@ -190,6 +190,36 @@ describe('the phone app', () => {
     await waitFor(() => expect(screen.getByRole('list', { name: 'Sessions' })).toBeInTheDocument())
   })
 
+  it('opens Settings from inside a session, and Back closes Settings, not the session', async () => {
+    render(MobileApp, { props: { backend: phoneBackend() } })
+    const list = await screen.findByRole('list', { name: 'Sessions' })
+    await fireEvent.click(within(list).getAllByRole('button', { name: /Fix the flaky parser test/ })[0]!)
+    await screen.findByRole('heading', { name: 'Fix the flaky parser test' })
+    for (const leave of [() => history.back(), (d: HTMLElement) => fireEvent.click(within(d).getByRole('button', { name: 'Close' }))]) {
+      await fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
+      const dialog = await screen.findByRole('dialog', { name: 'Settings' })
+      await waitFor(() => expect(history.state?.edit).toBe(true))
+      await leave(dialog)
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Settings' })).toBeNull())
+      expect(screen.getByRole('heading', { name: 'Fix the flaky parser test' })).toBeInTheDocument()
+      await waitFor(() => expect(history.state?.edit).toBeUndefined())
+    }
+  })
+
+  it('opens and closes the side panel with the one button in the header', async () => {
+    render(MobileApp, { props: { backend: phoneBackend() } })
+    const list = await screen.findByRole('list', { name: 'Sessions' })
+    await fireEvent.click(within(list).getAllByRole('button', { name: /Fix the flaky parser test/ })[0]!)
+    const toggle = await screen.findByRole('button', { name: /side panel/i })
+    await fireEvent.click(toggle)
+    const panel = await screen.findByRole('dialog', { name: /side panel/i })
+    expect(within(panel).queryByRole('button', { name: 'Close' })).toBeNull()
+    expect(panel).not.toContainElement(toggle)
+    expect(toggle).toHaveAttribute('aria-pressed', 'true')
+    await fireEvent.click(toggle)
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: /side panel/i })).toBeNull())
+  })
+
   it('tells the server which session it shows, and none once it leaves or goes to the background', async () => {
     const backend = phoneBackend()
     const focus = vi.spyOn(backend, 'focus')
@@ -296,7 +326,7 @@ describe('the phone app', () => {
     history.replaceState(null, '', '/')
   })
 
-  it('installs, enables and removes a plugin, and changes a CLI\u2019s version (decision 0054)', async () => {
+  it('installs, enables and uninstalls a plugin, and changes a CLI\u2019s version (decision 0054)', async () => {
     history.replaceState(null, '', '/?plugins')
     const backend = phoneBackend()
     const enable = vi.spyOn(backend, 'enablePlugin')
@@ -314,8 +344,8 @@ describe('the phone app', () => {
     await fireEvent.click(codex.getByRole('button', { name: 'Enable Codex' }))
     await fireEvent.click(within(await screen.findByRole('dialog', { name: /Enable Codex/ })).getByRole('button', { name: 'Enable Codex' }))
     await waitFor(() => expect(enable).toHaveBeenCalledWith('codex', 'codex-2'))
-    await fireEvent.click(codex.getByRole('button', { name: 'Remove' }))
-    await fireEvent.click(within(await screen.findByRole('dialog', { name: 'Remove Codex?' })).getByRole('button', { name: 'Remove' }))
+    await fireEvent.click(codex.getByRole('button', { name: 'Uninstall' }))
+    await fireEvent.click(within(await screen.findByRole('dialog', { name: 'Uninstall Codex?' })).getByRole('button', { name: 'Uninstall' }))
     await waitFor(() => expect(screen.queryByRole('region', { name: /^Codex/ })).toBeNull())
 
     const agy = within(screen.getByRole('region', { name: /^Antigravity CLI/ }))

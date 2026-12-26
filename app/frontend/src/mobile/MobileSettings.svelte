@@ -18,6 +18,7 @@
   import ViewsSection from '../components/ViewsSection.svelte'
   import { t } from '@goodegg/uncli-chat/lib/i18n.svelte'
   import { onMount, untrack, type Snippet } from 'svelte'
+  import { hold } from '@goodegg/uncli-chat/lib/backguard'
   import { useShell } from '@goodegg/uncli-chat/lib/shell.svelte'
   import { useApp } from '../lib/context'
   import { loadSettingsTab, nextTab, saveSettingsTab, showSection, tabsFor, type SettingsTab } from '../lib/settings'
@@ -58,6 +59,8 @@
     document.getElementById(`settings-tab-${tab}`)?.scrollIntoView?.({ inline: 'center', block: 'nearest' })
   }
   onMount(showTab)
+  // Back closes Settings, not the session under it (lib/backguard.ts).
+  onMount(() => hold(() => onclose()))
 
   function choose(next: SettingsTab) {
     tab = next

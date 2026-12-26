@@ -13,7 +13,7 @@ async function settingsTab(name: string) {
 describe('The plugin hub', () => {
   afterEach(() => history.replaceState(null, '', '/'))
 
-  it('lists the community plugins with how they were reported, and installs, reports on and removes one', async () => {
+  it('lists the community plugins with how they were reported, and installs, reports on and uninstalls one', async () => {
     history.replaceState(null, '', '/?plugins')
     const backend = mockBackend()
     const refresh = vi.spyOn(backend, 'pluginHub')
@@ -50,14 +50,37 @@ describe('The plugin hub', () => {
     await fireEvent.click(section.getByRole('button', { name: 'Share to the hub' }))
     await waitFor(() => expect(openURL).toHaveBeenCalledWith(expect.stringContaining('template=plugin.yml')))
 
-    // Removed, after asking.
-    await fireEvent.click(section.getByRole('button', { name: 'Remove' }))
-    const confirm = within(await screen.findByRole('dialog', { name: 'Remove Codex?' }))
-    await fireEvent.click(confirm.getByRole('button', { name: 'Remove' }))
+    // Uninstalled, after asking.
+    await fireEvent.click(section.getByRole('button', { name: 'Uninstall' }))
+    const confirm = within(await screen.findByRole('dialog', { name: 'Uninstall Codex?' }))
+    await fireEvent.click(confirm.getByRole('button', { name: 'Uninstall' }))
     await waitFor(() => expect(settings.queryByRole('region', { name: /^Codex/ })).not.toBeInTheDocument())
     await fireEvent.click(settings.getByRole('tab', { name: 'Plugins' }))
     const again = within(settings.getByRole('region', { name: 'Plugin hub' }))
     await waitFor(() => expect(within(again.getByText('Codex').closest('li') as HTMLElement).getByRole('button', { name: 'Install' })).toBeInTheDocument())
+  })
+
+  it('uninstalls a plugin from the hub list, and only an installed one', async () => {
+    history.replaceState(null, '', '/?plugins')
+    const backend = mockBackend()
+    const remove = vi.spyOn(backend, 'removePlugin')
+    render(App, { props: { backend } })
+    const settings = await settingsTab('Plugins')
+    const hub = within(settings.getByRole('region', { name: 'Plugin hub' }))
+    const row = (name: string) => within(hub.getByText(name).closest('li') as HTMLElement)
+    await hub.findByText('Codex')
+    expect(row('Codex').queryByRole('button', { name: 'Uninstall' })).toBeNull()
+
+    // Asked first: Cancel leaves it.
+    await fireEvent.click(row('Grok Build').getByRole('button', { name: 'Uninstall' }))
+    await fireEvent.click(within(await screen.findByRole('dialog', { name: 'Uninstall Grok Build?' })).getByRole('button', { name: 'Cancel' }))
+    expect(remove).not.toHaveBeenCalled()
+    await fireEvent.click(row('Grok Build').getByRole('button', { name: 'Uninstall' }))
+    await fireEvent.click(within(await screen.findByRole('dialog', { name: 'Uninstall Grok Build?' })).getByRole('button', { name: 'Uninstall' }))
+    expect(await screen.findByText('Grok Build uninstalled')).toBeInTheDocument()
+    expect(remove).toHaveBeenCalledWith('grok')
+    await waitFor(() => expect(row('Grok Build').getByRole('button', { name: 'Install' })).toBeInTheDocument())
+    expect(row('Grok Build').queryByRole('button', { name: 'Uninstall' })).toBeNull()
   })
 
   it('offers a plugin its update in its own section', async () => {
@@ -74,12 +97,12 @@ describe('The plugin hub', () => {
     expect(await grok.findByRole('button', { name: 'Enable Grok Build' })).toBeInTheDocument()
   })
 
-  it('offers only removing a plugin that can\'t be used', async () => {
+  it('offers only uninstalling a plugin that can\'t be used', async () => {
     history.replaceState(null, '', '/?plugins')
     render(App, { props: { backend: mockBackend() } })
     const settings = await settingsTab('AI Providers')
     const broken = within(settings.getByRole('region', { name: /half-done/ }))
-    expect(broken.getByRole('button', { name: 'Remove' })).toBeInTheDocument()
+    expect(broken.getByRole('button', { name: 'Uninstall' })).toBeInTheDocument()
     expect(broken.queryByRole('button', { name: 'It works' })).not.toBeInTheDocument()
   })
 })

@@ -25,6 +25,7 @@
   // cards over the end of it, and the composer. The toolbar (model,
   // modifiers, prompt level, Unattended) folds away under Options; the
   // side panel (outline, artifacts, a watched file) opens over the page,
+  // under the header, whose side panel button closes it again as it opened,
   // or when wide (a tablet, wide.svelte.ts) beside it, as wide as it's
   // dragged. It's also an embedded chat's compact layout (Chat.svelte),
   // which says how wide it is and has no Back.
@@ -85,13 +86,12 @@
   }
 </script>
 
-<section class="session" class:wide={isWide} class:embedded={app.embedded} bind:this={pane}>
+<section class="session" class:wide={isWide} bind:this={pane}>
   <FileDrop {pane} />
   <SessionHeader {session} compact {onback} />
 
-  <!-- Everything under the header. On a phone it makes no box of its own
-       (display: contents); on a tablet it leaves room for the side panel;
-       embedded, the side panel covers it and not the header. -->
+  <!-- Everything under the header. The side panel covers it, not the
+       header; on a tablet it leaves room for the side panel instead. -->
   <div class="body" class:with-panel={isWide && app.panelShown && app.tabsFor(session.id).length > 0} style:--panel-w="min({app.outline.width}px, 45%)">
   <div class="scroll" bind:this={scroller} part="page" use:swipe={swiped}>
     <div class="content" bind:this={content}>
@@ -134,7 +134,6 @@
 
   {#if app.panelShown && app.tabsFor(session.id).length > 0}
     <div class="panel" role={isWide ? undefined : 'dialog'} aria-label={isWide ? undefined : t('outline.toggle')}>
-      {#if !isWide && !app.embedded}<button class="btn ghost icon touch close" onclick={() => app.togglePanel()} aria-label={t('common.close')}><Icon name="x" /></button>{/if}
       <SidePanel sessionId={session.id} page={page ?? null} {scroller} />
     </div>
   {/if}
@@ -149,11 +148,6 @@
     height: 100%;
     min-height: 0;
     background: var(--bg);
-  }
-  .touch {
-    width: 44px;
-    height: 44px;
-    flex: none;
   }
   /* No padding: the question bar sticks at the very top, under the header,
      with nothing showing above or beside it. */
@@ -248,34 +242,18 @@
     flex-direction: column;
     background: var(--surface);
   }
-  .panel .close {
-    align-self: flex-end;
-  }
-  /* A phone: the body is no box, so its parts sit in the session's column
-     as they always have, and the side panel covers the whole screen. */
+  /* The side panel covers only this, the column under the header, which
+     keeps the button that closes it. */
   .body {
-    display: contents;
-  }
-  /* Embedded: the side panel covers only what's under the header, which
-     keeps its side panel button to close it (and the corner a host may keep
-     for its own close button free of a second one). */
-  .embedded .body {
     position: relative;
     flex: 1;
     min-height: 0;
     display: flex;
     flex-direction: column;
   }
-  /* A tablet: the body is the column under the header, the side panel sits
-     at its right as wide as it's dragged, and the message box and approval
-     cards line up with the answer column, as on the desktop. */
-  .wide .body {
-    position: relative;
-    flex: 1;
-    min-height: 0;
-    display: flex;
-    flex-direction: column;
-  }
+  /* A tablet: the side panel sits at the body's right as wide as it's
+     dragged, and the message box and approval cards line up with the answer
+     column, as on the desktop. */
   .wide .body.with-panel {
     padding-right: var(--panel-w);
   }

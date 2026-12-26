@@ -5,11 +5,13 @@
   import { t } from '@goodegg/uncli-chat/lib/i18n.svelte'
   import { relativeTime } from '@goodegg/uncli-chat/lib/format'
   import Icon from '@goodegg/uncli-chat/components/Icon.svelte'
+  import { uninstallPlugin } from '../lib/uninstall'
   import { useShell } from '@goodegg/uncli-chat/lib/shell.svelte'
 
   // Settings → AI Providers → Plugin hub (decision 0039): the community's
   // provider plugins, with how each has been reported to work as it is now.
-  // Installing one adds it above, disabled until the user enables it.
+  // Installing one adds it to AI Providers, disabled until the user enables
+  // it; an installed one can be uninstalled here too.
   // On a paired phone too (decision 0054).
   const app = useApp()
   const shell = useShell()
@@ -113,6 +115,9 @@
                   {#if installing === p.id}<Icon name="loader" spin size={13} />{:else}<Icon name="download" size={13} />{/if}{t(p.installed ? 'hub.update' : 'hub.install')}
                 </button>
               {/if}
+              {#if p.installed}
+                <button class="btn small danger" onclick={() => uninstallPlugin(app, shell, p.id, p.name)} disabled={!!installing}><Icon name="trash" size={13} />{t('plugin.uninstall')}</button>
+              {/if}
             </div>
           </li>
         {/each}
@@ -156,8 +161,10 @@
     border: 1px solid var(--border);
     border-radius: var(--radius);
   }
+  /* Narrow (a phone), what can be done goes under the plugin. */
   li {
     display: flex;
+    flex-wrap: wrap;
     gap: var(--space-3);
     align-items: center;
     padding: var(--space-3);
@@ -166,7 +173,7 @@
     border-top: 1px solid var(--border);
   }
   .main {
-    flex: 1;
+    flex: 1 1 260px;
     min-width: 0;
   }
   .name {
@@ -215,6 +222,9 @@
   .act {
     display: flex;
     flex: none;
+    flex-wrap: wrap;
+    max-width: 100%;
+    margin-left: auto;
     align-items: center;
     gap: var(--space-2);
   }

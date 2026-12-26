@@ -235,6 +235,11 @@ export class AppStore extends ChatStore {
     await this.loadHub(false)
   }
 
+  async uninstallPlugin(id: string) {
+    await this.setProviders(await this.backend.removePlugin(id))
+    await this.loadHub(false)
+  }
+
   loadContainers() {
     return this.client.loadContainers()
   }

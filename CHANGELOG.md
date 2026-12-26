@@ -4,6 +4,12 @@ What changed in each release of UNCLI, newest first. The release workflow
 publishes a version's section as its release notes, so each heading is
 `## <version>` exactly as tagged, without the v.
 
+## Unreleased
+
+- **Uninstall a plugin where you installed it.** Settings → Plugins has an Uninstall button on each installed plugin, on the PC and the phone; before, there was only a faint Remove at the bottom of the plugin's own section. It now deletes the CLI the plugin downloaded too. Its sessions keep their pages, and its sign-in is left as it is.
+- **Settings from anywhere on the phone.** A session's header has a Settings button, so you no longer leave the chat to get there, and Back returns you to it.
+- **One button for the phone's side panel.** The panel opens under the header, so the button that opens it stays in its place and closes it too, as on the desktop.
+
 ## 0.29.0-alpha
 
 The whole of UNCLI on your phone, any CLI in containers, signing in to every CLI from anywhere, and pictures, sound and video in the File tab.

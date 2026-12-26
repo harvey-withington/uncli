@@ -204,7 +204,7 @@ func (c *client) InstallHubPlugin(id string) ([]app.Provider, error) {
 func (c *client) RemovePlugin(id string) ([]app.Provider, error) {
 	name := c.svc.ProviderName(id) // gone once it's removed
 	ps, err := c.API.RemovePlugin(id)
-	c.said(id, "removed the "+name+" plugin", err)
+	c.said(id, "uninstalled the "+name+" plugin", err)
 	return ps, err
 }
 

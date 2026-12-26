@@ -141,7 +141,13 @@ func TestPluginHub(t *testing.T) {
 		t.Errorf("report = %s, %v", report, err)
 	}
 
-	// Removed: gone at once; its session keeps its pages and can't go on.
+	// Removed: gone at once, the CLI it downloaded too, and no other's; its
+	// session keeps its pages and can't go on.
+	clis := filepath.Join(svc.Paths.Cache, "cli")
+	for _, id := range []string{"grok", "claude"} {
+		_ = os.MkdirAll(filepath.Join(clis, id, "1.0.0"), 0o755)
+		_ = os.WriteFile(filepath.Join(clis, id, "1.0.0", "cli.exe"), []byte("x"), 0o755)
+	}
 	if _, err := svc.RemovePlugin("grok"); err != nil {
 		t.Fatal(err)
 	}
@@ -150,6 +156,19 @@ func TestPluginHub(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(svc.pluginsDir(), "grok")); !os.IsNotExist(err) {
 		t.Error("its folder is still there")
+	}
+	if left, _ := filepath.Glob(filepath.Join(clis, "*")); len(left) != 1 || filepath.Base(left[0]) != "claude" {
+		t.Errorf("downloads left: %v", left)
+	}
+	// A folder that took a built-in's id goes without that CLI's download.
+	_ = os.MkdirAll(filepath.Join(svc.pluginsDir(), "claude"), 0o755)
+	_ = os.WriteFile(filepath.Join(svc.pluginsDir(), "claude", manifest.File), grok, 0o644)
+	svc.ReloadPlugins()
+	if _, err := svc.RemovePlugin("claude"); err != nil {
+		t.Error(err)
+	}
+	if _, err := os.Stat(filepath.Join(clis, "claude", "1.0.0", "cli.exe")); err != nil {
+		t.Error("the built-in's download went with it")
 	}
 	if _, err := svc.Sessions.View(v.ID); err != nil {
 		t.Error(err)

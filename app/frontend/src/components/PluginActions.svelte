@@ -5,12 +5,13 @@
   import { t } from '@goodegg/uncli-chat/lib/i18n.svelte'
   import { namesOf } from '@goodegg/uncli-chat/lib/api'
   import Icon from '@goodegg/uncli-chat/components/Icon.svelte'
+  import { uninstallPlugin } from '../lib/uninstall'
   import { useShell } from '@goodegg/uncli-chat/lib/shell.svelte'
 
   // A plugin's place in the hub (decision 0039), under its section in
   // Settings → AI Providers: update it when the hub has a newer one, share
   // it, say how it went (each opens the hub's form on GitHub, filled in),
-  // or remove it. A plugin that can't be used can only be updated or removed.
+  // or uninstall it. One that can't be used can only be updated or uninstalled.
   interface Props {
     provider: Provider
   }
@@ -61,16 +62,6 @@
       shell.toast(String(e), 'error')
     }
   }
-
-  async function remove() {
-    const ok = await shell.confirm({ title: t('plugin.removeTitle', names), message: t('plugin.removeMessage', names), confirmLabel: t('plugin.remove'), danger: true })
-    if (!ok) return
-    try {
-      await app.setProviders(await app.backend.removePlugin(provider.id))
-    } catch (e) {
-      shell.toast(String(e), 'error')
-    }
-  }
 </script>
 
 <div class="part">
@@ -87,7 +78,7 @@
       <button class="btn small" onclick={() => open('broken')} disabled={!forms.broken}><Icon name="thumbs-down" size={13} />{t('plugin.doesntWork')}</button>
       <button class="btn small" onclick={() => open('share')} disabled={!forms.share} title={t('plugin.shareHint')}><Icon name="share-2" size={13} />{t('plugin.share')}</button>
     {/if}
-    <button class="btn small ghost danger" onclick={remove}><Icon name="trash" size={13} />{t('plugin.remove')}</button>
+    <button class="btn small danger" onclick={() => uninstallPlugin(app, shell, provider.id, names.cli)}><Icon name="trash" size={13} />{t('plugin.uninstall')}</button>
   </div>
 </div>
 
