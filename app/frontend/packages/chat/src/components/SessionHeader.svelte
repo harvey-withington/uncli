@@ -10,6 +10,7 @@
   import { tintStyle } from '../lib/tint'
   import ActivityBadge from './ActivityBadge.svelte'
   import BackgroundBadge from './BackgroundBadge.svelte'
+  import FolderPath from './FolderPath.svelte'
   import GitBranch from './GitBranch.svelte'
   import Icon from './Icon.svelte'
   import McpServers from './McpServers.svelte'
@@ -50,6 +51,7 @@
   // A session in a git worktree UNCLI made says which repository it's of.
   const tree = $derived(session.worktree ? ` · ${t('session.worktreeOf', { repo: session.worktree.repo })}` : '')
   const more = $derived(folders.length ? ` · ${t(folders.length === 1 ? 'session.moreFolder' : 'session.moreFolders', { n: folders.length })}` : '')
+  const after = $derived(tree + place + more)
   const paths = $derived([session.workdir, ...folders.map(f => `${f.path} (${t(f.access === 'rw' ? 'folders.readWrite' : 'folders.readOnly')})`)].join('\n'))
   // The session's error, unless its last page says it already: a failed
   // sign-in shows there with Sign in again, so it isn't said twice.
@@ -231,7 +233,7 @@
       <MessageStamp at={session.lastMessageAt} />
       {#if chat.headerCompact}
         <!-- Collapsed: the folder follows the title on its line. -->
-        <span class="path" title={paths}>{profile?.label} · {session.workdir}{tree}{place}{more}</span>
+        <FolderPath {session} before={profile?.label ?? ''} {after} title={paths} inline />
         <GitBranch git={session.git} />
         <SharesNote {session} compact />
       {/if}
@@ -270,7 +272,7 @@
     </div>
     {#if !chat.headerCompact}
       <div class="where">
-        <span class="workdir" title={paths}>{profile?.label} · {session.workdir}{tree}{place}{more}</span>
+        <FolderPath {session} before={profile?.label ?? ''} {after} title={paths} />
         <GitBranch git={session.git} />
         <SharesNote {session} />
       </div>
@@ -339,17 +341,6 @@
     font-size: var(--text-lg);
     letter-spacing: -0.01em;
   }
-  /* Collapsed: the folder takes the room between the title and the
-     controls, cut short (from the end) before anything else gives way. */
-  .path {
-    flex: 0 1 auto;
-    min-width: 0;
-    font-size: var(--text-xs);
-    color: var(--text-faint);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
   .collapsed {
     padding-top: var(--space-3);
   }
@@ -372,15 +363,6 @@
     min-width: 0;
     margin: -4px 0 2px 38px;
     font-size: var(--text-xs);
-  }
-  .workdir {
-    display: block;
-    min-width: 0;
-    font-size: var(--text-xs);
-    color: var(--text-faint);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
   }
   .notes {
     display: flex;

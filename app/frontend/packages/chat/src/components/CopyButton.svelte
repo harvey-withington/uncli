@@ -9,9 +9,10 @@
   interface Props {
     text: string
     label?: string
+    bare?: boolean // no box, and smaller: within a line of small text
   }
 
-  let { text, label }: Props = $props()
+  let { text, label, bare = false }: Props = $props()
   const chat = useChat()
   let copied = $state(false)
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -29,8 +30,8 @@
   }
 </script>
 
-<button class="copy btn small icon ghost" class:copied onclick={copy} aria-label={label ?? t('copy.copy')} title={copied ? t('copy.copied') : (label ?? t('copy.copy'))}>
-  <Icon name={copied ? 'check' : 'copy'} size={14} />
+<button class="copy btn small icon ghost" class:copied class:bare onclick={copy} aria-label={label ?? t('copy.copy')} title={copied ? t('copy.copied') : (label ?? t('copy.copy'))}>
+  <Icon name={copied ? 'check' : 'copy'} size={bare ? 12 : 14} />
 </button>
 
 <style>
@@ -38,6 +39,19 @@
     background: var(--surface);
     border-color: var(--border);
     box-shadow: var(--shadow-sm);
+  }
+  .bare {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    border-color: transparent;
+    background: none;
+    box-shadow: none;
+    color: var(--text-faint);
+  }
+  .bare:hover {
+    background: var(--surface-2);
+    color: var(--text);
   }
   .copied {
     color: var(--success);

@@ -3,7 +3,8 @@
   import type { Modifier, SessionView, ToolbarItem } from '../lib/api'
   import { useChat } from '../lib/chatcontext'
   import { t } from '../lib/i18n.svelte'
-  import { atServer, onlyAtServer } from '../lib/remoteonly'
+  import { onlyAtServer } from '../lib/remoteonly'
+  import { canOpenWorkdir, openWorkdir } from '../lib/workdir'
   import { arrange, choicesOf, chosenIn } from '../lib/modifiers'
   import { modelOptions } from '../lib/models'
   import Icon from './Icon.svelte'
@@ -74,9 +75,7 @@
 
   async function native(item: ToolbarItem) {
     if (item.action === 'open_workdir') {
-      // Away from the PC, the folder's files are on the File tab.
-      if (!atServer(chat.backend, session.id)) return chat.chooseFile()
-      return run(() => chat.backend.openFolder(session.workdir))
+      return run(() => openWorkdir(chat, session))
     }
     if (item.action === 'usage') {
       usageOpen = !usageOpen
@@ -126,7 +125,7 @@
         <Icon name={item.icon ?? 'terminal'} size={13} />{item.label}
       </button>
     {:else if item.kind === 'native'}
-      {@const away = item.action === 'open_workdir' && !atServer(chat.backend, session.id) && !chat.hasTab(session.id, 'file')}
+      {@const away = item.action === 'open_workdir' && !canOpenWorkdir(chat, session)}
       <span class="native">
         <!-- Away from the server's screen, with no File tab, it looks disabled but still takes a
              tap, which says why: a phone shows no tooltip. -->

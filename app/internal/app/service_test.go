@@ -81,6 +81,13 @@ func TestParseSections(t *testing.T) {
 	}
 }
 
+func TestOpenFolderGone(t *testing.T) {
+	gone := filepath.Join(t.TempDir(), "gone")
+	if err := OpenFolder(gone); err == nil || !strings.Contains(err.Error(), gone) {
+		t.Errorf("err = %v, want one naming the folder", err)
+	}
+}
+
 func TestQuickTaskProvider(t *testing.T) {
 	dir := t.TempDir()
 	svc, err := New(Paths{Config: filepath.Join(dir, "c"), Cache: filepath.Join(dir, "k"), Scratch: filepath.Join(dir, "s")}, nopEmitter{})

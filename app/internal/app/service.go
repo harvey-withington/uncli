@@ -633,6 +633,10 @@ func (s *Service) DescribeAttachments(paths []string) []attach.Info {
 
 // OpenFolder shows a folder in the OS file manager.
 func OpenFolder(path string) error {
+	// Explorer opens another folder for one that isn't there.
+	if st, err := os.Stat(path); err != nil || !st.IsDir() {
+		return fmt.Errorf("the folder %s isn't there any more", path)
+	}
 	var cmd *exec.Cmd
 	switch runtime.GOOS {
 	case "windows":

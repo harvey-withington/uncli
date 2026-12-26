@@ -73,7 +73,12 @@ $WentBackFile = Join-Path $UpdateDir 'went-back.json'
 
 function Log([string]$msg) {
   $line = '{0}  {1}' -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $msg
-  Add-Content -Path $LogFile -Value $line -Encoding UTF8
+  # Something else may be reading the log (an editor, a virus scanner):
+  # tried again for a moment, then left out. It never stops an update.
+  foreach ($try in 1..10) {
+    try { Add-Content -Path $LogFile -Value $line -Encoding UTF8 -ErrorAction Stop; break }
+    catch { Start-Sleep -Milliseconds 50 }
+  }
   Write-Host $line
 }
 

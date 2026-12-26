@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/svelte'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import App from '../App.svelte'
 import { mockBackend } from '@goodegg/uncli-client/mock'
 import { APP_CONTEXT } from '../lib/context'
@@ -31,6 +31,28 @@ describe('Session header', () => {
     render(App, { props: { backend: mockBackend() } })
     await screen.findByRole('heading', { name: 'Fix the flaky parser test' })
     expect(screen.getByRole('button', { name: /^Show the whole header/ })).toHaveAttribute('aria-expanded', 'false')
+  })
+})
+
+describe("The session's folder", () => {
+  it('opens when clicked and copies, with the header whole or collapsed', async () => {
+    localStorage.clear()
+    const backend = mockBackend()
+    const open = vi.spyOn(backend, 'openFolder')
+    const copy = vi.spyOn(backend, 'copyText').mockResolvedValue()
+    render(App, { props: { backend } })
+    await screen.findByRole('heading', { name: 'Fix the flaky parser test' })
+    const header = within(document.querySelector('header.top') as HTMLElement)
+    for (const collapse of [false, true]) {
+      if (collapse) await fireEvent.click(header.getByRole('button', { name: 'Compact header: two lines' }))
+      open.mockClear()
+      copy.mockClear()
+      await fireEvent.click(header.getByRole('button', { name: 'C:\\Users\\you\\code' }))
+      expect(open).toHaveBeenCalledWith('C:\\Users\\you\\code')
+      await fireEvent.click(header.getByRole('button', { name: "Copy the folder's path" }))
+      expect(copy).toHaveBeenCalledWith('C:\\Users\\you\\code')
+    }
+    localStorage.clear()
   })
 })
 
