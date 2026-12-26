@@ -180,6 +180,7 @@ export function askingReasons(a: Approval): AskingReason[] {
         break
       case 'risky': text = r.note || capital(riskLabel(r.risk)) + '.'; break
       case 'unknown': text = t('asking.unknown'); break
+      case 'unnamed': text = t('asking.unnamed'); break
       case 'always':
         if (!out.some(o => o.text === t('asking.always'))) out.unshift({ parts: [], text: t('asking.always') })
         continue

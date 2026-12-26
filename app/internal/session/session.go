@@ -334,6 +334,7 @@ func (s *Session) launchSpecLocked() (core.LaunchSpec, error) {
 	if s.m.d.HostMCP != nil {
 		h := s.m.d.HostMCP(s.rec.ID)
 		spec.MCPConfig = append(slices.Clone(spec.MCPConfig), h.Config...)
+		spec.MCPTools = h.Tools
 		s.hostMCP = map[string]hostServer{}
 		for _, name := range h.Names {
 			s.hostMCP[name] = hostServer{reconnect: slices.Contains(h.Reconnect, name)}

@@ -125,6 +125,9 @@ const hostRefused = "Refused by the app this chat runs in."
 // one of its own MCP servers when it gives one (Deps.HostTool), else
 // UNCLI's own rules.
 func (s *Session) verdictLocked(p policy, a core.ToolAction) verdict {
+	if a.Unresolved {
+		return s.unnamedVerdict(p, a)
+	}
 	if v, ok := s.replacedVerdict(a); ok {
 		return v
 	}
@@ -132,6 +135,26 @@ func (s *Session) verdictLocked(p policy, a core.ToolAction) verdict {
 		return v
 	}
 	return p.judge(a)
+}
+
+// unnamedVerdict decides on an MCP tool whose name doesn't say for certain
+// whose it is (core.ToolAction.Unresolved). It's refused if any tool it
+// could be would be, and otherwise always asks, whatever the prompt level,
+// the safe list or the host would let run: "This is safe" can't be offered
+// for a tool UNCLI can't name.
+func (s *Session) unnamedVerdict(p policy, a core.ToolAction) verdict {
+	own := p.judge(a)
+	if own.action == actionBlock {
+		return own
+	}
+	for _, name := range a.MayBe {
+		could := a
+		could.Tool, could.Unresolved, could.MayBe = name, false, nil
+		if v := s.verdictLocked(p, could); v.action == actionBlock {
+			return v
+		}
+	}
+	return verdict{action: actionPrompt, class: own.class, why: []store.TraceReason{{By: "unnamed", Fixed: FixedUnnamed}}}
 }
 
 // hostVerdict asks the host about an MCP tool, with the call's arguments;

@@ -233,6 +233,11 @@ type ToolAction struct {
 	Command string          `json:"command,omitempty"` // shell: the command line
 	Path    string          `json:"path,omitempty"`    // read, write, edit: the file
 	Input   json.RawMessage `json:"input,omitempty"`   // as the provider gave it (for showing it, or for a model to read)
+	// Unresolved: the CLI named an MCP tool in a way that doesn't say for
+	// certain whose it is (Tool is its name as given). MayBe are the tools it
+	// could be, as mcp__<server>__<tool>. It never runs without the user.
+	Unresolved bool     `json:"unresolved,omitempty"`
+	MayBe      []string `json:"mayBe,omitempty"`
 }
 
 // Kinds of tool action.
@@ -325,6 +330,12 @@ type Usage struct {
 	OutputTokens int `json:"outputTokens"`
 	CacheRead    int `json:"cacheRead"`
 	CacheWrite   int `json:"cacheWrite"`
+}
+
+// Plus adds two parts of a turn's usage.
+func (u Usage) Plus(o Usage) Usage {
+	return Usage{InputTokens: u.InputTokens + o.InputTokens, OutputTokens: u.OutputTokens + o.OutputTokens,
+		CacheRead: u.CacheRead + o.CacheRead, CacheWrite: u.CacheWrite + o.CacheWrite}
 }
 
 type TurnResult struct {

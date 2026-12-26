@@ -11,6 +11,7 @@ import (
 	"runtime"
 	"strings"
 
+	"github.com/harvey-withington/uncli/app/internal/adapter/mcpconfig"
 	"github.com/harvey-withington/uncli/app/internal/attach"
 	"github.com/harvey-withington/uncli/app/internal/core"
 	"github.com/harvey-withington/uncli/app/internal/hook"
@@ -301,7 +302,15 @@ func (a *Adapter) NewDriver(spec core.LaunchSpec) core.Driver {
 	if !a.ACP() {
 		return nil
 	}
-	return newACP(a, spec)
+	servers, _ := mcpconfig.Load(spec.MCPConfig, spec.Workdir)
+	return newACP(a, spec, sortedKeys(servers))
+}
+
+// NewDriverFor is NewDriver for a CLI that gets its MCP servers another way
+// than LaunchSpec.MCPConfig: servers are the names of those it has.
+func (a *Adapter) NewDriverFor(spec core.LaunchSpec, servers []string) core.Driver {
+	spec.MCPConfig = nil
+	return newACP(a, spec, servers)
 }
 
 // ParseModels reads the models, one a line: an id and maybe a name.

@@ -97,12 +97,14 @@ tools:
     update_steps: internal
   command: [CommandLine]
   path: [AbsolutePath, TargetFile, File, FilePath, Path, DirectoryPath, SearchPath, SearchDirectory]
-  mcp: {server: [ServerName, Server], tool: [ToolName, Tool, Name], args: [Arguments]}
+  mcp: {server: [ServerName, Server], tool: [ToolName, Tool, Name], args: [Arguments], eager: {prefix: mcp_, drop: [toolSummary], title: "MCP Tool {tool}"}}
   summary: [toolSummary, CommandLine, AbsolutePath, TargetFile, Path, Url, query]
   touched: {write_file: write, replace_file_content: edit, multi_replace_file_content: edit, edit_file: edit}
 
 # Each turn's usage comes in its prompt's result.
 acp:
+  # A refusal carries no reason, and the turn ends there with no reply (1.6.4).
+  tellRefusals: true
   usage:
     input: usage.inputTokens
     output: usage.outputTokens

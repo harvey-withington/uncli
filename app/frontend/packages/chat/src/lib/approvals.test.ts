@@ -88,6 +88,14 @@ describe('the safe list in plain words', () => {
     expect(fixedReason(a)).toMatch(/^It runs code it was handed/)
     expect(fixedReason(approval('Bash', { command: 'ls' }))).toBeUndefined()
   })
+
+  it("says when it can't tell whose tool it is", () => {
+    const why: TraceReason[] = [{ by: 'unnamed', fixed: 'unnamed' }]
+    const a = { ...approval('mcp_board_two_add_item', { text: 'milk' }), why }
+    expect(askingReasons(a)).toEqual([{ parts: [], text: "UNCLI can't tell for certain which MCP server's tool this is." }])
+    expect(fixedReason(a)).toMatch(/can't be marked safe/)
+    expect(reasonLabel(why[0]!)).toMatch(/which MCP server's tool/)
+  })
 })
 
 describe('why a tool use ran', () => {

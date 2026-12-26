@@ -62,29 +62,30 @@ type Command struct {
 
 // LaunchSpec: everything resolved from profile + model + system-scope modifiers.
 type LaunchSpec struct {
-	SessionID       string            // provider session id chosen by UNCLI for a new conversation
-	Session         string            // UNCLI's own session id, new or resumed: for what a CLI keeps per session on disk
-	ResumeID        string            // provider session id to resume; empty = new
-	Model           string            //
-	Effort          string            // low | medium | high | xhigh | max; empty = CLI default
-	Workdir         string            //
-	SystemPrompt    string            // replace (chat profile)
-	AppendPrompt    string            // append (code, co-work)
-	Tools           []string          // tools that exist at all; empty = CLI default set
-	AllowedTools    []string          // tools pre-approved without a prompt
-	DisallowedTools []string          //
-	PermissionMode  string            // default | acceptEdits | dontAsk | plan; never bypass
-	Approvals       bool              // phase 2: route prompts to UNCLI; false = deny automatically
-	Isolated        bool              // ignore user settings, MCP servers and skills (chat)
-	MCPConfig       []string          // MCP server config files to load, besides the user's own
-	HideMCP         []string          // the user's own MCP servers to leave out, by name: a host's server replaces them (decision 0047)
-	MCPTokens       map[string]string // MCPOwnAuth: access tokens UNCLI signed in with, by server address, for servers that bring none of their own (decision 0048)
-	ShareMCP        bool              // with Isolated: the user's own MCP servers all the same
-	ShareConnectors bool              // with Isolated: the account's connectors all the same
-	ShareSkills     bool              // with Isolated: the user's own skills all the same
-	PromptCache     string            // how long the conversation stays cached: "" = provider default, "5m" or "1h"
-	MCPApps         bool              // with Capabilities.MCPApps: offer MCP servers that UNCLI shows their views (decision 0044)
-	Env             map[string]string //
+	SessionID       string              // provider session id chosen by UNCLI for a new conversation
+	Session         string              // UNCLI's own session id, new or resumed: for what a CLI keeps per session on disk
+	ResumeID        string              // provider session id to resume; empty = new
+	Model           string              //
+	Effort          string              // low | medium | high | xhigh | max; empty = CLI default
+	Workdir         string              //
+	SystemPrompt    string              // replace (chat profile)
+	AppendPrompt    string              // append (code, co-work)
+	Tools           []string            // tools that exist at all; empty = CLI default set
+	AllowedTools    []string            // tools pre-approved without a prompt
+	DisallowedTools []string            //
+	PermissionMode  string              // default | acceptEdits | dontAsk | plan; never bypass
+	Approvals       bool                // phase 2: route prompts to UNCLI; false = deny automatically
+	Isolated        bool                // ignore user settings, MCP servers and skills (chat)
+	MCPConfig       []string            // MCP server config files to load, besides the user's own
+	HideMCP         []string            // the user's own MCP servers to leave out, by name: a host's server replaces them (decision 0047)
+	MCPTools        map[string][]string // the tools of the servers whose tools are known (a host's), by server name: tells apart servers with similar names
+	MCPTokens       map[string]string   // MCPOwnAuth: access tokens UNCLI signed in with, by server address, for servers that bring none of their own (decision 0048)
+	ShareMCP        bool                // with Isolated: the user's own MCP servers all the same
+	ShareConnectors bool                // with Isolated: the account's connectors all the same
+	ShareSkills     bool                // with Isolated: the user's own skills all the same
+	PromptCache     string              // how long the conversation stays cached: "" = provider default, "5m" or "1h"
+	MCPApps         bool                // with Capabilities.MCPApps: offer MCP servers that UNCLI shows their views (decision 0044)
+	Env             map[string]string   //
 }
 
 type UserTurn struct {

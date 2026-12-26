@@ -28,6 +28,7 @@ const (
 	FixedInline  = "inline"  // code on the command line (node -e, python -c, iex)
 	FixedComplex = "complex" // substitutions, braces, file redirects
 	FixedContext = "context" // unsafe because of where it works, not what it is
+	FixedUnnamed = "unnamed" // an MCP tool that can't be told for certain (unnamedVerdict)
 )
 
 // classOf is a command part's class, and why it can't be learned (empty if

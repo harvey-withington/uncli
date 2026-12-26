@@ -505,3 +505,119 @@ func TestHostMCPServersReachAntigravity(t *testing.T) {
 	}
 	t.Logf("refused; the answer: %q", answer)
 }
+
+// The Antigravity CLI names a host's tool two ways: through call_mcp_tool,
+// or, when it can't write its tool files, up front as mcp_<server>_<tool>.
+// Either way the host's policy decides, with a server of a similar name
+// beside it, and a refused call's reason reaches the model, whose turn would
+// otherwise end with no reply (decision 0050). Against the real CLI, three
+// short turns for each.
+func TestAntigravityToolNamesAndRefusals(t *testing.T) {
+	def, err := app.DefaultPaths()
+	if err != nil {
+		t.Fatal(err)
+	}
+	bin := filepath.Join(def.Cache, "cli", "antigravity", antigravity.PinnedVersion, "agy.exe")
+	if _, err := os.Stat(bin); err != nil {
+		t.Skip("no downloaded Antigravity CLI " + antigravity.PinnedVersion + " in the app's cache")
+	}
+	t.Setenv("UNCLI_AGY_BIN", bin)
+	for name, eager := range map[string]bool{"through-one-tool": false, "up-front": true} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			dir := t.TempDir()
+			if eager { // a file where the CLI keeps its tool files: it can't write them
+				state := filepath.Join(dir, "agy", "antigravity-cli")
+				if err := os.MkdirAll(state, 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(filepath.Join(state, "mcp"), nil, 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			b, two := &board{}, &board{}
+			srv, srvTwo := httptest.NewServer(b), httptest.NewServer(two)
+			defer srv.Close()
+			defer srvTwo.Close()
+			var mu sync.Mutex
+			var calls []string
+			decision := HostDecision{}
+			c, err := Start(Options{DataDir: dir, Hooks: true,
+				MCPServers: func(string) map[string]MCPServer {
+					tools := []string{"card_title", "set_card_title"}
+					return map[string]MCPServer{"board": {URL: srv.URL, Tools: tools}, "board_two": {URL: srvTwo.URL, Tools: tools}}
+				},
+				HostToolPolicy: func(c HostToolCall) HostDecision {
+					mu.Lock()
+					defer mu.Unlock()
+					calls = append(calls, c.Server+"/"+c.Tool)
+					return decision
+				},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer c.Close()
+			v, err := c.svc.Sessions.CreateWith(session.NewSession{Profile: "chat", Provider: "antigravity", Model: "gemini-4-hydrogen-low", Shares: []string{}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			// run takes a turn with the host's decision, and answers its cards.
+			run := func(d HostDecision, prompt, answer string) (string, []string, []string) {
+				mu.Lock()
+				decision, calls = d, nil
+				mu.Unlock()
+				if err := c.svc.Sessions.Send(context.Background(), v.ID, prompt); err != nil {
+					t.Fatal(err)
+				}
+				var cards []string
+				for start := time.Now(); ; time.Sleep(200 * time.Millisecond) {
+					if time.Since(start) > 3*time.Minute {
+						t.Fatal("the turn never finished")
+					}
+					cur := c.svc.Sessions.List()[0]
+					for _, a := range cur.Approvals {
+						cards = append(cards, a.Tool)
+						_ = c.svc.Sessions.Answer(v.ID, a.RequestID, answer, "")
+					}
+					if !cur.Busy && len(cur.Approvals) == 0 && time.Since(start) > 2*time.Second {
+						break
+					}
+				}
+				pages, _ := c.svc.Sessions.Pages(v.ID)
+				p := pages[len(pages)-1]
+				var names []string
+				for _, it := range p.Trace {
+					names = append(names, it.Name+": "+it.Summary)
+				}
+				mu.Lock()
+				defer mu.Unlock()
+				t.Logf("host asked %v, cards %v, trace %q\nanswer: %s", calls, cards, names, p.AnswerMD)
+				if p.Error != "" || strings.TrimSpace(p.AnswerMD) == "" {
+					t.Errorf("page %s, error %q, answer %q", p.Status, p.Error, p.AnswerMD)
+				}
+				if flat := strings.Contains(strings.Join(names, " "), "mcp__board"); flat != eager {
+					t.Errorf("the tools were loaded the other way: %q", names)
+				}
+				return p.AnswerMD, slices.Clone(calls), cards
+			}
+
+			answer, asked, cards := run(HostDecision{Decision: PolicyAllow}, "Use the board_two MCP server's card_title tool to look up card 42, then reply with just its title.", session.Deny)
+			if !strings.Contains(strings.ToLower(answer), "lisbon banjo parade") || !slices.Contains(asked, "board_two/card_title") || len(cards) != 0 || len(two.asked) == 0 {
+				t.Errorf("allowed: %q, host asked %v, cards %v", answer, asked, cards)
+			}
+			rename := "Use the board MCP server's set_card_title tool to rename card 42 to \"Melbourne in December\"."
+			answer, asked, cards = run(HostDecision{Decision: PolicyDeny, Reason: "The board is frozen for the quarterly audit."}, rename, session.Allow)
+			if !strings.Contains(strings.ToLower(answer), "audit") || !slices.Contains(asked, "board/set_card_title") || len(cards) != 0 {
+				t.Errorf("refused by the host: %q, host asked %v, cards %v", answer, asked, cards)
+			}
+			answer, _, cards = run(HostDecision{Decision: PolicyAsk}, "The audit is over, so try once more: "+rename, session.Deny)
+			if len(cards) == 0 || cards[0] != "mcp__board__set_card_title" {
+				t.Errorf("asked: %q, cards %v", answer, cards)
+			}
+			if len(b.renamed)+len(two.renamed) != 0 {
+				t.Errorf("a refused call ran: %v %v", b.renamed, two.renamed)
+			}
+		})
+	}
+}

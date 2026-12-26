@@ -256,6 +256,25 @@ tools:
   touched: {write_to_file: write}   # files the page lists as changed
 ```
 
+An ACP agent that calls MCP tools through one tool of its own may also load
+them up front, each under one flat name, `<prefix><server>_<tool>`. Say so
+with `mcp.eager`, and both are the same tool to the safe list, a host's
+policy and the card:
+
+```yaml
+  mcp:
+    server: [ServerName]
+    tool: [ToolName]
+    args: [Arguments]
+    eager:
+      prefix: mcp_
+      drop: [toolSummary]        # arguments the CLI adds to the tool's own
+      title: "MCP Tool {tool}"   # the call's title, as the CLI writes it otherwise
+```
+
+The name is matched against the session's own servers, never split at its
+underscores. One that fits none of them, or several, always asks.
+
 ### approvals
 
 Without `approvals`, the CLI keeps its own permission checks, and in
@@ -357,6 +376,9 @@ acp:
   # field for them; without one they go with the first message;
   # the Antigravity CLI's is _meta.antigravity.systemPrompt.append
   instructions: _meta.myagent.instructions
+  # set it if the agent isn't told why a call was refused and ends its turn
+  # there with no reply: UNCLI then goes on with the turn, giving the reasons
+  tellRefusals: true
 ```
 
 ### container

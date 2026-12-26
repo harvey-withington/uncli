@@ -256,8 +256,20 @@ type ResultRule struct {
 	Denials   string `yaml:"denials"` // a count, or a list whose length is one
 }
 
+// EagerMCP names an MCP tool in one flat name, <prefix><server>_<tool>,
+// which UNCLI matches against the session's own servers (eager.go).
+type EagerMCP struct {
+	Prefix string   `yaml:"prefix"`
+	Drop   []string `yaml:"drop"`  // arguments the CLI adds to the tool's own
+	Title  string   `yaml:"title"` // what the call is titled, as the CLI titles it otherwise ({tool})
+}
+
 // ACPExtras are an ACP agent's own additions UNCLI reads.
 type ACPExtras struct {
+	// TellRefusals: the agent isn't told why a call was refused and ends its
+	// turn there, so a turn that ends with no reply after a refusal goes on
+	// with a note of the reasons (refusals.go).
+	TellRefusals bool `yaml:"tellRefusals"`
 	// Usage: where a prompt's result has the turn's tokens and cost (paths
 	// into the result); CostScale turns the cost into US dollars.
 	Usage struct {
@@ -289,6 +301,9 @@ type Tools struct {
 		Server Paths `yaml:"server"`
 		Tool   Paths `yaml:"tool"`
 		Args   Paths `yaml:"args"` // the tool's own arguments, when the call wraps them
+		// Eager is how the CLI names MCP tools it loads up front, when it
+		// otherwise calls them through one tool of its own: ACP only.
+		Eager EagerMCP `yaml:"eager"`
 	} `yaml:"mcp"`
 	Summary Paths             `yaml:"summary"` // arguments to say in one line what a call does
 	Touched map[string]string `yaml:"touched"` // tool → write | edit, for the files a page lists

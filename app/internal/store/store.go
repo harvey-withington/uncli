@@ -401,7 +401,8 @@ type TraceReason struct {
 	// quick-task model judged it safe), listed (the user's safe list),
 	// builtin (the session type's list), never (Run without prompting).
 	// It prompted: always (Always prompt me), unsafe, unknown (UNCLI can't
-	// tell), judging (the model is checking it), user (a question for the
+	// tell), unnamed (UNCLI can't tell which MCP server's tool it is),
+	// judging (the model is checking it), user (a question for the
 	// user). blocked: the user's safe list blocks it. (Older traces also
 	// hold rule, session, profile, routine, full, deny, readonly, ask…)
 	By    string     `json:"by"`

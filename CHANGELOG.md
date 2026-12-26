@@ -6,6 +6,9 @@ publishes a version's section as its release notes, so each heading is
 
 ## Unreleased
 
+- **An app's own tools are always recognised with the Antigravity CLI.** It sometimes gives a tool a different name, and UNCLI then didn't know whose it was, so the app's rules weren't applied and you could be asked to approve a call the app would have refused. Both names now count as the same tool. One UNCLI can't place for certain always asks you, even when you've chosen never to be prompted.
+- **The Antigravity CLI says why a call was refused.** Its reply could be blank after you or the app refused something. The model is now told the reason and answers.
+- **For apps that embed UNCLI:** `MCPServer.Tools` (optional) lists a server's tools, to tell servers with similar names apart.
 - **Uninstall a plugin where you installed it.** Settings → Plugins has an Uninstall button on each installed plugin, on the PC and the phone; before, there was only a faint Remove at the bottom of the plugin's own section. It now deletes the CLI the plugin downloaded too. Its sessions keep their pages, and its sign-in is left as it is.
 - **Settings from anywhere on the phone.** A session's header has a Settings button, so you no longer leave the chat to get there, and Back returns you to it.
 - **One button for the phone's side panel.** The panel opens under the header, so the button that opens it stays in its place and closes it too, as on the desktop.

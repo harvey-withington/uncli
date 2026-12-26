@@ -12,9 +12,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 
@@ -178,8 +180,8 @@ func (a *Adapter) writeSettings() error {
 // NewDriver speaks ACP with one CLI process. Its MCP servers are in its
 // state folder's config (stateFor), so session/new names none of them.
 func (a *Adapter) NewDriver(spec core.LaunchSpec) core.Driver {
-	spec.MCPConfig = nil
-	return a.acp.NewDriver(spec)
+	servers, _, _ := a.serversFor(spec) // on an error the CLI doesn't start (stateFor)
+	return a.acp.NewDriverFor(spec, slices.Sorted(maps.Keys(servers)))
 }
 
 // AuthStatusCommand lists the models, which needs a signed-in account; the

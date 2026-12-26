@@ -58,6 +58,8 @@ type acp struct {
 	model    string
 	prompts  acpPrompts // what the agent's prompts take besides text
 	models   acpModelSwitch
+	servers  []string // the session's MCP servers, by name
+	refusals refusals
 }
 
 // acpModelSwitch is how the agent's model is changed, from what
@@ -123,6 +125,7 @@ type acpTool struct {
 	input             json.RawMessage
 	locations         []acpLocation
 	done              bool
+	mcp               *eagerTool // an MCP tool called by its flat name
 }
 
 type acpLocation struct {
@@ -142,8 +145,8 @@ type rpc struct {
 	} `json:"error"`
 }
 
-func newACP(a *Adapter, spec core.LaunchSpec) *acp {
-	return &acp{a: a, spec: spec, pending: map[string]string{}, perms: map[string]acpPerm{},
+func newACP(a *Adapter, spec core.LaunchSpec, servers []string) *acp {
+	return &acp{a: a, spec: spec, servers: servers, pending: map[string]string{}, perms: map[string]acpPerm{},
 		denied: map[string]bool{}, tools: map[string]*acpTool{}, model: spec.Model}
 }
 
@@ -216,7 +219,7 @@ func (d *acp) response(m rpc, raw []byte) ([]core.Event, [][]byte) {
 			return append(evs, core.NewEvent(core.EvError, core.ErrorInfo{Message: msg, Fatal: true, Code: authCode}, raw)), nil
 		case "session/prompt":
 			evs := d.flushText()
-			return append(evs, core.NewEvent(core.EvTurnResult, core.TurnResult{IsError: true, ErrorCode: authCode, Text: msg, DurationMS: d.elapsed()}, raw)), nil
+			return append(evs, core.NewEvent(core.EvTurnResult, d.refusals.total(core.TurnResult{IsError: true, ErrorCode: authCode, Text: msg, DurationMS: d.elapsed()}), raw)), nil
 		case "session/set_model", "session/set_config_option":
 			return []core.Event{core.NewEvent(core.EvError, core.ErrorInfo{Message: d.a.M.Name + " didn't switch models: " + msg}, raw)}, nil
 		case "session/set_mode":
@@ -315,7 +318,11 @@ func (d *acp) response(m rpc, raw []byte) ([]core.Event, [][]byte) {
 		default: // max_tokens, max_turn_requests, refusal
 			tr.IsError, tr.ErrorCode, tr.Text = true, stop, "The turn ended: "+strings.ReplaceAll(stop, "_", " ")
 		}
-		return append(evs, core.NewEvent(core.EvTurnResult, tr, raw)), nil
+		if note := d.refusals.next(stop); note != "" {
+			d.refusals.carry(tr)
+			return evs, [][]byte{d.say(note)}
+		}
+		return append(evs, core.NewEvent(core.EvTurnResult, d.refusals.total(tr), raw)), nil
 	}
 	return nil, nil
 }
@@ -428,10 +435,10 @@ func (d *acp) agentRequest(m rpc, raw []byte) ([]core.Event, [][]byte) {
 	// for calling them (Antigravity's call_mcp_tool).
 	act := d.a.acpAction(t)
 	act.Path = d.path(act.Path)
-	return []core.Event{core.NewEvent(core.EvApprovalAsked, core.ApprovalAsked{
+	return []core.Event{core.NewEvent(core.EvApprovalAsked, core.MCPNamed(core.ApprovalAsked{
 		RequestID: req, Tool: act.Tool, Input: t.input, Description: firstLine(t.title), ToolUseID: str(call, "toolCallId"),
 		Action: act,
-	}, raw)}, nil
+	}), raw)}, nil
 }
 
 // tool records what a tool call (or an update of one) says about it.
@@ -468,6 +475,7 @@ func (d *acp) tool(u any) *acpTool {
 			t.locations[i].Path = d.path(t.locations[i].Path)
 		}
 	}
+	d.nameEager(t)
 	return t
 }
 
@@ -533,6 +541,8 @@ func (t *acpTool) summary() string {
 // identity is the tool's name for the safe list: its name, else its kind.
 func (t *acpTool) identity() string {
 	switch {
+	case t.mcp != nil && t.mcp.tool != "":
+		return t.mcp.tool
 	case t.name != "":
 		return t.name
 	case t.kind != "":
@@ -558,6 +568,7 @@ func (d *acp) notification(m rpc, raw []byte) []core.Event {
 	case "agent_message_chunk":
 		if s := str(u, "content.text"); s != "" {
 			d.text.WriteString(s)
+			d.refusals.heard(s)
 			return []core.Event{core.NewEvent(core.EvTextDelta, core.TextDelta{Index: d.block, Text: s}, raw)}
 		}
 		return nil
@@ -686,6 +697,11 @@ func (d *acp) Turn(t core.UserTurn) ([]byte, error) {
 	return d.prompt(t)
 }
 
+// say sends a prompt of UNCLI's own, within the user's turn.
+func (d *acp) say(text string) []byte {
+	return d.request("session/prompt", map[string]any{"sessionId": d.session, "prompt": []any{map[string]string{"type": "text", "text": text}}})
+}
+
 func (d *acp) prompt(t core.UserTurn) ([]byte, error) {
 	msg := t.Text
 	if t.Directives != "" {
@@ -704,6 +720,7 @@ func (d *acp) prompt(t core.UserTurn) ([]byte, error) {
 	}
 	d.promptAt = time.Now()
 	d.block = 0
+	d.refusals = refusals{on: d.a.M.ACP.TellRefusals}
 	return d.request("session/prompt", map[string]any{"sessionId": d.session, "prompt": append(blocks, files...)}), nil
 }
 
@@ -749,6 +766,7 @@ func (d *acp) Control(c core.Control) ([]byte, bool) {
 		delete(d.perms, c.RequestID)
 		if !c.Allow {
 			d.denied[p.toolCall] = true
+			d.refusals.add(d.tools[p.toolCall], c.Message)
 		}
 		outcome := map[string]any{"outcome": "cancelled"}
 		if id := chooseOption(p.options, c.Allow); id != "" {
@@ -765,6 +783,7 @@ func (d *acp) Control(c core.Control) ([]byte, bool) {
 		if d.session == "" {
 			return nil, false
 		}
+		d.refusals.on = false // the user stopped the turn: nothing follows
 		return line(map[string]any{"jsonrpc": "2.0", "method": "session/cancel", "params": map[string]string{"sessionId": d.session}}), true
 	}
 	return nil, false
@@ -798,6 +817,9 @@ var acpKinds = map[string]string{
 // acpAction says what an ACP tool call does, in UNCLI's terms: the
 // manifest's kinds by name first, then ACP's own kind.
 func (a *Adapter) acpAction(t *acpTool) core.ToolAction {
+	if t.mcp != nil {
+		return t.mcp.action(t)
+	}
 	tl := a.M.Tools
 	name := t.identity()
 	act := core.ToolAction{Kind: tl.Kinds[name], Tool: name, Input: t.input}

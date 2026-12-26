@@ -211,13 +211,14 @@ export interface TraceReason {
   by:
     | 'looks' | 'safe' | 'listed' | 'builtin' | 'inside' | 'never' // it ran
     | 'always' | 'unsafe' | 'unknown' | 'judging' | 'user' // it prompted (judging: the model first)
+    | 'unnamed' // it prompted: UNCLI can't tell which MCP server's tool it is
     | 'blocked' // the user's safe list blocks it
     | 'host' // the app UNCLI is embedded in decided, for a tool of its own (note: its reason)
     | 'rule' | 'session' | 'profile' | 'routine' | 'full' | 'deny' | 'readonly' | 'outside' | 'ask' | 'risky' | 'none' | 'complex' // older traces
   entry?: SafeEntry // the safe-list entry that decided it
   allow?: string // the session type's entry that matched, as written
   class?: SafeClass // what "This is safe" or "This should prompt" would remember
-  fixed?: 'inline' | 'complex' | 'context' // why nothing can be remembered for it
+  fixed?: 'inline' | 'complex' | 'context' | 'unnamed' // why nothing can be remembered for it
   rule?: ToolRule // older traces: the rule that matched
   risk?: Risk // how an unsafe part could do harm
   judged?: string // the quick-task model that judged a part UNCLI didn't recognise

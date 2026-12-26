@@ -33,3 +33,19 @@ Fixtures for 1.6.1 are recorded over ACP by `uncli-record -cli antigravity`, fro
 - The Antigravity CLI can follow its latest release again, as long as ACP keeps failing closed: the integration tests (`TestAntigravityFailsClosed`) check that a call waiting on its card doesn't run, nor after UNCLI quits with it unanswered.
 - Tools the ask rules don't cover (`list_dir`, `grep_search`, `search_web`) run without a card. They only read, which "Prompt when unsafe" would run anyway, but "Always prompt me" can't stop them.
 - The CLI's own permission modes (`default`, `accept-edits`, `auto`, `plan`) aren't used beyond plan: UNCLI answers each request itself.
+
+## Amendment (2026-12-26): MCP tools loaded up front, and refusals
+
+Two things found with 1.6.4 in a host app, both reproduced against the real CLI.
+
+**MCP tools have a second name.** When the CLI can't write its tool files (`antigravity-cli/mcp`), it loads every MCP tool up front, and a call arrives as `mcp_<server>_<tool>`, kind `other`, with a `toolSummary` added to the tool's arguments. UNCLI took it for an unknown tool, so a host's policy was never asked. The manifest now describes that form (`tools.mcp.eager`), and the driver gives the call the name, arguments and title of the usual form.
+
+- The name is matched against the servers the session was given, never split at underscores, which both names can contain. A host can list its servers' tools (`MCPServer.Tools`) to tell similar names apart.
+- A name that fits no server, or more than one, is marked unresolved. It's refused if the host or the user's safe list would refuse any tool it could be. Otherwise it always asks, even at the Never level, and "This is safe" isn't offered.
+- When two tools really share one flat name (`board` with `two_add_item`, `board_two` with `add_item`), 1.6.4 fails the turn itself.
+
+**A refusal carries no reason.** ACP's answer to `session/request_permission` is only the chosen option. Reasons put in `outcome`, in `_meta`, in extra fields, in a cancelled outcome and in a JSON-RPC error were all dropped: the model hears "user denied permission", and every refused turn ended there with no text. So the driver (`acp.tellRefusals`, this CLI only) keeps the reasons, and when the agent ends its turn with nothing said since a refusal, it sends one more prompt within the same turn. That prompt says it's from UNCLI and not the user, and gives each refused call with its reason. The reply is the model's own.
+
+- Nothing is sent when the model did reply after the refusal, or when the user stopped the turn.
+- At most three such prompts go in a turn, so a model that keeps trying refused calls can't keep it going. If it still says nothing, the reply is blank as before.
+- It costs one more model request for a turn that would have ended blank. The turn's usage includes it.

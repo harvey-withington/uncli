@@ -214,6 +214,12 @@ type MCPServer struct {
 	// Reconnect lets the user reconnect this server from the MCP list,
 	// the one action a host's server can offer.
 	Reconnect bool
+	// Tools are the names of this server's tools, if you have them to hand.
+	// Optional: a CLI may name a tool mcp_<server>_<tool>, which can fit two
+	// servers with similar names (board and board_two), and the lists tell
+	// them apart. A name that still fits more than one is never run without
+	// the user, and is refused if your policy would refuse either.
+	Tools []string
 }
 
 // UserMCPServer is one of the user's own MCP servers, as their CLI's
@@ -235,6 +241,12 @@ func hostServers(servers map[string]MCPServer) app.HostServers {
 		h.Names = append(h.Names, name)
 		if servers[name].Reconnect {
 			h.Reconnect = append(h.Reconnect, name)
+		}
+		if tools := servers[name].Tools; len(tools) > 0 {
+			if h.Tools == nil {
+				h.Tools = map[string][]string{}
+			}
+			h.Tools[name] = slices.Clone(tools)
 		}
 	}
 	if len(servers) == 0 {

@@ -43,6 +43,7 @@ type HookServer interface {
 type HostServers struct {
 	Config    []string
 	Names     []string
+	Tools     map[string][]string // their tools, for the servers whose host lists them
 	Reconnect []string
 	Replace   func(core.UserMCPServer) (reason string, replaced bool)
 }

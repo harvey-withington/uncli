@@ -503,8 +503,11 @@ func TestHostServersReplace(t *testing.T) {
 	h := hostServers(map[string]MCPServer{
 		"bruv": {URL: "http://127.0.0.1:9870/repos/r1/mcp", ReplacedReason: "Left out: BRUV gives this chat its own board tools",
 			Replaces: func(u UserMCPServer) bool { return u.Transport == "http" && strings.HasSuffix(u.URL, "/repos/r1/mcp") }},
-		"files": {URL: "http://127.0.0.1:9870/files", Reconnect: true},
+		"files": {URL: "http://127.0.0.1:9870/files", Reconnect: true, Tools: []string{"read"}},
 	})
+	if len(h.Tools) != 1 || !slices.Equal(h.Tools["files"], []string{"read"}) {
+		t.Errorf("tools = %v", h.Tools)
+	}
 	if len(h.Config) != 1 || !slices.Equal(h.Names, []string{"bruv", "files"}) || !slices.Equal(h.Reconnect, []string{"files"}) {
 		t.Errorf("servers = %+v", h)
 	}
