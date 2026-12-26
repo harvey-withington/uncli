@@ -2,11 +2,12 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/sve
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import App from '../App.svelte'
 import { mockBackend } from '@goodegg/uncli-client/mock'
+import { openTab } from './settings.testutil'
 
 async function settingsTab(name: string) {
   await fireEvent.click(await screen.findByRole('button', { name: /UNCLI (\d|dev)/ }))
   const settings = within(await screen.findByRole('dialog', { name: 'Settings' }))
-  await fireEvent.click(settings.getByRole('tab', { name }))
+  await openTab(settings.getByRole('tab', { name }))
   return settings
 }
 
@@ -40,7 +41,7 @@ describe('The plugin hub', () => {
     await fireEvent.click(codex.getByRole('button', { name: 'Install' }))
     expect(await screen.findByText(/Codex installed. Enable it under AI Providers/)).toBeInTheDocument()
     await waitFor(() => expect(row('Codex').getByText('Installed')).toBeInTheDocument())
-    await fireEvent.click(settings.getByRole('tab', { name: 'AI Providers' }))
+    await openTab(settings.getByRole('tab', { name: 'AI Providers' }))
     const section = within(await settings.findByRole('region', { name: /^Codex/ }))
     expect(section.getByRole('button', { name: 'Enable Codex' })).toBeInTheDocument()
 
@@ -55,7 +56,7 @@ describe('The plugin hub', () => {
     const confirm = within(await screen.findByRole('dialog', { name: 'Uninstall Codex?' }))
     await fireEvent.click(confirm.getByRole('button', { name: 'Uninstall' }))
     await waitFor(() => expect(settings.queryByRole('region', { name: /^Codex/ })).not.toBeInTheDocument())
-    await fireEvent.click(settings.getByRole('tab', { name: 'Plugins' }))
+    await openTab(settings.getByRole('tab', { name: 'Plugins' }))
     const again = within(settings.getByRole('region', { name: 'Plugin hub' }))
     await waitFor(() => expect(within(again.getByText('Codex').closest('li') as HTMLElement).getByRole('button', { name: 'Install' })).toBeInTheDocument())
   })

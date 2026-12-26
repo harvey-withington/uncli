@@ -22,8 +22,9 @@
   const blocks = $derived(outline.blocks)
   const showingSummary = $derived(outline.showingSummary)
   const entries = $derived(outline.entries)
+  const nameOf = (provider: string, model: string) => modelLabel(chat.modelsFor(provider), model) || t('model.cliDefault', chat.namesFor(provider))
   const quick = $derived(chat.boot?.preferences.quickTaskModel)
-  const quickLabel = $derived(quick ? modelLabel(chat.boot?.models ?? null, quick.model) : '')
+  const quickLabel = $derived(quick ? nameOf(quick.provider, quick.model) : '')
   const summarising = $derived(!!chat.summarising[page.id])
   let active = $state(-1)
   // A finished answer the automatic summary passed over for being short.
@@ -149,7 +150,7 @@
   {#if showingSummary && page.outline}
     <p class="note by">
       <Icon name="sparkles" size={12} />
-      {t('outline.by', { model: modelLabel(chat.boot?.models ?? null, page.outline.model), cost: cost(page.outline.costUsd) })}
+      {t('outline.by', { model: nameOf(page.outline.provider, page.outline.model), cost: cost(page.outline.costUsd) })}
     </p>
   {/if}
 </div>

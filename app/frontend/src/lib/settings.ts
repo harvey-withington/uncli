@@ -1,4 +1,5 @@
 import { tick } from 'svelte'
+import type { SettingsFold } from './settingsfold.svelte'
 
 // Settings is split into tabs. Each section has an id (#settings-<id>) that
 // palette commands and buttons elsewhere open Settings at; the section
@@ -23,6 +24,7 @@ const SECTION_TAB: Record<string, SettingsTab> = {
   cli: 'providers',
   account: 'providers',
   cache: 'providers',
+  views: 'providers',
   'plugin-hub': 'plugins',
   remote: 'remote',
   peers: 'remote',
@@ -43,11 +45,18 @@ export function tabsFor(platform: string | undefined): SettingsTab[] {
 }
 
 // showSection opens Settings at a section (settingsAt, from a button
-// elsewhere): its tab, if it's among those shown, scrolled to it.
-export function showSection(section: string, shown: SettingsTab[], choose: (tab: SettingsTab) => void) {
+// elsewhere), or at a part of one: its tab, if it's among those shown, the
+// section unfolded, scrolled to it.
+export function showSection(section: string, shown: SettingsTab[], choose: (tab: SettingsTab) => void, fold: SettingsFold) {
   const to = tabOf(section)
   if (to && shown.includes(to)) choose(to)
-  void tick().then(() => document.getElementById(`settings-${section}`)?.scrollIntoView?.({ block: 'start' }))
+  void tick().then(async () => {
+    const at = document.getElementById(`settings-${section}`)
+    const holder = at?.closest<HTMLElement>('[data-section]')?.dataset.section
+    if (holder) fold.open(holder)
+    await tick()
+    at?.scrollIntoView?.({ block: 'start' })
+  })
 }
 
 const KEY = 'uncli-settings-tab'

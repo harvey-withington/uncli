@@ -41,13 +41,19 @@
   })
   const label = $derived(count(recorded.places, recorded.files))
   const session = $derived(chat.sessions.find(s => s.id === sessionId))
-  const models = $derived(chat.boot?.models ?? null)
+  const models = $derived(chat.modelsFor(session?.adapter))
+  const nameOf = (model: string) => modelLabel(models, model) || t('model.cliDefault', chat.namesFor(session?.adapter))
+  // The options last used; a model of another CLI's isn't one here.
+  function options(): ExplainOptions {
+    const o = loadExplainOptions()
+    return { ...o, model: models && !models.some(m => m.value === o.model) ? '' : o.model }
+  }
 
   let shown = $state<{ deck: Deck; codes: string[] } | null>(null)
   let loading = $state(false)
   let explained = $state<PageExplanation | null>(null)
   const current = $derived(explained ?? explanation ?? null)
-  const by = $derived(current ? t('explain.by', { model: modelLabel(models, current.model), cost: cost(current.costUsd) }) : '')
+  const by = $derived(current ? t('explain.by', { model: nameOf(current.model), cost: cost(current.costUsd) }) : '')
   let busy = $state(false)
   let choosing = $state(false)
 
@@ -101,13 +107,13 @@
   <Modal title={t('walk.title')} width={1100} onclose={() => (shown = null)}>
     <DeckViewer deck={shown.deck} codes={shown.codes} title={question.trim().split('\n')[0]!.slice(0, 200) || t('walk.title')}
       summary={count(shown.deck.slides.length, shown.deck.files)} explanation={current} {by}
-      explain={chat.explain ? { busy, run: () => run(loadExplainOptions()), options: () => (choosing = true) } : undefined}
+      explain={chat.explain ? { busy, run: () => run(options()), options: () => (choosing = true) } : undefined}
       branch={chat.newSessionFrom ? branch : undefined} />
   </Modal>
 {/if}
 
 {#if choosing}
-  <ExplainDialog {sessionId} {pageId} start={loadExplainOptions()} sessionModel={modelLabel(models, session?.model ?? '')}
+  <ExplainDialog {sessionId} {pageId} start={options()} {models} sessionModel={nameOf(session?.model ?? '')}
     onexplain={run} onclose={() => (choosing = false)} />
 {/if}
 

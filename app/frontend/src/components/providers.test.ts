@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/sve
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import App from '../App.svelte'
 import { mockBackend } from '@goodegg/uncli-client/mock'
+import { openTab } from './settings.testutil'
 
 async function newSession() {
   await fireEvent.click(await screen.findByRole('button', { name: /New session/ }))
@@ -79,12 +80,12 @@ describe('A second AI provider', () => {
     render(App, { props: { backend } })
     await fireEvent.click(await screen.findByRole('button', { name: /UNCLI (\d|dev)/ }))
     const settings = within(await screen.findByRole('dialog', { name: 'Settings' }))
-    await fireEvent.click(settings.getByRole('tab', { name: 'AI Providers' }))
+    await openTab(settings.getByRole('tab', { name: 'AI Providers' }))
     const agy = within(settings.getByRole('region', { name: 'Antigravity CLI' }))
     await fireEvent.click(await agy.findByRole('button', { name: 'Sign out' }))
     expect(await agy.findByRole('button', { name: 'Sign in for containers' })).toBeEnabled()
     expect(within(settings.getByRole('region', { name: /Grok Build/ })).getByText(/^Grok Build can't run in a container/)).toBeInTheDocument()
-    await fireEvent.click(settings.getByRole('tab', { name: 'Containers' }))
+    await openTab(settings.getByRole('tab', { name: 'Containers' }))
     expect(settings.getAllByText("Can't run Antigravity CLI or Grok Build")).toHaveLength(2) // the Alpine ones
     expect(settings.getByText("Can't run Grok Build")).toBeInTheDocument()
     expect(settings.getByText("Antigravity CLI isn't signed in for containers yet.")).toBeInTheDocument()
@@ -122,7 +123,7 @@ describe('A second AI provider', () => {
 
     await fireEvent.click(await screen.findByRole('button', { name: /UNCLI (\d|dev)/ }))
     const settings = within(await screen.findByRole('dialog', { name: 'Settings' }))
-    await fireEvent.click(settings.getByRole('tab', { name: 'AI Providers' }))
+    await openTab(settings.getByRole('tab', { name: 'AI Providers' }))
     const section = within(settings.getByRole('region', { name: /Example CLI/ }))
     expect(section.getByText('Plugin')).toBeInTheDocument()
     expect(section.getByText(/It does nothing until you enable it/)).toBeInTheDocument()
@@ -153,7 +154,7 @@ describe('A second AI provider', () => {
     render(App, { props: { backend } })
     await fireEvent.click(await screen.findByRole('button', { name: /UNCLI (\d|dev)/ }))
     const settings = within(await screen.findByRole('dialog', { name: 'Settings' }))
-    await fireEvent.click(settings.getByRole('tab', { name: 'AI Providers' }))
+    await openTab(settings.getByRole('tab', { name: 'AI Providers' }))
     const section = within(settings.getByRole('region', { name: /Grok Build/ }))
     expect(section.getByText(/Grok Build signs in on a web page/)).toBeInTheDocument()
     await fireEvent.click(section.getByRole('button', { name: 'Sign in' }))
@@ -172,7 +173,7 @@ describe('A second AI provider', () => {
     render(App, { props: { backend } })
     await fireEvent.click(await screen.findByRole('button', { name: /UNCLI (\d|dev)/ }))
     const settings = within(await screen.findByRole('dialog', { name: 'Settings' }))
-    await fireEvent.click(settings.getByRole('tab', { name: 'AI Providers' }))
+    await openTab(settings.getByRole('tab', { name: 'AI Providers' }))
     const section = within(settings.getByRole('region', { name: 'Antigravity CLI' }))
     expect(section.getByText('Not signed in to Google.')).toBeInTheDocument()
     await fireEvent.click(section.getByRole('button', { name: 'Sign in' }))
@@ -191,7 +192,7 @@ describe('A second AI provider', () => {
     render(App, { props: { backend } })
     await fireEvent.click(await screen.findByRole('button', { name: /UNCLI (\d|dev)/ }))
     const settings = within(await screen.findByRole('dialog', { name: 'Settings' }))
-    await fireEvent.click(settings.getByRole('tab', { name: 'AI Providers' }))
+    await openTab(settings.getByRole('tab', { name: 'AI Providers' }))
     const section = within(settings.getByRole('region', { name: /Example CLI/ }))
     expect(section.getByText(/Not signed in. Example CLI signs in in its own window/)).toBeInTheDocument()
     // Its containers have a sign-in of their own, which it can do without.

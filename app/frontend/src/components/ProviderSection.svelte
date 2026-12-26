@@ -11,6 +11,7 @@
   import TerminalSignIn from './TerminalSignIn.svelte'
   import PluginActions from './PluginActions.svelte'
   import { useShell } from '@goodegg/uncli-chat/lib/shell.svelte'
+  import SettingsSection from './SettingsSection.svelte'
 
   const shell = useShell()
 
@@ -141,11 +142,19 @@
     await run(async () => update(await app.backend.providerStatus(provider.id, true)))
     checking = false
   }
+  // Folded, what it says.
+  const off = $derived(!!plugin && (!!plugin.error || !plugin.enabled))
+  const missing = $derived(!first && !!status && !status.installed)
+  const summary = $derived.by(() => {
+    if (plugin?.error) return t('plugin.broken', { error: plugin.error })
+    if (off) return t('plugin.off')
+    if (!status) return ''
+    if (missing) return t('provider.missing')
+    return [status.version, status.loggedIn ? (status.email ?? t('provider.signedIn')) : t('provider.signedOut')].filter(Boolean).join(' · ')
+  })
 </script>
 
-<section id="settings-provider-{provider.id}" class="provider" aria-labelledby="provider-{provider.id}">
-  <h3 id="provider-{provider.id}">{provider.name}{#if plugin}<span class="badge">{t('plugin.badge')}</span>{/if}</h3>
-
+<SettingsSection id="provider-{provider.id}" title={provider.name} {summary} warn={!!plugin?.error || (!off && !missing && !!status && !status.loggedIn)} badge={plugin ? t('plugin.badge') : undefined}>
   {#if plugin?.error}
     <p class="warn" role="alert"><Icon name="triangle-alert" size={14} />{t('plugin.broken', { error: plugin.error })}</p>
     <p class="muted small">{t('plugin.folder', { folder: plugin.folder })}</p>
@@ -242,19 +251,10 @@
   {#if plugin}<PluginActions {provider} />{/if}
 
   {#if containers && !plugin?.error && (!plugin || plugin.enabled)}<ContainerSignIn {provider} info={containers} />{/if}
-</section>
+</SettingsSection>
 {#if inPage}<TerminalSignIn provider={provider.id} cli={provider.name} onclose={() => (inPage = false)} />{/if}
 
 <style>
-  section {
-    margin-top: var(--space-5);
-    padding-top: var(--space-4);
-    border-top: 1px solid var(--border);
-  }
-  h3 {
-    margin: 0 0 var(--space-3);
-    font-size: var(--text-lg);
-  }
   h4 {
     margin: 0 0 var(--space-1);
     font-size: var(--text-md);
@@ -263,16 +263,6 @@
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-2);
-  }
-  .badge {
-    margin-left: var(--space-2);
-    padding: 1px var(--space-2);
-    border-radius: var(--radius-sm);
-    background: var(--surface-2);
-    color: var(--text-muted);
-    font-size: var(--text-xs);
-    font-weight: 500;
-    vertical-align: middle;
   }
   .facts {
     display: grid;

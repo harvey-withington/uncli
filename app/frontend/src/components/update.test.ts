@@ -5,6 +5,7 @@ import type { Handlers } from '@goodegg/uncli-chat/lib/api'
 import { serverKey, withServer } from '@goodegg/uncli-chat/lib/api'
 import { mockBackend } from '@goodegg/uncli-client/mock'
 import MobileApp from '../mobile/MobileApp.svelte'
+import { openTab } from './settings.testutil'
 
 // UNCLI's own updates (decision 0025), on the browser mock: ?update= picks
 // the scenario (lib/api/mock-update.ts).
@@ -20,7 +21,7 @@ afterEach(() => {
 async function openUpdates() {
   await fireEvent.click(await screen.findByRole('button', { name: /UNCLI (\d|dev)/ }))
   const dialog = await screen.findByRole('dialog', { name: 'Settings' })
-  await fireEvent.click(within(dialog).getByRole('tab', { name: 'Application' }))
+  await openTab(within(dialog).getByRole('tab', { name: 'Application' }))
   return within(dialog).getByRole('heading', { name: 'Updates' }).closest('section') as HTMLElement
 }
 
@@ -108,7 +109,7 @@ describe('the phone’s Settings', () => {
     render(MobileApp, { props: { backend } })
     await screen.findByRole('list', { name: 'Sessions' })
     await fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
-    await fireEvent.click(screen.getByRole('tab', { name: 'Application' }))
+    await openTab(screen.getByRole('tab', { name: 'Application' }))
     const section = (await screen.findByRole('heading', { name: 'Updates' })).closest('section') as HTMLElement
     expect(within(section).getByText(/The PC runs UNCLI 0.3.0-alpha/)).toBeInTheDocument()
     expect(within(section).getByRole('checkbox', { name: 'Check for updates automatically' })).toBeChecked()

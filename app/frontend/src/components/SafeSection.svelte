@@ -5,6 +5,7 @@
   import CommandCheck from './CommandCheck.svelte'
   import SafeList from './SafeList.svelte'
   import SessionTypeAllowlist from './SessionTypeAllowlist.svelte'
+  import SettingsSection from './SettingsSection.svelte'
 
   // Settings → "Safe and unsafe": the safe list for the current session's
   // project, filtered by scope or showing the session type's built-in list,
@@ -31,10 +32,11 @@
   type Filter = 'any' | Scope | 'builtin'
   const FILTERS: Filter[] = ['any', 'project', 'all', 'builtin']
   let filter = $state<Filter>('any')
+  // Folded, what it says.
+  const summary = $derived(t(`safe.unknown.${prefs?.unknownCommands ?? 'model'}`))
 </script>
 
-<section id="settings-safe">
-  <h3>{t('safe.title')}</h3>
+<SettingsSection id="safe" title={t('safe.title')} {summary}>
   {#if !app.current && choices.length}
     <label class="pick">
       <span>{t('safe.session')}</span>
@@ -71,18 +73,9 @@
       {/each}
     </select>
   {/if}
-</section>
+</SettingsSection>
 
 <style>
-  section {
-    margin-top: var(--space-5);
-    padding-top: var(--space-4);
-    border-top: 1px solid var(--border);
-  }
-  h3 {
-    margin: 0 0 var(--space-1);
-    font-size: var(--text-md);
-  }
   h4 {
     margin: var(--space-4) 0 var(--space-1);
     font-size: var(--text-sm);

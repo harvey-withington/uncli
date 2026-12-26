@@ -69,6 +69,42 @@ func TestEveryRealProvider(t *testing.T) {
 	})
 }
 
+// A quick task, asked for JSON, on every real CLI that's signed in.
+func TestEveryRealQuickTask(t *testing.T) {
+	svc, _ := open(t, hubConfig(t))
+	t.Cleanup(svc.Close)
+	for _, p := range svc.Providers() {
+		t.Run(p.ID, func(t *testing.T) {
+			if p.Plugin != nil {
+				if err := svc.EnablePlugin(p.ID, p.Plugin.Hash); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if st := svc.ProviderStatus(t.Context(), p.ID, true); !st.Installed || !st.LoggedIn {
+				t.Skipf("NOT CHECKED: %s, downloaded: %v, signed in: %v", p.Name, st.Installed, st.LoggedIn)
+			}
+			prefs := svc.Preferences()
+			prefs.QuickTaskModel = app.ModelRef{Provider: p.ID}
+			if _, err := svc.SetPreferences(prefs); err != nil {
+				t.Fatal(err)
+			}
+			start := time.Now()
+			res, ref, err := svc.RunTextTask(t.Context(), core.TextTask{System: "You answer sums. Reply only with the requested JSON.", Prompt: "What is 17 + 25?",
+				Schema: []byte(`{"type":"object","properties":{"sum":{"type":"integer"}},"required":["sum"]}`)})
+			if err != nil && strings.Contains(err.Error(), "sign") {
+				t.Skipf("NOT CHECKED: %s is signed out, and says so: %v", p.Name, err)
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Logf("%v answered %s in %s", ref, res.Structured, time.Since(start).Round(100*time.Millisecond))
+			if !strings.Contains(string(res.Structured), "42") {
+				t.Errorf("answer = %q", res.Text)
+			}
+		})
+	}
+}
+
 // hubConfig is a settings folder with every plugin in the hub, none enabled.
 func hubConfig(t *testing.T) string {
 	t.Helper()

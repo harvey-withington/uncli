@@ -5,6 +5,7 @@ import { mockBackend } from '@goodegg/uncli-client/mock'
 import type { Backend, Handlers } from '@goodegg/uncli-chat/lib/api'
 import { tick } from 'svelte'
 import MobileApp from './MobileApp.svelte'
+import { openTab } from '../components/settings.testutil'
 
 const SERVER = serverKey(location.origin) // the app is this page's server's
 
@@ -283,7 +284,7 @@ describe('the phone app', () => {
     render(MobileApp, { props: { backend } })
     await screen.findByRole('list', { name: 'Sessions' })
     await fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
-    await fireEvent.click(screen.getByRole('tab', { name: 'AI Providers' }))
+    await openTab(screen.getByRole('tab', { name: 'AI Providers' }))
     const section = within(document.getElementById('settings-provider-claude') as HTMLElement)
     expect(section.getByRole('heading', { name: 'Claude Code' })).toBeInTheDocument()
     expect(section.getByText(/Signed in as you@example\.com/)).toBeInTheDocument()
@@ -307,7 +308,7 @@ describe('the phone app', () => {
     render(MobileApp, { props: { backend } })
     await screen.findByRole('list', { name: 'Sessions' })
     await fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
-    await fireEvent.click(screen.getByRole('tab', { name: 'AI Providers' }))
+    await openTab(screen.getByRole('tab', { name: 'AI Providers' }))
     expect(within(await screen.findByRole('region', { name: /^Antigravity CLI/ })).getByRole('button', { name: 'Sign in again' })).toBeInTheDocument()
 
     const grok = within(await screen.findByRole('region', { name: /^Grok Build/ }))
@@ -334,12 +335,12 @@ describe('the phone app', () => {
     render(MobileApp, { props: { backend } })
     await screen.findByRole('list', { name: 'Sessions' })
     await fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
-    await fireEvent.click(screen.getByRole('tab', { name: 'Plugins' }))
+    await openTab(screen.getByRole('tab', { name: 'Plugins' }))
     const row = (await screen.findByText('Codex')).closest('li') as HTMLElement
     await fireEvent.click(within(row).getByRole('button', { name: 'Install' }))
     await waitFor(() => expect(within(row).getByText('Installed')).toBeInTheDocument())
 
-    await fireEvent.click(screen.getByRole('tab', { name: 'AI Providers' }))
+    await openTab(screen.getByRole('tab', { name: 'AI Providers' }))
     const codex = within(await screen.findByRole('region', { name: /^Codex/ }))
     await fireEvent.click(codex.getByRole('button', { name: 'Enable Codex' }))
     await fireEvent.click(within(await screen.findByRole('dialog', { name: /Enable Codex/ })).getByRole('button', { name: 'Enable Codex' }))
@@ -366,7 +367,7 @@ describe('the phone app', () => {
     render(MobileApp, { props: { backend } })
     await screen.findByRole('list', { name: 'Sessions' })
     await fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
-    await fireEvent.click(screen.getByRole('tab', { name: 'AI Providers' }))
+    await openTab(screen.getByRole('tab', { name: 'AI Providers' }))
     expect(await screen.findByRole('region', { name: /^Grok Build/ })).toBeInTheDocument()
     const { providers } = await backend.bootstrap()
     h!.providersChanged?.(providers.filter(p => p.id !== 'grok'))
@@ -379,7 +380,7 @@ describe('the phone app', () => {
     await screen.findByRole('list', { name: 'Sessions' })
     expect(document.querySelector('.server')?.textContent).toBe(SERVER)
     await fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
-    await fireEvent.click(screen.getByRole('tab', { name: 'Remote access' }))
+    await openTab(screen.getByRole('tab', { name: 'Remote access' }))
     const box = screen.getByRole('textbox', { name: 'Nickname for the PC' })
     await fireEvent.change(box, { target: { value: 'Home PC' } })
     expect(document.querySelector('.server')?.textContent).toBe('Home PC')
@@ -394,7 +395,7 @@ describe('the phone app', () => {
     render(MobileApp, { props: { backend } })
     await screen.findByRole('list', { name: 'Sessions' })
     await fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
-    await fireEvent.click(screen.getByRole('tab', { name: 'Application' }))
+    await openTab(screen.getByRole('tab', { name: 'Application' }))
     const box = screen.getByRole('checkbox', { name: 'Carry on answers cut off by a restart' })
     expect(box).not.toBeChecked()
     expect(box).toHaveAccessibleDescription(/Answers you stopped yourself stay stopped/)
@@ -430,7 +431,7 @@ describe('the phone app', () => {
     render(MobileApp, { props: { backend } })
     await screen.findByRole('list', { name: 'Sessions' })
     await fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
-    await fireEvent.click(screen.getByRole('tab', { name: 'General' }))
+    await openTab(screen.getByRole('tab', { name: 'General' }))
     await fireEvent.change(screen.getByRole('combobox', { name: 'Summaries' }), { target: { value: 'long' } })
     await waitFor(() => expect(prefs).toHaveBeenCalledWith(expect.objectContaining({ autoSummary: 'long' })))
     await fireEvent.click(screen.getByRole('checkbox', { name: 'Bookmark useful answers automatically' }))

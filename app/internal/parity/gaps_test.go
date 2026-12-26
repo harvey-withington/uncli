@@ -71,7 +71,6 @@ var gaps = map[string][]gap{
 		{todo, "its plugin needs a Linux build and a container block", []string{"cursor", "goose", "grok"}},
 		{todo, "installed from npm: UNCLI needs its Node and the package's Linux files in the container", []string{"cline", "codex", "gemini", "qwen-code"}},
 	},
-	"quick tasks":        {{todo, "textTasker only takes the first provider", others}},
 	"livePermissionMode": {{todo, "ACP has session/set_mode; UNCLI only sends it as a session starts", others}},
 	"toolHints":          {{unchecked, "UNCLI could ask the MCP servers itself, as it does to sign in (decision 0048)", others}},
 	"mcpSignIn":          {{todo, "UNCLI does it itself for the Antigravity CLI (decision 0048); it needs each CLI's list of servers", plugins}},

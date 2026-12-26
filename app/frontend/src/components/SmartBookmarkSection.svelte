@@ -5,6 +5,7 @@
   import { useShell } from '@goodegg/uncli-chat/lib/shell.svelte'
   import { useApp } from '../lib/context'
   import MultiSelect from './MultiSelect.svelte'
+  import SettingsSection from './SettingsSection.svelte'
 
   // Settings → General → Smart Bookmark: finished pages of the kinds ticked
   // bookmark themselves (internal/smartmark), with why on the bookmark's
@@ -22,10 +23,11 @@
       shell.toast(String(e), 'error')
     }
   }
+  // Folded, what it says.
+  const summary = $derived(smart.on ? kindList(smart.kinds) : t('settings.off'))
 </script>
 
-<section id="settings-smartbookmark">
-  <h3>{t('smart.title')}</h3>
+<SettingsSection id="smartbookmark" title={t('smart.title')} {summary}>
   <p class="muted">{t('smart.body')}</p>
   <label class="check">
     <input type="checkbox" checked={smart.on} onchange={e => save({ ...smart, on: e.currentTarget.checked })} />{t('smart.on')}
@@ -42,18 +44,9 @@
       onchange={(k: SmartKind, on: boolean) => save({ ...smart, kinds: toggled(smart.kinds, k, on) })}
     />
   </div>
-</section>
+</SettingsSection>
 
 <style>
-  section {
-    margin-top: var(--space-5);
-    padding-top: var(--space-4);
-    border-top: 1px solid var(--border);
-  }
-  h3 {
-    margin: 0 0 var(--space-1);
-    font-size: var(--text-md);
-  }
   .muted {
     margin: 0 0 var(--space-3);
     font-size: var(--text-sm);

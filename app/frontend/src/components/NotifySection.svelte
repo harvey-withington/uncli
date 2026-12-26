@@ -5,6 +5,7 @@
   import Icon from '@goodegg/uncli-chat/components/Icon.svelte'
   import { atServer } from '@goodegg/uncli-chat/lib/remoteonly'
   import { useShell } from '@goodegg/uncli-chat/lib/shell.svelte'
+  import SettingsSection from './SettingsSection.svelte'
 
   const shell = useShell()
 
@@ -35,10 +36,11 @@
       testing = false
     }
   }
+  // Folded, what it says.
+  const summary = $derived(t(`settings.notify.${current}`))
 </script>
 
-<section id="settings-notify">
-  <h3>{title}</h3>
+<SettingsSection id="notify" title={title} {summary}>
   <p class="muted">{t('settings.notifyBody')}</p>
   <div class="row">
     <select
@@ -55,18 +57,9 @@
       {#if testing}<Icon name="loader" spin size={14} />{:else}<Icon name="bell" size={14} />{/if}{t('settings.notifyTest')}
     </button>
   </div>
-</section>
+</SettingsSection>
 
 <style>
-  section {
-    margin-top: var(--space-5);
-    padding-top: var(--space-4);
-    border-top: 1px solid var(--border);
-  }
-  h3 {
-    margin: 0 0 var(--space-1);
-    font-size: var(--text-md);
-  }
   .muted {
     margin: 0 0 var(--space-3);
     font-size: var(--text-sm);

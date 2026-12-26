@@ -30,12 +30,12 @@ var debts = map[string]int{
 	"internal/app/containers.go":        1,
 	// The first provider in the app's own service: sign-in, quick tasks, importing, settings.
 	"internal/app/clis.go":          1,
-	"internal/app/explain.go":       2,
+	"internal/app/explain.go":       1,
 	"internal/app/hostproviders.go": 1,
 	"internal/app/import.go":        3,
 	"internal/app/plugins.go":       2,
 	"internal/app/service.go":       23,
-	"internal/app/tasks.go":         3,
+	"internal/app/tasks.go":         1,
 	"internal/profile/profile.go":   1,
 	// Sessions: the first provider's models.
 	"internal/session/import.go":         1,

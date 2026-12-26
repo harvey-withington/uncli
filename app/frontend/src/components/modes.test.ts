@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/sve
 import { describe, expect, it, vi } from 'vitest'
 import App from '../App.svelte'
 import { mockBackend } from '@goodegg/uncli-client/mock'
+import { openTab } from './settings.testutil'
 
 // When to prompt and teaching the safe list, through the whole app on the
 // mock backend.
@@ -148,7 +149,7 @@ describe('Prompting only when unsafe', () => {
     const save = vi.spyOn(backend, 'setPreferences')
     render(App, { props: { backend } })
     await fireEvent.click(await screen.findByRole('button', { name: /UNCLI (\d|dev)/ }))
-    await fireEvent.click(await screen.findByRole('tab', { name: 'Approvals' }))
+    await openTab(await screen.findByRole('tab', { name: 'Approvals' }))
     const select = await screen.findByRole('combobox', { name: "When UNCLI can't tell" })
     expect(select).toHaveValue('model')
     await fireEvent.change(select, { target: { value: 'ask' } })

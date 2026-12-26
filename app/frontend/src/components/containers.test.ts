@@ -3,11 +3,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import App from '../App.svelte'
 import { mockBackend } from '@goodegg/uncli-client/mock'
 import { openAt, useFolder } from './browse.testutil'
+import { openTab } from './settings.testutil'
 
 async function openSettings(tab: string) {
   await fireEvent.click(await screen.findByRole('button', { name: /UNCLI (\d|dev)/ }))
   const dialog = within(await screen.findByRole('dialog', { name: 'Settings' }))
-  await fireEvent.click(dialog.getByRole('tab', { name: tab }))
+  await openTab(dialog.getByRole('tab', { name: tab }))
   return dialog
 }
 
@@ -27,7 +28,7 @@ describe('Containers', () => {
     const settings = await openSettings('Containers')
     await fireEvent.click((await settings.findAllByRole('button', { name: 'Build' }))[0]!)
     expect(await settings.findByText('Downloading…')).toBeInTheDocument()
-    await fireEvent.click(settings.getByRole('tab', { name: 'AI Providers' }))
+    await openTab(settings.getByRole('tab', { name: 'AI Providers' }))
     const token = await within(settings.getByRole('region', { name: 'Claude Code' })).findByRole('button', { name: 'Sign in for containers' })
     const account = settings.getByRole('button', { name: 'Sign in to your Claude account' })
     expect(token).toBeDisabled()
@@ -71,7 +72,7 @@ describe('Containers', () => {
     await fireEvent.input(code2, { target: { value: 'def#state' } })
     await fireEvent.click(settings.getByRole('button', { name: 'Finish' }))
     expect(await settings.findByText(/Signed in to your whole account/)).toBeInTheDocument()
-    await fireEvent.click(settings.getByRole('tab', { name: 'Containers' }))
+    await openTab(settings.getByRole('tab', { name: 'Containers' }))
     expect(settings.getByText('Claude Code is signed in for containers.')).toBeInTheDocument()
     expect(settings.queryByText(/Your connectors need the whole-account sign-in/)).not.toBeInTheDocument()
 
@@ -414,6 +415,7 @@ describe('Settings tabs', () => {
     expect(tabs).toEqual(['General', 'Application', 'Approvals', 'AI Providers', 'Plugins', 'Remote access', 'Containers'])
     const general = dialog.getByRole('tab', { name: 'General' })
     await fireEvent.click(general)
+    await fireEvent.click(dialog.getByRole('button', { name: 'Appearance' }))
     expect(dialog.getByRole('combobox', { name: 'Theme' })).toBeInTheDocument()
     await fireEvent.keyDown(general, { key: 'ArrowDown' })
     expect(dialog.getByRole('tab', { name: 'Application' })).toHaveAttribute('aria-selected', 'true')
@@ -421,7 +423,7 @@ describe('Settings tabs', () => {
     expect(dialog.queryByRole('combobox', { name: 'Theme' })).toBeNull()
     await fireEvent.keyDown(dialog.getByRole('tab', { name: 'Application' }), { key: 'ArrowDown' })
     expect(dialog.getByRole('tab', { name: 'Approvals' })).toHaveAttribute('aria-selected', 'true')
-    expect(dialog.getByRole('combobox', { name: "When UNCLI can't tell" })).toBeInTheDocument()
+    expect(dialog.getByRole('heading', { name: 'Decision model' })).toBeInTheDocument()
     await fireEvent.keyDown(dialog.getByRole('tab', { name: 'Approvals' }), { key: 'End' })
     expect(dialog.getByRole('tab', { name: 'Containers' })).toHaveAttribute('aria-selected', 'true')
   })

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } fr
 import App from '../App.svelte'
 import { combinedBackend, type Backend } from '@goodegg/uncli-client'
 import { mockBackend } from '@goodegg/uncli-client/mock'
+import { openTab } from './settings.testutil'
 
 // The window as the app runs it: this PC's mock, paired (?peers=on) with
 // workshop (online, sessions of its own) and studio (offline).
@@ -40,7 +41,7 @@ describe('Remote servers (decision 0031)', () => {
     render(App, { props: { backend: withPeers(b => (remove = vi.spyOn(b, 'removeRemoteServer'))) } })
     await fireEvent.click(await screen.findByRole('button', { name: /UNCLI (\d|dev)/ }))
     const dialog = await screen.findByRole('dialog', { name: 'Settings' })
-    await fireEvent.click(within(dialog).getByRole('tab', { name: 'Remote access' }))
+    await openTab(within(dialog).getByRole('tab', { name: 'Remote access' }))
     const list = await within(dialog).findByRole('list', { name: 'Paired servers' })
     expect(within(list).getByText('Connected')).toBeInTheDocument()
     await fireEvent.click(within(list).getAllByRole('button', { name: 'Remove' })[1]!)

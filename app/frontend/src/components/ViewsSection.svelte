@@ -2,6 +2,7 @@
   import type { Preferences } from '@goodegg/uncli-chat/lib/api'
   import { useApp } from '../lib/context'
   import { t } from '@goodegg/uncli-chat/lib/i18n.svelte'
+  import SettingsSection from './SettingsSection.svelte'
 
   // Settings → AI Providers → MCP Apps: whether MCP servers' views of their
   // results are shown (decision 0044). On to start with; off, CLIs aren't
@@ -15,10 +16,11 @@
   const app = useApp()
   // Only the first provider's CLI shows views today.
   const names = $derived(app.namesFor())
+  // Folded, what it says.
+  const summary = $derived(t(prefs.mcpApps !== false ? 'settings.on' : 'settings.off'))
 </script>
 
-<section id="settings-views">
-  <h3>{t('settings.viewsTitle')}</h3>
+<SettingsSection id="views" title={t('settings.viewsTitle')} {summary}>
   <p class="muted">{t('settings.viewsBody')}</p>
   <label class="check">
     <input
@@ -28,18 +30,9 @@
     />{t('settings.views')}
   </label>
   <p class="hint">{t('settings.viewsScope', names)}</p>
-</section>
+</SettingsSection>
 
 <style>
-  section {
-    margin-top: var(--space-5);
-    padding-top: var(--space-4);
-    border-top: 1px solid var(--border);
-  }
-  h3 {
-    margin: 0 0 var(--space-1);
-    font-size: var(--text-md);
-  }
   .muted {
     margin: 0 0 var(--space-3);
     font-size: var(--text-sm);

@@ -1,9 +1,10 @@
 <script lang="ts">
-  import type { AutoSummary, Preferences } from '@goodegg/uncli-chat/lib/api'
+  import type { AutoSummary, ModelRef, Preferences } from '@goodegg/uncli-chat/lib/api'
   import { useApp } from '../lib/context'
   import { t } from '@goodegg/uncli-chat/lib/i18n.svelte'
   import { modelOptions } from '@goodegg/uncli-chat/lib/models'
   import { AUTO_SUMMARY_MIN_WORDS } from '@goodegg/uncli-chat/lib/outline'
+  import SettingsSection from './SettingsSection.svelte'
 
   // Settings → General → Quick tasks: one provider and model for small jobs
   // outside sessions (titles, page summaries), and when pages are
@@ -15,26 +16,37 @@
 
   let { prefs, savePrefs }: Props = $props()
   const app = useApp()
-  const quickModels = $derived(modelOptions(app.boot?.models ?? null, prefs.quickTaskModel.model))
+  const providers = $derived(app.boot?.providers ?? [])
+  const provider = $derived(prefs.quickTaskModel.provider)
+  // One chosen here, then uninstalled.
+  const gone = $derived(!providers.some(p => p.id === provider))
+  const quickModels = $derived(modelOptions(app.modelsFor(provider), prefs.quickTaskModel.model, t('model.cliDefault', app.namesFor(provider))))
   const summaryModes: AutoSummary[] = ['off', 'long', 'always']
 
-  function setQuick(field: 'provider' | 'model', value: string) {
-    savePrefs({ ...prefs, quickTaskModel: { ...prefs.quickTaskModel, [field]: value } })
-  }
+  const save = (quickTaskModel: ModelRef) => savePrefs({ ...prefs, quickTaskModel })
+  // Each provider has models of its own: a new one starts on its default.
+  const setProvider = (id: string) => save({ provider: id, model: '' })
+  const setModel = (model: string) => save({ provider, model })
+  // Folded, what it says.
+  const summary = $derived([
+    gone ? t('settings.quickGone', { provider }) : providers.find(p => p.id === provider)?.label,
+    quickModels.find(m => m.value === prefs.quickTaskModel.model)?.label ?? prefs.quickTaskModel.model,
+    t(`settings.autoSummary.${prefs.autoSummary}`),
+  ].join(' · '))
 </script>
 
-<section id="settings-quick">
-  <h3>{t('settings.quickTitle')}</h3>
+<SettingsSection id="quick" title={t('settings.quickTitle')} {summary} warn={gone}>
   <p class="muted">{t('settings.quickBody')}</p>
   <div class="grid">
     <label for="quick-provider">{t('settings.quickProvider')}</label>
-    <select id="quick-provider" class="select" value={prefs.quickTaskModel.provider} onchange={e => setQuick('provider', e.currentTarget.value)}>
-      {#each app.boot?.providers ?? [] as p (p.id)}
+    <select id="quick-provider" class="select" value={provider} onchange={e => setProvider(e.currentTarget.value)}>
+      {#if gone}<option value={provider} disabled>{t('settings.quickGone', { provider })}</option>{/if}
+      {#each providers as p (p.id)}
         <option value={p.id}>{p.label}</option>
       {/each}
     </select>
     <label for="quick-model">{t('settings.quickModel')}</label>
-    <select id="quick-model" class="select" value={prefs.quickTaskModel.model} onchange={e => setQuick('model', e.currentTarget.value)}>
+    <select id="quick-model" class="select" value={prefs.quickTaskModel.model} onchange={e => setModel(e.currentTarget.value)}>
       {#each quickModels as m (m.value)}
         <option value={m.value}>{m.label}</option>
       {/each}
@@ -48,18 +60,9 @@
     <span></span>
     <span class="hint">{t(`settings.autoSummaryHint.${prefs.autoSummary}`, { n: AUTO_SUMMARY_MIN_WORDS })}</span>
   </div>
-</section>
+</SettingsSection>
 
 <style>
-  section {
-    margin-top: var(--space-5);
-    padding-top: var(--space-4);
-    border-top: 1px solid var(--border);
-  }
-  h3 {
-    margin: 0 0 var(--space-1);
-    font-size: var(--text-md);
-  }
   .muted {
     margin: 0 0 var(--space-3);
     font-size: var(--text-sm);

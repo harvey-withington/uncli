@@ -2,6 +2,7 @@
   import type { Preferences } from '@goodegg/uncli-chat/lib/api'
   import { useApp } from '../lib/context'
   import { t } from '@goodegg/uncli-chat/lib/i18n.svelte'
+  import SettingsSection from './SettingsSection.svelte'
 
   // Settings → Tray and startup: closing the window keeps UNCLI running in
   // the tray (Open and Quit on its icon), and it can start with Windows,
@@ -16,10 +17,14 @@
   let { prefs, savePrefs }: Props = $props()
   const app = useApp()
   const supported = $derived(app.boot?.platform === 'windows')
+  // Folded, what it says.
+  const summary = $derived([
+    prefs.startWithWindows && t('settings.startWithWindows'),
+    prefs.resumeCutOff && t('settings.resumeCutOff'),
+  ].filter(Boolean).join(' · ') || t('settings.startupManual'))
 </script>
 
-<section id="settings-startup">
-  <h3>{t('settings.startupTitle')}</h3>
+<SettingsSection id="startup" title={t('settings.startupTitle')} {summary}>
   <p class="muted">{t('settings.startupBody')}</p>
   <label class="check">
     <input
@@ -39,18 +44,9 @@
     />{t('settings.resumeCutOff')}
   </label>
   <p class="muted note" id="settings-resume-hint">{t('settings.resumeCutOffHint')}</p>
-</section>
+</SettingsSection>
 
 <style>
-  section {
-    margin-top: var(--space-5);
-    padding-top: var(--space-4);
-    border-top: 1px solid var(--border);
-  }
-  h3 {
-    margin: 0 0 var(--space-1);
-    font-size: var(--text-md);
-  }
   .muted {
     margin: 0 0 var(--space-3);
     font-size: var(--text-sm);

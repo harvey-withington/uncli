@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import App from '../App.svelte'
 import { combinedBackend } from '@goodegg/uncli-client'
 import { mockBackend } from '@goodegg/uncli-client/mock'
+import { openTab } from './settings.testutil'
 
 describe('A session whose CLI isn\'t signed in, before any message', () => {
   it('says so, with a button to its sign-in in Settings', async () => {
@@ -53,7 +54,7 @@ describe('A turn whose sign-in failed', () => {
     await screen.findByRole('heading', { name: 'Fix the flaky parser test' })
     await fireEvent.click(await screen.findByRole('button', { name: /UNCLI (\d|dev)/ }))
     const settings = within(await screen.findByRole('dialog', { name: 'Settings' }))
-    await fireEvent.click(settings.getByRole('tab', { name: 'AI Providers' }))
+    await openTab(settings.getByRole('tab', { name: 'AI Providers' }))
     const section = within(settings.getByRole('region', { name: 'Claude Code' }))
     expect(section.getByText(/If Claude says your sign-in failed or expired, sign in again here/)).toBeInTheDocument()
     await fireEvent.click(section.getByRole('button', { name: 'Sign in again' }))

@@ -81,6 +81,48 @@ func TestParseSections(t *testing.T) {
 	}
 }
 
+func TestQuickTaskProvider(t *testing.T) {
+	dir := t.TempDir()
+	svc, err := New(Paths{Config: filepath.Join(dir, "c"), Cache: filepath.Join(dir, "k"), Scratch: filepath.Join(dir, "s")}, nopEmitter{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer svc.Close()
+	set := func(ref ModelRef) Preferences {
+		t.Helper()
+		p := svc.Preferences()
+		p.QuickTaskModel = ref
+		p, err := svc.SetPreferences(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	// Any provider, on its CLI's own default model or one of its models.
+	for _, ref := range []ModelRef{{"antigravity", ""}, {"antigravity", "light"}} {
+		if p := set(ref); p.QuickTaskModel != ref {
+			t.Errorf("chose %v, saved %v", ref, p.QuickTaskModel)
+		}
+	}
+	// Two providers' judgements are never taken for each other's.
+	if k := svc.deciderKey(); k != "quick-task/antigravity/light@" {
+		t.Errorf("decider = %s", k)
+	}
+	// Back on the default provider, its light model.
+	if p := set(ModelRef{Provider: "claude"}); p.QuickTaskModel != (ModelRef{"claude", "haiku"}) {
+		t.Errorf("back on the default = %v", p.QuickTaskModel)
+	}
+	// Its plugin uninstalled since: everything else can still be saved.
+	if err := svc.Store.SetSetting(settingPrefs, `{"quickTaskModel":{"provider":"gone","model":"m"}}`); err != nil {
+		t.Fatal(err)
+	}
+	p := svc.Preferences()
+	p.AutoSummary = SummaryAlways
+	if p, err = svc.SetPreferences(p); err != nil || p.AutoSummary != SummaryAlways || p.QuickTaskModel.Provider != "gone" {
+		t.Errorf("with its provider gone: %+v, %v", p, err)
+	}
+}
+
 func TestPreferences(t *testing.T) {
 	dir := t.TempDir()
 	svc, err := New(Paths{Config: filepath.Join(dir, "c"), Cache: filepath.Join(dir, "k"), Scratch: filepath.Join(dir, "s")}, nopEmitter{})

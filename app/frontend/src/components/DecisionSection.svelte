@@ -5,6 +5,7 @@
   import { t } from '@goodegg/uncli-chat/lib/i18n.svelte'
   import Icon from '@goodegg/uncli-chat/components/Icon.svelte'
   import { useShell } from '@goodegg/uncli-chat/lib/shell.svelte'
+  import SettingsSection from './SettingsSection.svelte'
 
   const shell = useShell()
 
@@ -78,10 +79,11 @@
   }
 
   const unsaved = $derived(provider === 'systemone' && JSON.stringify({ ...draft, provider: 'systemone' }) !== JSON.stringify(current))
+  // Folded, what it says.
+  const summary = $derived(current.provider === 'systemone' ? t('decider.summarySystemOne', { endpoint: current.endpoint ?? '' }) : t('decider.summaryQuick'))
 </script>
 
-<section id="settings-decider">
-  <h3>{t('decider.title')}</h3>
+<SettingsSection id="decider" title={t('decider.title')} {summary}>
   <p class="muted">{t('decider.body')}</p>
   <select class="select wide" aria-label={t('decider.use')} value={provider} onchange={e => choose(e.currentTarget.value as DecisionModel['provider'])}>
     <option value="quick-task">{t('decider.quickTask')}</option>
@@ -123,18 +125,9 @@
       </p>
     {/if}
   </div>
-</section>
+</SettingsSection>
 
 <style>
-  section {
-    margin-top: var(--space-5);
-    padding-top: var(--space-4);
-    border-top: 1px solid var(--border);
-  }
-  h3 {
-    margin: 0 0 var(--space-1);
-    font-size: var(--text-md);
-  }
   .muted {
     margin: 0 0 var(--space-3);
     font-size: var(--text-sm);

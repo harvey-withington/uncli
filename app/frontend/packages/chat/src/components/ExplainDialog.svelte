@@ -1,6 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte'
-  import type { ExplainOptions } from '../lib/api'
+  import type { ExplainOptions, ModelInfo } from '../lib/api'
   import { useChat } from '../lib/chatcontext'
   import { tokensLabel } from '../lib/explainoptions'
   import { t } from '../lib/i18n.svelte'
@@ -15,14 +15,15 @@
     sessionId: string
     pageId: string
     start: ExplainOptions
+    models: ModelInfo[] | null // the session's CLI's
     sessionModel: string // what '' means: the session's model, by name
     onexplain: (o: ExplainOptions) => void
     onclose: () => void
   }
-  let { sessionId, pageId, start, sessionModel, onexplain, onclose }: Props = $props()
+  let { sessionId, pageId, start, models: offered, sessionModel, onexplain, onclose }: Props = $props()
   const chat = useChat()
   let o = $state<ExplainOptions>(untrack(() => ({ ...start })))
-  const models = $derived(modelOptions(chat.modelsFor(), o.model, t('explain.sessionModel', { model: sessionModel })))
+  const models = $derived(modelOptions(offered, o.model, t('explain.sessionModel', { model: sessionModel })))
   let size = $state<number | null>(null)
 
   // Roughly what it would send, asked again a moment after a change.

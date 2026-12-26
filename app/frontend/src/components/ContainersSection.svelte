@@ -10,6 +10,7 @@
   import { atServer } from '@goodegg/uncli-chat/lib/remoteonly'
   import { useShell } from '@goodegg/uncli-chat/lib/shell.svelte'
   import { confirmRebuild } from '../lib/rebuild'
+  import SettingsSection from './SettingsSection.svelte'
 
   const shell = useShell()
 
@@ -142,8 +143,7 @@
   }
 </script>
 
-<section id="settings-containers">
-  <h3>{t('containers.title')}</h3>
+<SettingsSection id="containers" title={t('containers.title')}>
   <p class="muted">{t('containers.body')}</p>
   {#if !info}
     <p class="muted"><Icon name="loader" spin size={14} />{t('containers.checking')}</p>
@@ -232,18 +232,9 @@
       {/each}
     </div>
   {/if}
-</section>
+</SettingsSection>
 
 <style>
-  section {
-    margin-top: var(--space-5);
-    padding-top: var(--space-4);
-    border-top: 1px solid var(--border);
-  }
-  h3 {
-    margin: 0 0 var(--space-1);
-    font-size: var(--text-md);
-  }
   .muted {
     display: flex;
     align-items: center;

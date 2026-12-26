@@ -2,22 +2,8 @@
   import { useApp } from '../lib/context'
   import { t } from '@goodegg/uncli-chat/lib/i18n.svelte'
   import Modal from '@goodegg/uncli-chat/components/Modal.svelte'
-  import AppearanceSection from './AppearanceSection.svelte'
-  import CacheSection from './CacheSection.svelte'
-  import ViewsSection from './ViewsSection.svelte'
-  import ContainersSection from './ContainersSection.svelte'
-  import DecisionSection from './DecisionSection.svelte'
-  import EditorSection from './EditorSection.svelte'
-  import NotifySection from './NotifySection.svelte'
-  import PluginHub from './PluginHub.svelte'
-  import ProviderSection from './ProviderSection.svelte'
-  import QuickSection from './QuickSection.svelte'
-  import PeersSection from './PeersSection.svelte'
-  import RemoteSection from './RemoteSection.svelte'
-  import SafeSection from './SafeSection.svelte'
-  import SmartBookmarkSection from './SmartBookmarkSection.svelte'
-  import StartupSection from './StartupSection.svelte'
-  import UpdateSection from './UpdateSection.svelte'
+  import SettingsPanel from './SettingsPanel.svelte'
+  import { SettingsFold } from '../lib/settingsfold.svelte'
   import { loadSettingsTab, nextTab, saveSettingsTab, showSection, tabsFor, type SettingsTab } from '../lib/settings'
 
   // Settings, in tabs down the left (lib/settings.ts): General (appearance,
@@ -31,6 +17,7 @@
   const tabs = $derived(tabsFor(app.boot?.platform))
   let tab = $state<SettingsTab>(loadSettingsTab(tabsFor(app.boot?.platform)))
   let panel: HTMLElement | undefined = $state()
+  const fold = new SettingsFold()
 
   function choose(next: SettingsTab) {
     tab = next
@@ -43,7 +30,7 @@
     const at = app.settingsAt
     if (!at) return
     app.settingsAt = ''
-    showSection(at, tabs, choose)
+    showSection(at, tabs, choose, fold)
   })
 
   // ↑ / ↓ / Home / End move between the tabs (one tab stop).
@@ -54,9 +41,6 @@
     choose(next)
     ;(e.currentTarget as HTMLElement).querySelector<HTMLElement>(`[data-tab="${next}"]`)?.focus()
   }
-
-  const prefs = $derived(app.boot?.preferences)
-  const savePrefs = app.savePrefs
 </script>
 
 <Modal title={t('settings.title')} width={820} onclose={() => (app.settingsOpen = false)}>
@@ -84,38 +68,7 @@
       {/if}
     {/each}
     <div class="panel" id="settings-panel" role="tabpanel" aria-labelledby="settings-tab-{tab}" tabindex="-1" bind:this={panel}>
-      {#if tab === 'general'}
-        <AppearanceSection />
-        {#if prefs}
-          <EditorSection {prefs} {savePrefs} />
-          <QuickSection {prefs} {savePrefs} />
-          <SmartBookmarkSection />
-        {/if}
-      {:else if tab === 'application'}
-        {#if prefs}
-          <NotifySection {prefs} {savePrefs} />
-          <StartupSection {prefs} {savePrefs} />
-          <UpdateSection {prefs} {savePrefs} />
-        {/if}
-      {:else if tab === 'approvals'}
-        <SafeSection {savePrefs} />
-        {#if prefs}<DecisionSection {prefs} {savePrefs} />{/if}
-      {:else if tab === 'providers'}
-        {#each app.boot?.providers ?? [] as p (p.id)}
-          <ProviderSection provider={p} />
-        {/each}
-        {#if prefs}
-          <CacheSection {prefs} {savePrefs} />
-          <ViewsSection {prefs} {savePrefs} />
-        {/if}
-      {:else if tab === 'plugins'}
-        <PluginHub />
-      {:else if tab === 'remote'}
-        <RemoteSection />
-        <PeersSection />
-      {:else if tab === 'containers'}
-        <ContainersSection />
-      {/if}
+      <SettingsPanel {tab} {fold} />
     </div>
   </div>
 </Modal>
@@ -171,12 +124,6 @@
     overflow: auto;
     padding-right: var(--space-2);
     outline: none;
-  }
-  /* The first section of a tab needs no divider above it. */
-  .panel > :global(section:first-child) {
-    margin-top: 0;
-    padding-top: var(--space-3);
-    border-top: 0;
   }
   @media (prefers-reduced-motion: reduce) {
     .tabs button {

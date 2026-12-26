@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/sve
 import { describe, expect, it, vi } from 'vitest'
 import App from '../App.svelte'
 import { mockBackend } from '@goodegg/uncli-client/mock'
+import { openTab } from './settings.testutil'
 
 async function ask(text: string) {
   const box = (await screen.findByRole('textbox', { name: 'Your message' })) as HTMLTextAreaElement
@@ -71,7 +72,7 @@ describe("MCP servers' views", () => {
     render(App, { props: { backend } })
     await fireEvent.click(await screen.findByRole('button', { name: /UNCLI (\d|dev)/ }))
     const dialog = within(await screen.findByRole('dialog', { name: 'Settings' }))
-    await fireEvent.click(dialog.getByRole('tab', { name: 'AI Providers' }))
+    await openTab(dialog.getByRole('tab', { name: 'AI Providers' }))
     const box = dialog.getByRole('checkbox', { name: "Show MCP servers' views of their results" })
     expect(box).toBeChecked() // on to start with
     expect(dialog.getByText(/Other providers don't show MCP servers' views yet/)).toBeInTheDocument()

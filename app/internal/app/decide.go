@@ -142,7 +142,13 @@ type quickDecider struct {
 }
 
 func (q quickDecider) Info() core.DeciderInfo {
-	return core.DeciderInfo{ID: DeciderQuickTask, Model: q.model.Model}
+	// Another provider's is named too: two may have models of one name, or
+	// be left to their own default.
+	name := q.model.Model
+	if p := q.model.Provider; p != defaultPreferences().QuickTaskModel.Provider {
+		name = p + "/" + name
+	}
+	return core.DeciderInfo{ID: DeciderQuickTask, Model: name}
 }
 
 func (q quickDecider) Decide(ctx context.Context, d core.Decision) (core.Decided, error) {

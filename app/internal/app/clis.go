@@ -17,7 +17,7 @@ import (
 
 // Every AI provider's CLI: its adapter and installer, the version the user
 // runs, and whether it is installed and signed in. The first provider is
-// also s.Adapter and s.Installer, which containers and quick tasks use.
+// also s.Adapter and s.Installer, which containers use.
 
 type cliProvider struct {
 	adapter   core.Adapter
@@ -54,6 +54,17 @@ func (s *Service) reportedModels(provider string, models []core.ModelInfo) {
 	c.reported = models
 	c.mu.Unlock()
 	s.emit.Emit(EvtProviderStatus, s.ProviderStatus(context.Background(), provider, false))
+}
+
+// learnModels keeps the models a quick task found, for a provider that
+// hasn't said what it has yet.
+func (s *Service) learnModels(c *cliProvider, models []core.ModelInfo) {
+	c.mu.Lock()
+	known := len(c.models) > 0 || len(s.reportedOf(c)) > 0
+	c.mu.Unlock()
+	if !known {
+		s.reportedModels(c.adapter.ID(), models)
+	}
 }
 
 // reportedOf is what the provider's sessions last reported. Caller holds c.mu.

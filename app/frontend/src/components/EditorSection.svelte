@@ -3,6 +3,7 @@
   import type { Editor, Preferences } from '@goodegg/uncli-chat/lib/api'
   import { useApp } from '../lib/context'
   import { t } from '@goodegg/uncli-chat/lib/i18n.svelte'
+  import SettingsSection from './SettingsSection.svelte'
 
   // Settings → Editor: where Code sessions open the files a page lists, at
   // the line: the first editor installed (auto), a particular one, or the
@@ -43,10 +44,16 @@
   async function saveCommand() {
     if (await savePrefs({ ...prefs, editor: 'custom', editorCommand: command.trim() })) picked = null
   }
+  // Folded, what it says.
+  const summary = $derived.by(() => {
+    if (choice === 'custom') return command.trim() || t('settings.editorCustom')
+    if (choice === 'auto') return firstFound ? t('settings.editorAuto', { editor: firstFound }) : t('settings.editorAutoNone')
+    const e = editors.find(x => x.id === choice)
+    return e?.found ? e.label : t('settings.editorMissing', { editor: e?.label ?? choice })
+  })
 </script>
 
-<section id="settings-editor">
-  <h3>{t('settings.editorTitle')}</h3>
+<SettingsSection id="editor" title={t('settings.editorTitle')} {summary}>
   <p class="muted">{t('settings.editorBody')}</p>
   <select class="select" aria-label={t('settings.editorTitle')} value={choice} onchange={e => choose(e.currentTarget.value)}>
     <option value="auto">{firstFound ? t('settings.editorAuto', { editor: firstFound }) : t('settings.editorAutoNone')}</option>
@@ -64,18 +71,9 @@
   {:else if choice !== 'auto' && !editors.find(e => e.id === choice)?.found}
     <p class="hint warn">{t('settings.editorNotFound')}</p>
   {/if}
-</section>
+</SettingsSection>
 
 <style>
-  section {
-    margin-top: var(--space-5);
-    padding-top: var(--space-4);
-    border-top: 1px solid var(--border);
-  }
-  h3 {
-    margin: 0 0 var(--space-1);
-    font-size: var(--text-md);
-  }
   .muted {
     margin: 0 0 var(--space-3);
     font-size: var(--text-sm);

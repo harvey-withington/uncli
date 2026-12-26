@@ -6,6 +6,7 @@
   import { t } from '@goodegg/uncli-chat/lib/i18n.svelte'
   import { disablePush, enablePush, pushEnv, pushSupport, type PushEnv } from './push'
   import { useShell } from '@goodegg/uncli-chat/lib/shell.svelte'
+  import SettingsSection from '../components/SettingsSection.svelte'
 
   const shell = useShell()
 
@@ -52,10 +53,11 @@
     if (result === 'refused') shell.toast(t('push.refused'), 'info')
     noService = result === 'noService'
   })
+  // Folded, what it says.
+  const summary = $derived(info ? t(info.subscribed ? `settings.notify.${info.setting}` : 'settings.off') : '')
 </script>
 
-<section id="settings-push">
-  <h3>{t('settings.notifyTitle')}</h3>
+<SettingsSection id="push" title={t('settings.notifyTitle')} {summary}>
   <p class="muted">{t('push.body')}</p>
   {#if support !== 'ok' && !info?.subscribed}
     <button class="btn" disabled><Icon name="bell" size={14} />{t('push.turnOn')}</button>
@@ -82,18 +84,9 @@
       <button class="btn ghost" onclick={() => run(() => disablePush(app.backend))} disabled={busy}>{t('push.turnOff')}</button>
     </div>
   {/if}
-</section>
+</SettingsSection>
 
 <style>
-  section {
-    margin-top: var(--space-5);
-    padding-top: var(--space-4);
-    border-top: 1px solid var(--border);
-  }
-  h3 {
-    margin: 0 0 var(--space-1);
-    font-size: var(--text-md);
-  }
   .muted {
     margin: 0 0 var(--space-3);
     font-size: var(--text-sm);

@@ -19,6 +19,8 @@
   import ChevronUp from 'lucide-svelte/icons/chevron-up'
   import ChevronsLeft from 'lucide-svelte/icons/chevrons-left'
   import ChevronsRight from 'lucide-svelte/icons/chevrons-right'
+  import ChevronsDownUp from 'lucide-svelte/icons/chevrons-down-up'
+  import ChevronsUpDown from 'lucide-svelte/icons/chevrons-up-down'
   import CircleAlert from 'lucide-svelte/icons/circle-alert'
   import Code from 'lucide-svelte/icons/code'
   import Coffee from 'lucide-svelte/icons/coffee'
@@ -42,6 +44,8 @@
   import ImageIcon from 'lucide-svelte/icons/image'
   import Info from 'lucide-svelte/icons/info'
   import Lightbulb from 'lucide-svelte/icons/lightbulb'
+  import ListCollapse from 'lucide-svelte/icons/list-collapse'
+  import ListTree from 'lucide-svelte/icons/list-tree'
   import ListOrdered from 'lucide-svelte/icons/list-ordered'
   import Loader from 'lucide-svelte/icons/loader-circle'
   import LogIn from 'lucide-svelte/icons/log-in'
@@ -123,6 +127,7 @@
   const ICONS = {
     'arrow-up': ArrowUp, 'arrow-down': ArrowDown, 'arrow-right': ArrowRight, 'arrow-down-to-line': ArrowDownToLine, 'bar-chart': BarChart, bookmark: Bookmark, 'bookmark-check': BookmarkCheck,
     briefcase: Briefcase, check: Check, 'chevron-down': ChevronDown, 'chevron-up': ChevronUp, 'chevron-left': ChevronLeft, 'chevron-right': ChevronRight,
+    'chevrons-down-up': ChevronsDownUp, 'chevrons-up-down': ChevronsUpDown, 'list-collapse': ListCollapse, 'list-tree': ListTree,
     'chevrons-left': ChevronsLeft, 'chevrons-right': ChevronsRight, 'circle-alert': CircleAlert, code: Code, coffee: Coffee,
     copy: Copy, download: Download, file: File, 'file-text': FileText, clapperboard: Clapperboard, music: Music, film: Film, image: ImageIcon, 'folder-open': FolderOpen, gauge: Gauge, loader: Loader, 'log-in': LogIn,
     'message-circle': MessageCircle, microscope: Microscope, monitor: Monitor, server: Server, 'qr-code': QrCode, smartphone: Smartphone, 'arrow-left': ArrowLeft, folder: Folder, paperclip: Paperclip, 'wifi-off': WifiOff, moon: Moon, 'panel-right-close': PanelRightClose, 'panel-right-open': PanelRightOpen, pencil: Pencil,

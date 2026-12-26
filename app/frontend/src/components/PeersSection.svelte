@@ -7,6 +7,7 @@
   import { atServer } from '@goodegg/uncli-chat/lib/remoteonly'
   import Icon from '@goodegg/uncli-chat/components/Icon.svelte'
   import PeerList from './PeerList.svelte'
+  import SettingsSection from './SettingsSection.svelte'
 
   // Settings → Remote servers (decision 0031): pair this PC with another
   // UNCLI, as a phone pairs, to see its sessions in the sidebar. The link
@@ -55,10 +56,11 @@
       shell.toast(String(e), 'error')
     }
   }
+  // Folded, what it says.
+  const summary = $derived(app.servers.map(s => s.name).join(', ') || t('peers.summaryNone'))
 </script>
 
-<section id="settings-peers">
-  <h3>{t('peers.title')}</h3>
+<SettingsSection id="peers" title={t('peers.title')} {summary}>
   <p class="muted">{t(here ? 'peers.body' : 'peers.bodyPC')}</p>
   <div class="form">
     <label>
@@ -81,16 +83,9 @@
   </div>
   {#if error}<p class="note danger" role="alert">{error}</p>{/if}
   <PeerList />
-</section>
+</SettingsSection>
 
 <style>
-  section {
-    margin-top: var(--space-6);
-  }
-  h3 {
-    margin: 0 0 var(--space-1);
-    font-size: var(--text-md);
-  }
   .muted {
     margin: 0 0 var(--space-3);
     font-size: var(--text-sm);

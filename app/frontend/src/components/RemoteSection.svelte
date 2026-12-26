@@ -9,6 +9,7 @@
   import PairDialog from './PairDialog.svelte'
   import { atServer } from '@goodegg/uncli-chat/lib/remoteonly'
   import { useShell } from '@goodegg/uncli-chat/lib/shell.svelte'
+  import SettingsSection from './SettingsSection.svelte'
 
   const shell = useShell()
 
@@ -55,10 +56,11 @@
       busy = false
     }
   }
+  // Folded, what it says.
+  const summary = $derived(!status || !line ? '' : status.state === 'on' ? t('settings.on') : status.state === 'off' ? t('settings.off') : t(line.key, line.params))
 </script>
 
-<section id="settings-remote">
-  <h3>{t('remote.title')}</h3>
+<SettingsSection id="remote" title={t('remote.title')} {summary} warn={line?.tone === 'warn' || line?.tone === 'danger'}>
   <p class="muted">{t('remote.body')}</p>
   <div class="row">
     <label class="check">
@@ -93,17 +95,10 @@
     {#if !canPair}<span class="note">{t('pair.needsOn')}</span>{/if}
   </div>
   <DeviceList />
-</section>
+</SettingsSection>
 {#if pairing}<PairDialog onclose={() => (pairing = false)} />{/if}
 
 <style>
-  section {
-    margin-top: var(--space-3);
-  }
-  h3 {
-    margin: 0 0 var(--space-1);
-    font-size: var(--text-md);
-  }
   .muted {
     margin: 0 0 var(--space-3);
     font-size: var(--text-sm);

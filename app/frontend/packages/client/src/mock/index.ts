@@ -1142,6 +1142,7 @@ export function mockBackend(opts: { cli?: Partial<CLIStatus>; signInFailed?: boo
       }
       if (d?.provider === 'systemone' && !d.model?.trim()) throw new Error("enter the decision model's name, such as kev-latest or jev-1.13")
       prefs = structuredClone(p)
+      if (prefs.quickTaskModel.provider === 'claude') prefs.quickTaskModel.model ||= 'haiku'
       h?.preferencesChanged?.(structuredClone(prefs))
       return structuredClone(prefs)
     },

@@ -17,6 +17,7 @@ import (
 	"github.com/harvey-withington/uncli/app/internal/session"
 	"github.com/harvey-withington/uncli/app/internal/smartmark"
 	"github.com/harvey-withington/uncli/app/internal/store"
+	"github.com/harvey-withington/uncli/app/internal/texttask"
 )
 
 // Quick tasks are one-off text jobs outside any session: page summaries
@@ -116,9 +117,7 @@ func (s *Service) Preferences() Preferences {
 		_ = json.Unmarshal([]byte(raw), &saved)
 	}
 	p := saved.Preferences
-	if p.QuickTaskModel.Provider == "" || p.QuickTaskModel.Model == "" {
-		p.QuickTaskModel = defaultPreferences().QuickTaskModel
-	}
+	p.QuickTaskModel = p.QuickTaskModel.orDefault()
 	if !validSummary(p.AutoSummary) {
 		p.AutoSummary = SummaryOff
 		if saved.AutoSummarise {
@@ -150,11 +149,18 @@ func (s *Service) Preferences() Preferences {
 const EvtPreferences = "preferences:changed" // Preferences
 
 func (s *Service) SetPreferences(p Preferences) (Preferences, error) {
-	if _, err := s.textTasker(p.QuickTaskModel.Provider); err != nil {
-		return s.Preferences(), err
-	}
-	if strings.TrimSpace(p.QuickTaskModel.Model) == "" {
-		return s.Preferences(), errors.New("choose a model for quick tasks")
+	p.QuickTaskModel.Model = strings.TrimSpace(p.QuickTaskModel.Model)
+	p.QuickTaskModel = p.QuickTaskModel.orDefault()
+	// One already chosen may have been uninstalled since: the tasks say so,
+	// and the other settings can still be saved.
+	if id := p.QuickTaskModel.Provider; id != s.Preferences().QuickTaskModel.Provider {
+		c, err := s.cli(id)
+		if err == nil {
+			err = canRunTasks(c.adapter)
+		}
+		if err != nil {
+			return s.Preferences(), err
+		}
 	}
 	if !validSummary(p.AutoSummary) {
 		return s.Preferences(), fmt.Errorf("unknown summary setting %q", p.AutoSummary)
@@ -226,11 +232,24 @@ func (s *Service) SetPreferences(p Preferences) (Preferences, error) {
 	return saved, nil
 }
 
-func (s *Service) textTasker(provider string) (core.TextTasker, error) {
-	if provider == s.Adapter.ID() {
-		return s.Adapter, nil
+// orDefault fills in a choice of nothing. A provider with no model named is
+// a choice, its CLI's own default, except on the default one, where it's the
+// light model quick tasks start with.
+func (r ModelRef) orDefault() ModelRef {
+	def := defaultPreferences().QuickTaskModel
+	if r.Provider == "" || (r.Provider == def.Provider && r.Model == "") {
+		return def
 	}
-	return nil, fmt.Errorf("no provider %q for quick tasks", provider)
+	return r
+}
+
+// canRunTasks says why a provider can't run quick tasks; nil when it can:
+// with its CLI's own command for one, or as a conversation of one turn.
+func canRunTasks(ad core.Adapter) error {
+	if _, ok := ad.(core.TextTasker); ok {
+		return nil
+	}
+	return texttask.Supports(ad)
 }
 
 // RunTextTask runs a quick task on the user's chosen model.
@@ -241,11 +260,14 @@ func (s *Service) RunTextTask(ctx context.Context, t core.TextTask) (core.TextRe
 // runTextTaskOn runs a quick task on the given model: a call of its own,
 // outside any session.
 func (s *Service) runTextTaskOn(ctx context.Context, ref ModelRef, t core.TextTask) (core.TextResult, ModelRef, error) {
-	tasker, err := s.textTasker(ref.Provider)
+	c, err := s.cli(ref.Provider)
 	if err != nil {
 		return core.TextResult{}, ref, err
 	}
-	bin, _, err := s.binary(ctx)
+	if err := canRunTasks(c.adapter); err != nil {
+		return core.TextResult{}, ref, err
+	}
+	bin, _, err := s.binaryOf(ctx, c.adapter.ID())
 	if err != nil {
 		return core.TextResult{}, ref, err
 	}
@@ -258,10 +280,16 @@ func (s *Service) runTextTaskOn(ctx context.Context, ref ModelRef, t core.TextTa
 		defer stop()
 	}
 	// An empty folder of its own: from any other the CLI would read that
-	// folder's CLAUDE.md and memory into the task.
+	// folder's instructions and memory into the task.
 	dir := filepath.Join(s.Paths.Cache, "quick-tasks")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return core.TextResult{}, ref, err
+	}
+	tasker, ok := c.adapter.(core.TextTasker)
+	if !ok {
+		res, err := texttask.Run(ctx, local.New(), c.adapter, bin, dir, t)
+		s.learnModels(c, res.Models)
+		return res.TextResult, ref, err
 	}
 	out, runErr := local.RunInputIn(ctx, dir, tasker.TextTaskCommand(bin, t), t.Prompt)
 	res, err := tasker.ParseTextTask(out)

@@ -62,7 +62,7 @@ var features = []feature{
 			return false
 		}
 		_, _, err := w.svc.RunTextTask(context.Background(), core.TextTask{Prompt: "hi"})
-		return err == nil || !strings.Contains(err.Error(), "for quick tasks")
+		return err == nil || !strings.Contains(err.Error(), "can't run quick tasks")
 	}},
 	{"seen to ask before it writes", func(_ world, p app.Provider) bool { return seenToAsk[p.ID] != "" }},
 	{"attach images", func(_ world, p app.Provider) bool { return p.Capabilities.Takes("image/png") }},

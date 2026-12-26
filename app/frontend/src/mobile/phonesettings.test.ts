@@ -4,6 +4,7 @@ import { serverKey, withServer } from '@goodegg/uncli-chat/lib/api'
 import type { Backend, Handlers } from '@goodegg/uncli-chat/lib/api'
 import { mockBackend } from '@goodegg/uncli-client/mock'
 import MobileApp from './MobileApp.svelte'
+import { openTab as unfoldTab } from '../components/settings.testutil'
 
 // The PC's settings from a paired phone (decision 0058).
 function phoneBackend(): Backend {
@@ -14,7 +15,7 @@ async function openTab(backend: Backend, name: string) {
   render(MobileApp, { props: { backend } })
   await screen.findByRole('list', { name: 'Sessions' })
   await fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
-  await fireEvent.click(screen.getByRole('tab', { name }))
+  await unfoldTab(screen.getByRole('tab', { name }))
 }
 
 afterEach(() => {

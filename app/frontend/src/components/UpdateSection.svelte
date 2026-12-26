@@ -6,6 +6,7 @@
   import { t } from '@goodegg/uncli-chat/lib/i18n.svelte'
   import Icon from '@goodegg/uncli-chat/components/Icon.svelte'
   import { atServer } from '@goodegg/uncli-chat/lib/remoteonly'
+  import SettingsSection from './SettingsSection.svelte'
 
   // Settings → Updates (decision 0025): the version this is, whether it
   // looks for newer releases by itself, Check now, and Update now when
@@ -36,10 +37,11 @@
     if (u.checkedAt) return t('update.upToDate', { when: relativeTime(u.checkedAt) })
     return t('update.notChecked')
   })
+  // Folded, what it says.
+  const summary = $derived(wentBack || line)
 </script>
 
-<section id="settings-updates">
-  <h3>{t('update.title')}</h3>
+<SettingsSection id="updates" title={t('update.title')} {summary} warn={!!wentBack || !!u?.available || u?.state === 'error'}>
   <p class="muted">{u && !u.dev ? t(atServer(app.backend) ? 'update.version' : 'update.versionRemote', { version: u.current }) : t('update.body')}</p>
   <label class="check">
     <input
@@ -70,18 +72,9 @@
       {/if}
     {/if}
   </div>
-</section>
+</SettingsSection>
 
 <style>
-  section {
-    margin-top: var(--space-5);
-    padding-top: var(--space-4);
-    border-top: 1px solid var(--border);
-  }
-  h3 {
-    margin: 0 0 var(--space-1);
-    font-size: var(--text-md);
-  }
   .muted {
     margin: 0 0 var(--space-3);
     font-size: var(--text-sm);

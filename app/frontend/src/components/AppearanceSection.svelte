@@ -5,6 +5,7 @@
   import { setTheme, theme, type Theme } from '../lib/theme.svelte'
   import { enterSetting, setEnterSetting, type EnterSetting } from '@goodegg/uncli-chat/lib/enterkey.svelte'
   import Icon from '@goodegg/uncli-chat/components/Icon.svelte'
+  import SettingsSection from './SettingsSection.svelte'
 
   // Settings → General → Appearance: the theme (the sidebar's toggle cycles
   // the same setting), what Enter does in the message box (for this
@@ -38,10 +39,11 @@
     await check()
     reloading = false
   }
+  // Folded, what it says.
+  const summary = $derived(t(`settings.theme.${theme.value}`))
 </script>
 
-<section id="settings-appearance">
-  <h3>{t('settings.appearanceTitle')}</h3>
+<SettingsSection id="appearance" title={t('settings.appearanceTitle')} {summary}>
   <div class="grid">
     <label for="theme">{t('settings.theme')}</label>
     <select id="theme" class="select" value={theme.value} onchange={e => setTheme(e.currentTarget.value as Theme)}>
@@ -65,18 +67,9 @@
       </button>
     </div>
   </div>
-</section>
+</SettingsSection>
 
 <style>
-  section {
-    margin-top: var(--space-5);
-    padding-top: var(--space-4);
-    border-top: 1px solid var(--border);
-  }
-  h3 {
-    margin: 0 0 var(--space-3);
-    font-size: var(--text-md);
-  }
   .grid {
     display: grid;
     grid-template-columns: fit-content(40%) minmax(0, 1fr);

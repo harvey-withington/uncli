@@ -85,4 +85,5 @@ Option 3, with room for an escape hatch later.
   binary already on the user's machine is "at their own risk", as for the
   built-ins.
 - Containers, quick tasks and import stay with the first provider until
-  the core is generalised (the plugin card's later slices).
+  the core is generalised (the plugin card's later slices). Containers have
+  been since (0052), and quick tasks (0060).

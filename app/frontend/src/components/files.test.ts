@@ -6,6 +6,7 @@ import type { Page } from '@goodegg/uncli-chat/lib/api'
 import { APP_CONTEXT } from '../lib/context'
 import { AppStore } from '../stores/app.svelte'
 import PageView from '@goodegg/uncli-chat/components/PageView.svelte'
+import { openTab } from './settings.testutil'
 
 const ctx = (s: AppStore) => new Map([[APP_CONTEXT, s]])
 
@@ -68,7 +69,7 @@ describe('Changed files', () => {
     render(App, { props: { backend } })
     await fireEvent.click(await screen.findByRole('button', { name: /UNCLI (\d|dev)/ }))
     const dialog = await screen.findByRole('dialog', { name: 'Settings' })
-    await fireEvent.click(within(dialog).getByRole('tab', { name: 'General' }))
+    await openTab(within(dialog).getByRole('tab', { name: 'General' }))
     const select = within(dialog).getByRole('combobox', { name: 'Editor' })
     expect(within(select).getAllByRole('option').map(o => o.textContent)).toEqual([
       'Automatic: VS Code', 'VS Code', 'Cursor (not installed)', 'Antigravity (not installed)', 'My own command…',

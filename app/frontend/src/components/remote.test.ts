@@ -8,12 +8,13 @@ import { atServer } from '@goodegg/uncli-chat/lib/remoteonly'
 import { APP_CONTEXT } from '../lib/context'
 import Composer from '@goodegg/uncli-chat/components/Composer.svelte'
 import SessionPane from '@goodegg/uncli-chat/components/SessionPane.svelte'
+import { openTab } from './settings.testutil'
 
 async function openRemote(backend = mockBackend()) {
   render(App, { props: { backend } })
   await fireEvent.click(await screen.findByRole('button', { name: /UNCLI (\d|dev)/ }))
   const dialog = await screen.findByRole('dialog', { name: 'Settings' })
-  await fireEvent.click(within(dialog).getByRole('tab', { name: 'Remote access' }))
+  await openTab(within(dialog).getByRole('tab', { name: 'Remote access' }))
   return dialog
 }
 

@@ -4,6 +4,12 @@ What changed in each release of UNCLI, newest first. The release workflow
 publishes a version's section as its release notes, so each heading is
 `## <version>` exactly as tagged, without the v.
 
+## Unreleased
+
+- **Settings at a glance.** Each section in Settings folds to one line saying what's set, on the PC and the phone; click it to open it. Buttons at the top expand or collapse them all, and choose whether one section is open at a time or as many as you like, which UNCLI remembers.
+- **Quick tasks on any CLI.** Page summaries and command checks can run on the Antigravity CLI and every plugin; choosing anything but Claude Code gave an error. The model list now shows the chosen CLI's own models.
+- **Explain uses the session's own CLI,** with that CLI's models to choose from. It used to run on Claude Code whichever CLI the session was on.
+
 ## 0.30.0-alpha
 
 Uninstall plugins, an easier phone, and an app's own rules always applied with the Antigravity CLI.

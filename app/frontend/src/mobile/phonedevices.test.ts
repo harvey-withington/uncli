@@ -6,6 +6,7 @@ import { mockBackend } from '@goodegg/uncli-client/mock'
 import MobileApp from './MobileApp.svelte'
 import UnlockDialog from './UnlockDialog.svelte'
 import { fromBase64url, toBase64url, type UnlockEnv } from './unlock'
+import { openTab } from '../components/settings.testutil'
 
 // Who can reach the PC, managed from a paired phone (decision 0057).
 function phoneBackend(): Backend {
@@ -17,7 +18,7 @@ async function openRemote(backend: Backend) {
   render(MobileApp, { props: { backend } })
   await screen.findByRole('list', { name: 'Sessions' })
   await fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
-  await fireEvent.click(screen.getByRole('tab', { name: 'Remote access' }))
+  await openTab(screen.getByRole('tab', { name: 'Remote access' }))
   return screen.findByRole('list', { name: 'Paired devices' })
 }
 

@@ -4,6 +4,7 @@ import App from '../App.svelte'
 import { mockBackend } from '@goodegg/uncli-client/mock'
 import type { Handlers } from '@goodegg/uncli-chat/lib/api'
 import { AppStore } from '../stores/app.svelte'
+import { openTab } from './settings.testutil'
 
 describe('Notifications', () => {
   it('Settings saves which notifications to show and shows a test', async () => {
@@ -13,7 +14,7 @@ describe('Notifications', () => {
     render(App, { props: { backend } })
     await fireEvent.click(await screen.findByRole('button', { name: /UNCLI (\d|dev)/ }))
     const dialog = await screen.findByRole('dialog', { name: 'Settings' })
-    await fireEvent.click(within(dialog).getByRole('tab', { name: 'Application' }))
+    await openTab(within(dialog).getByRole('tab', { name: 'Application' }))
     const select = within(dialog).getByRole('combobox', { name: 'Notifications' })
     expect(select).toHaveValue('all')
     expect(within(select).getAllByRole('option').map(o => o.textContent)).toEqual([
@@ -32,7 +33,7 @@ describe('Notifications', () => {
     render(App, { props: { backend } })
     await fireEvent.click(await screen.findByRole('button', { name: /UNCLI (\d|dev)/ }))
     const dialog = await screen.findByRole('dialog', { name: 'Settings' })
-    await fireEvent.click(within(dialog).getByRole('tab', { name: 'Application' }))
+    await openTab(within(dialog).getByRole('tab', { name: 'Application' }))
     expect(within(dialog).getByText(/keeps UNCLI running in the tray/)).toBeInTheDocument()
     const box = within(dialog).getByRole('checkbox', { name: 'Start with Windows, minimised to the tray' })
     expect(box).not.toBeChecked()
@@ -46,7 +47,7 @@ describe('Notifications', () => {
     render(App, { props: { backend } })
     await fireEvent.click(await screen.findByRole('button', { name: /UNCLI (\d|dev)/ }))
     const dialog = await screen.findByRole('dialog', { name: 'Settings' })
-    await fireEvent.click(within(dialog).getByRole('tab', { name: 'Application' }))
+    await openTab(within(dialog).getByRole('tab', { name: 'Application' }))
     const box = within(dialog).getByRole('checkbox', { name: 'Carry on answers cut off by a restart' })
     expect(box).not.toBeChecked()
     expect(box).toHaveAccessibleDescription(/Answers you stopped yourself stay stopped/)

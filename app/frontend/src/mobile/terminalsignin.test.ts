@@ -7,6 +7,7 @@ import type { Backend } from '@goodegg/uncli-chat/lib/api'
 import type { TerminalScreenOptions } from '../lib/terminalscreen'
 import { linksIn } from '../lib/terminallinks'
 import MobileApp from './MobileApp.svelte'
+import { openTab } from '../components/settings.testutil'
 
 // xterm.js needs a real browser: this one keeps the text it's given.
 const drawn = vi.hoisted(() => ({ text: '', o: null as TerminalScreenOptions | null, disposed: false }))
@@ -40,7 +41,7 @@ describe('a sign-in\u2019s terminal on the phone', () => {
     render(MobileApp, { props: { backend } })
     await screen.findByRole('list', { name: 'Sessions' })
     await fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
-    await fireEvent.click(screen.getByRole('tab', { name: 'AI Providers' }))
+    await openTab(screen.getByRole('tab', { name: 'AI Providers' }))
     const example = within(await screen.findByRole('region', { name: /^Example CLI/ }))
     await fireEvent.click(await example.findByRole('button', { name: button }))
     return { example, dialog: within(await screen.findByRole('dialog', { name: 'Sign in to Example CLI' })) }

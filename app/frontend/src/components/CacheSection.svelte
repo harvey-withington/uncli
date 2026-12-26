@@ -2,6 +2,7 @@
   import type { Preferences, PromptCache } from '@goodegg/uncli-chat/lib/api'
   import { useApp } from '../lib/context'
   import { t } from '@goodegg/uncli-chat/lib/i18n.svelte'
+  import SettingsSection from './SettingsSection.svelte'
 
   // Settings → AI Providers → Conversation cache: how long a session's
   // conversation stays cached after its last message. Takes effect at each
@@ -17,10 +18,11 @@
   const names = $derived(app.namesFor())
   const choices: PromptCache[] = ['auto', '5m', '1h']
   const current = $derived(prefs.promptCache ?? 'auto')
+  // Folded, what it says.
+  const summary = $derived(t(`settings.cache.${current}`))
 </script>
 
-<section id="settings-cache">
-  <h3>{t('settings.cacheTitle')}</h3>
+<SettingsSection id="cache" title={t('settings.cacheTitle')} {summary}>
   <p class="muted">{t('settings.cacheBody')}</p>
   <select
     class="select"
@@ -34,18 +36,9 @@
   </select>
   <p class="hint">{t(`settings.cacheHint.${current}`, names)}</p>
   <p class="hint">{t('settings.cacheScope', names)}</p>
-</section>
+</SettingsSection>
 
 <style>
-  section {
-    margin-top: var(--space-5);
-    padding-top: var(--space-4);
-    border-top: 1px solid var(--border);
-  }
-  h3 {
-    margin: 0 0 var(--space-1);
-    font-size: var(--text-md);
-  }
   .muted {
     margin: 0 0 var(--space-3);
     font-size: var(--text-sm);

@@ -150,13 +150,14 @@ func (s *Service) ExplainPage(ctx context.Context, sessionID, pageID string, o E
 	if o.Detail != "thorough" {
 		o.Detail = "brief"
 	}
-	ref := ModelRef{Provider: s.Adapter.ID(), Model: o.Model}
+	// On the session's own CLI, with the session's model unless another of
+	// its models was chosen.
+	ref := ModelRef{Provider: rec.Adapter, Model: o.Model}
+	if ref.Provider == "" {
+		ref.Provider = s.Adapter.ID()
+	}
 	if ref.Model == "" {
-		if rec.Adapter == s.Adapter.ID() || rec.Adapter == "" {
-			ref.Model = rec.Model
-		} else {
-			ref = s.Preferences().QuickTaskModel
-		}
+		ref.Model = rec.Model
 	}
 	prompt, ids := explainPrompt(pages, at, changes, rec.Workdir, o)
 	res, ref, err := s.runTextTaskOn(ctx, ref, core.TextTask{

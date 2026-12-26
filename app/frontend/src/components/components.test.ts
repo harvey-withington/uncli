@@ -11,6 +11,7 @@ import OutlinePanel from '@goodegg/uncli-chat/components/OutlinePanel.svelte'
 import PageView from '@goodegg/uncli-chat/components/PageView.svelte'
 import Sidebar from './Sidebar.svelte'
 import { openAt, useFolder } from './browse.testutil'
+import { openTab } from './settings.testutil'
 
 async function store() {
   const s = new AppStore(mockBackend())
@@ -405,7 +406,7 @@ describe('Settings', () => {
     render(App, { props: { backend } })
     await fireEvent.click(await screen.findByRole('button', { name: /UNCLI (\d|dev)/ }))
     const dialog = await screen.findByRole('dialog', { name: 'Settings' })
-    await fireEvent.click(within(dialog).getByRole('tab', { name: 'General' }))
+    await openTab(within(dialog).getByRole('tab', { name: 'General' }))
     const model = within(dialog).getByRole('combobox', { name: 'Model' })
     expect(model).toHaveValue('haiku')
     await fireEvent.change(model, { target: { value: 'sonnet' } })
@@ -417,13 +418,32 @@ describe('Settings', () => {
     expect(await within(dialog).findByText(/Every answer of more than one paragraph/)).toBeInTheDocument()
   })
 
+  it("offers each provider's own models for quick tasks", async () => {
+    const backend = mockBackend()
+    const spy = vi.spyOn(backend, 'setPreferences')
+    render(App, { props: { backend } })
+    await fireEvent.click(await screen.findByRole('button', { name: /UNCLI (\d|dev)/ }))
+    const dialog = await screen.findByRole('dialog', { name: 'Settings' })
+    await openTab(within(dialog).getByRole('tab', { name: 'General' }))
+    const model = within(dialog).getByRole('combobox', { name: 'Model' })
+    const offered = () => within(model).getAllByRole('option').map(o => o.textContent ?? '')
+    const provider = within(dialog).getByRole('combobox', { name: 'Provider' })
+    await fireEvent.change(provider, { target: { value: 'antigravity' } })
+    await waitFor(() => expect(spy).toHaveBeenLastCalledWith(expect.objectContaining({ quickTaskModel: { provider: 'antigravity', model: '' } })))
+    await waitFor(() => expect(offered()[0]).toMatch(/default$/))
+    expect(offered().length).toBeGreaterThan(1)
+    expect(offered().join()).not.toMatch(/Haiku/)
+    await fireEvent.change(provider, { target: { value: 'claude' } })
+    await waitFor(() => expect(model).toHaveValue('haiku'))
+  })
+
   it('saves the conversation cache and explains each choice', async () => {
     const backend = mockBackend()
     const spy = vi.spyOn(backend, 'setPreferences')
     render(App, { props: { backend } })
     await fireEvent.click(await screen.findByRole('button', { name: /UNCLI (\d|dev)/ }))
     const dialog = await screen.findByRole('dialog', { name: 'Settings' })
-    await fireEvent.click(within(dialog).getByRole('tab', { name: 'AI Providers' }))
+    await openTab(within(dialog).getByRole('tab', { name: 'AI Providers' }))
     const cache = within(dialog).getByRole('combobox', { name: 'Conversation cache' })
     expect(cache).toHaveValue('auto')
     expect(within(dialog).getByText(/an hour while your Claude subscription is within its plan/)).toBeInTheDocument()
@@ -1033,7 +1053,7 @@ describe('Decision model', () => {
     render(App, { props: { backend } })
     await fireEvent.click(await screen.findByRole('button', { name: /UNCLI (\d|dev)/ }))
     const dlg = await screen.findByRole('dialog', { name: 'Settings' })
-    await fireEvent.click(within(dlg).getByRole('tab', { name: 'Approvals' }))
+    await openTab(within(dlg).getByRole('tab', { name: 'Approvals' }))
     const use = within(dlg).getByRole('combobox', { name: 'Decision model' })
     expect(use).toHaveValue('quick-task')
 

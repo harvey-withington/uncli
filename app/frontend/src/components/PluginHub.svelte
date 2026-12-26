@@ -7,6 +7,7 @@
   import Icon from '@goodegg/uncli-chat/components/Icon.svelte'
   import { uninstallPlugin } from '../lib/uninstall'
   import { useShell } from '@goodegg/uncli-chat/lib/shell.svelte'
+  import SettingsSection from './SettingsSection.svelte'
 
   // Settings → AI Providers → Plugin hub (decision 0039): the community's
   // provider plugins, with how each has been reported to work as it is now.
@@ -67,8 +68,7 @@
   const when = $derived(listing?.fetched ? t('hub.fetched', { when: relativeTime(Date.parse(listing.fetched)) }) : t('hub.shipped'))
 </script>
 
-<section id="settings-plugin-hub" aria-labelledby="hub-title">
-  <h3 id="hub-title">{t('hub.title')}</h3>
+<SettingsSection id="plugin-hub" title={t('hub.title')}>
   <p class="muted">{t('hub.intro')}</p>
   <div class="bar">
     <button class="btn small" onclick={() => load(true)} disabled={refreshing}>
@@ -124,18 +124,9 @@
       </ul>
     {/if}
   {/if}
-</section>
+</SettingsSection>
 
 <style>
-  section {
-    margin-top: var(--space-5);
-    padding-top: var(--space-4);
-    border-top: 1px solid var(--border);
-  }
-  h3 {
-    margin: 0 0 var(--space-2);
-    font-size: var(--text-lg);
-  }
   .muted {
     margin: 0 0 var(--space-3);
     font-size: var(--text-sm);

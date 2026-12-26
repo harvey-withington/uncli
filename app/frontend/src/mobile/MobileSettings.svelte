@@ -1,26 +1,13 @@
 <script lang="ts">
-  import AppearanceSection from '../components/AppearanceSection.svelte'
-  import CacheSection from '../components/CacheSection.svelte'
-  import ContainersSection from '../components/ContainersSection.svelte'
+  import SettingsPanel from '../components/SettingsPanel.svelte'
+  import SettingsSection from '../components/SettingsSection.svelte'
   import Modal from '@goodegg/uncli-chat/components/Modal.svelte'
-  import DecisionSection from '../components/DecisionSection.svelte'
-  import EditorSection from '../components/EditorSection.svelte'
-  import NotifySection from '../components/NotifySection.svelte'
-  import PeersSection from '../components/PeersSection.svelte'
-  import PluginHub from '../components/PluginHub.svelte'
-  import ProviderSection from '../components/ProviderSection.svelte'
-  import QuickSection from '../components/QuickSection.svelte'
-  import RemoteSection from '../components/RemoteSection.svelte'
-  import SafeSection from '../components/SafeSection.svelte'
-  import SmartBookmarkSection from '../components/SmartBookmarkSection.svelte'
-  import StartupSection from '../components/StartupSection.svelte'
-  import UpdateSection from '../components/UpdateSection.svelte'
-  import ViewsSection from '../components/ViewsSection.svelte'
   import { t } from '@goodegg/uncli-chat/lib/i18n.svelte'
   import { onMount, untrack, type Snippet } from 'svelte'
   import { hold } from '@goodegg/uncli-chat/lib/backguard'
   import { useShell } from '@goodegg/uncli-chat/lib/shell.svelte'
   import { useApp } from '../lib/context'
+  import { SettingsFold } from '../lib/settingsfold.svelte'
   import { loadSettingsTab, nextTab, saveSettingsTab, showSection, tabsFor, type SettingsTab } from '../lib/settings'
 
   const shell = useShell()
@@ -49,8 +36,7 @@
   let { server, nickname, onrename, deviceName, version, onforget, onclose, notifications }: Props = $props()
 
   const tabs = $derived(tabsFor(app.boot?.platform))
-  const prefs = $derived(app.boot?.preferences)
-  const savePrefs = app.savePrefs
+  const fold = new SettingsFold()
   let tab = $state<SettingsTab>(untrack(() => loadSettingsTab(tabs)))
   let panel: HTMLElement | undefined = $state()
 
@@ -74,7 +60,7 @@
     const at = app.settingsAt
     if (!at) return
     app.settingsAt = ''
-    showSection(at, untrack(() => tabs), choose)
+    showSection(at, untrack(() => tabs), choose, fold)
   })
 
   // ← / → / Home / End move between the tabs (one tab stop).
@@ -108,60 +94,29 @@
     {/each}
   </div>
   <div class="panel" id="settings-panel" role="tabpanel" aria-labelledby="settings-tab-{tab}" tabindex="-1" bind:this={panel}>
-    {#if tab === 'general'}
-      <AppearanceSection />
-      {#if prefs}
-        <EditorSection {prefs} {savePrefs} />
-        <QuickSection {prefs} {savePrefs} />
-        <SmartBookmarkSection />
-      {/if}
-    {:else if tab === 'application'}
-      {@render notifications?.()}
-      {#if prefs}
-        <NotifySection {prefs} {savePrefs} />
-        <StartupSection {prefs} {savePrefs} />
-        <UpdateSection {prefs} {savePrefs} />
-      {/if}
-    {:else if tab === 'approvals'}
-      <SafeSection {savePrefs} />
-      {#if prefs}<DecisionSection {prefs} {savePrefs} />{/if}
-    {:else if tab === 'providers'}
-      {#each app.boot?.providers ?? [] as p (p.id)}
-        <ProviderSection provider={p} />
-      {/each}
-      {#if prefs}
-        <CacheSection {prefs} {savePrefs} />
-        <ViewsSection {prefs} {savePrefs} />
-      {/if}
-    {:else if tab === 'plugins'}
-      <PluginHub />
-    {:else if tab === 'containers'}
-      <ContainersSection />
-    {:else}
-      <section>
-        <h3>{t('mobile.thisDevice')}</h3>
-        <dl>
-          <dt>{t('mobile.deviceName')}</dt>
-          <dd>{deviceName || '–'}</dd>
-          <dt>{t('mobile.server')}</dt>
-          <dd>{server}</dd>
-          <dt>{t('mobile.serverVersion')}</dt>
-          <dd>{version || '–'}</dd>
-        </dl>
-      </section>
-      <section>
-        <h3>{t('mobile.pairing')}</h3>
-        <label class="field">
-          <span>{t('mobile.nickname')}</span>
-          <input class="input" value={nickname} onchange={e => onrename(e.currentTarget.value)} maxlength="40" autocomplete="off" placeholder={t('mobile.nicknamePlaceholder')} aria-describedby="nickname-hint" />
-        </label>
-        <p class="muted" id="nickname-hint">{t('mobile.nicknameHint')}</p>
-        <p class="muted">{t('mobile.forgetHint')}</p>
-        <button class="btn danger-outline" onclick={forget}>{t('mobile.forget')}</button>
-      </section>
-      <RemoteSection />
-      <PeersSection />
-    {/if}
+    <SettingsPanel {tab} {fold} {notifications}>
+      {#snippet device()}
+        <SettingsSection id="device" title={t('mobile.thisDevice')} summary={deviceName}>
+          <dl>
+            <dt>{t('mobile.deviceName')}</dt>
+            <dd>{deviceName || '–'}</dd>
+            <dt>{t('mobile.server')}</dt>
+            <dd>{server}</dd>
+            <dt>{t('mobile.serverVersion')}</dt>
+            <dd>{version || '–'}</dd>
+          </dl>
+        </SettingsSection>
+        <SettingsSection id="pairing" title={t('mobile.pairing')} summary={nickname || server}>
+          <label class="field">
+            <span>{t('mobile.nickname')}</span>
+            <input class="input" value={nickname} onchange={e => onrename(e.currentTarget.value)} maxlength="40" autocomplete="off" placeholder={t('mobile.nicknamePlaceholder')} aria-describedby="nickname-hint" />
+          </label>
+          <p class="muted" id="nickname-hint">{t('mobile.nicknameHint')}</p>
+          <p class="muted">{t('mobile.forgetHint')}</p>
+          <button class="btn danger-outline" onclick={forget}>{t('mobile.forget')}</button>
+        </SettingsSection>
+      {/snippet}
+    </SettingsPanel>
   </div>
 </Modal>
 
@@ -205,26 +160,8 @@
     min-height: 40px;
     white-space: nowrap;
   }
-  section + section,
-  :global(section) + section {
-    margin-top: var(--space-5);
-    padding-top: var(--space-4);
-    border-top: 1px solid var(--border);
-  }
-  section + :global(#settings-remote) {
-    margin-top: var(--space-4);
-    padding-top: var(--space-4);
-    border-top: 1px solid var(--border);
-  }
-  /* The first section of a tab needs no divider above it. */
-  .panel > :global(section:first-child) {
-    margin-top: 0;
-    padding-top: 0;
-    border-top: 0;
-  }
-  h3 {
-    margin: 0 0 var(--space-2);
-    font-size: var(--text-md);
+  .panel :global(.btn.icon) {
+    min-width: 40px;
   }
   dl {
     display: grid;
