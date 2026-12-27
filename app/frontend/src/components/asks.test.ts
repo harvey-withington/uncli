@@ -33,6 +33,27 @@ describe('Questions and plans from the model', () => {
     expect(await screen.findByText(/places that fit what you picked/, {}, { timeout: 4000 })).toBeInTheDocument()
   }, 15000)
 
+  it('folds a question away to read the page behind it, and brings it back as it was', async () => {
+    render(App, { props: { backend: mockBackend() } })
+    await ask('ask me where to go')
+    const card = within(await screen.findByRole('alertdialog', { name: 'Claude asks' }, { timeout: 3000 }))
+    await fireEvent.click(card.getByRole('radio', { name: /Porto/ }))
+    await fireEvent.input(card.getByRole('textbox', { name: 'Your own answer to question 2' }), { target: { value: 'a picnic' } })
+
+    const head = card.getByRole('button', { name: /^Claude asks/ })
+    expect(head).toHaveAttribute('aria-expanded', 'true')
+    await fireEvent.click(head)
+    expect(head).toHaveAttribute('aria-expanded', 'false')
+    expect(head).toHaveTextContent('Which city do you prefer? · Which meals should I plan?')
+    expect(card.queryByRole('radio')).toBeNull()
+    expect(card.queryByRole('button', { name: 'Skip' })).toBeNull()
+
+    await fireEvent.click(head)
+    expect(card.getByRole('radio', { name: /Porto/ })).toHaveAttribute('aria-checked', 'true')
+    expect(card.getByRole('textbox', { name: 'Your own answer to question 2' })).toHaveValue('a picnic')
+    expect(card.getByRole('button', { name: 'Answer' })).toBeEnabled()
+  }, 15000)
+
   it('shows a plan, sends it back with a note, and approves the next', async () => {
     const backend = mockBackend()
     const answer = vi.spyOn(backend, 'answerAsk')

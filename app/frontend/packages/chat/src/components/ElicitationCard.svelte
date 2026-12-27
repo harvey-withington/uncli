@@ -5,6 +5,7 @@
   import { t } from '../lib/i18n.svelte'
   import ElicitInput from './ElicitInput.svelte'
   import Icon from './Icon.svelte'
+  import RequestCard from './RequestCard.svelte'
   import { useShell } from '../lib/shell.svelte'
 
   const shell = useShell()
@@ -55,18 +56,21 @@
   }
 </script>
 
-<div class="card" class:waiting={e.waiting} role={e.waiting ? 'status' : 'alertdialog'} aria-label={t('elicit.title', { server: e.server })}>
+<RequestCard
+  icon={e.mode === 'url' ? 'external-link' : 'plug'}
+  title={t('elicit.title', { server: e.server })}
+  hint={e.waiting ? t('elicit.finishing', { site: hostOf(e.url ?? '') }) : t('approval.waiting', names)}
+  summary={e.message}
+  tone={e.waiting ? 'plain' : 'accent'}
+  busy={e.waiting}
+  compact
+>
+  {#snippet actions()}
+    {#if !e.waiting}
+      <button type="button" class="dismiss" aria-label={t('elicit.dismiss')} title={t('elicit.dismiss')} onclick={() => reply('cancel', null)} disabled={busy}><Icon name="x" size={14} /></button>
+    {/if}
+  {/snippet}
   <form onsubmit={send}>
-    <div class="head">
-      <span class="icon"><Icon name={e.mode === 'url' ? 'external-link' : 'plug'} size={14} /></span>
-      <span class="title">{t('elicit.title', { server: e.server })}</span>
-      {#if e.waiting}
-        <span class="hint"><Icon name="loader" spin size={12} />{t('elicit.finishing', { site: hostOf(e.url ?? '') })}</span>
-      {:else}
-        <span class="hint">{t('approval.waiting', names)}</span>
-        <button type="button" class="dismiss" aria-label={t('elicit.dismiss')} title={t('elicit.dismiss')} onclick={() => reply('cancel', null)} disabled={busy}><Icon name="x" size={14} /></button>
-      {/if}
-    </div>
     {#if e.message}<p class="message">{e.message}</p>{/if}
     {#if e.unreadable}
       <p class="unreadable"><Icon name="triangle-alert" size={13} /><span>{t('elicit.unreadable', { why: e.unreadable })}</span></p>
@@ -97,40 +101,9 @@
       {/if}
     </div>
   </form>
-</div>
+</RequestCard>
 
 <style>
-  .card {
-    max-width: calc(var(--reading-width) + 2 * var(--space-6));
-    margin: 0 auto var(--space-3);
-    padding: var(--space-2) var(--space-3);
-    border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--border));
-    border-radius: var(--radius-lg);
-    background: color-mix(in srgb, var(--accent-soft) 60%, var(--surface));
-    box-shadow: var(--shadow-md);
-    font-size: var(--text-sm);
-    line-height: 1.35;
-  }
-  .head {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-  }
-  .icon {
-    display: inline-flex;
-    color: var(--accent);
-  }
-  .title {
-    font-weight: 620;
-  }
-  .hint {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    margin-left: auto;
-    font-size: var(--text-xs);
-    color: var(--text-muted);
-  }
   .dismiss {
     display: inline-grid;
     place-items: center;
@@ -146,12 +119,6 @@
   .dismiss:hover {
     background: var(--surface-3);
     color: var(--text);
-  }
-  /* Opened: the user is on the site, nothing asked here. */
-  .card.waiting {
-    border-color: var(--border);
-    background: var(--surface);
-    box-shadow: none;
   }
   .message {
     margin: var(--space-2) 0 0;

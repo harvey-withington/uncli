@@ -4,6 +4,10 @@ What changed in each release of UNCLI, newest first. The release workflow
 publishes a version's section as its release notes, so each heading is
 `## <version>` exactly as tagged, without the v.
 
+## Unreleased
+
+- **Fold a question away to read the page behind it.** Click the top line of a question, plan, approval or other request to shrink it to that line; click again and it's back, with whatever you'd filled in.
+
 ## 0.31.0-alpha
 
 Settings that fold, the files with changes a click away, and quick tasks on any CLI.

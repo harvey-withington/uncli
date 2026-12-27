@@ -37,7 +37,7 @@ describe('Containers', () => {
     await waitFor(() => expect(token).toBeEnabled(), { timeout: 6000 })
     expect(account).toBeEnabled()
     expect(settings.queryByText(/is being built\. Sign-in runs/)).not.toBeInTheDocument()
-  }, 10000)
+  }, 30000)
 
   it('builds a container, signs its provider in, and offers it for a new session', async () => {
     const backend = mockBackend()

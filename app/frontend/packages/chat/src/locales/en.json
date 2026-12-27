@@ -301,6 +301,8 @@
   "approval.content": "Content",
   "approval.input": "Input",
   "approval.moreLines": "… {n} more lines",
+  "request.fold": "Fold this away, to read the page",
+  "request.show": "Show it again",
   "approval.waiting": "{agent} is waiting for you",
   "approval.deny": "Deny",
   "rule.allCommands": "Any command",

@@ -4,6 +4,7 @@
   import { useChat } from '../lib/chatcontext'
   import { t } from '../lib/i18n.svelte'
   import Icon from './Icon.svelte'
+  import RequestCard from './RequestCard.svelte'
   import { useShell } from '../lib/shell.svelte'
 
   const shell = useShell()
@@ -39,12 +40,7 @@
   }
 </script>
 
-<div class="card" role="alertdialog" aria-label={t('ask.title', names)}>
-  <div class="head">
-    <span class="icon"><Icon name="message-circle-question" size={14} /></span>
-    <span class="title">{t('ask.title', names)}</span>
-    <span class="hint">{t('approval.waiting', names)}</span>
-  </div>
+<RequestCard icon="message-circle-question" title={t('ask.title', names)} hint={t('approval.waiting', names)} summary={questions.map(q => q.question).join(' · ')} tone="accent" compact>
   <div class="questions">
     {#each questions as q, qi (q.question)}
       {@const done = !!answerOf(picked[q.question] ?? [], other[q.question] ?? '')}
@@ -88,40 +84,12 @@
     </button>
     <button class="btn small skip" onclick={() => reply(false)} disabled={busy}>{t('ask.skip')}</button>
   </div>
-</div>
+</RequestCard>
 
 <style>
   /* Compact: the small text size throughout, and options as tight boxes
      with Other beside them. Many questions scroll with the approval cards,
      which SessionPane caps. */
-  .card {
-    max-width: calc(var(--reading-width) + 2 * var(--space-6));
-    margin: 0 auto var(--space-3);
-    padding: var(--space-2) var(--space-3);
-    border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--border));
-    border-radius: var(--radius-lg);
-    background: color-mix(in srgb, var(--accent-soft) 60%, var(--surface));
-    box-shadow: var(--shadow-md);
-    font-size: var(--text-sm);
-    line-height: 1.35;
-  }
-  .head {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-  }
-  .icon {
-    display: inline-flex;
-    color: var(--accent);
-  }
-  .title {
-    font-weight: 620;
-  }
-  .hint {
-    margin-left: auto;
-    font-size: var(--text-xs);
-    color: var(--text-muted);
-  }
   .q {
     margin: var(--space-2) 0 0;
     padding: 0;

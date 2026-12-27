@@ -7,6 +7,7 @@
   import Icon from './Icon.svelte'
   import PlanCard from './PlanCard.svelte'
   import QuestionCard from './QuestionCard.svelte'
+  import RequestCard from './RequestCard.svelte'
   import { useShell } from '../lib/shell.svelte'
 
   const shell = useShell()
@@ -61,12 +62,7 @@
 {:else if approval.ask === 'plan'}
   <PlanCard {session} {approval} />
 {:else}
-<div class="card" role="alertdialog" aria-label={view.title} aria-describedby="approval-{approval.requestId}">
-  <div class="head">
-    <span class="icon"><Icon name="shield" size={16} /></span>
-    <span class="title">{view.title}</span>
-    <span class="hint">{t('approval.waiting', names)}</span>
-  </div>
+<RequestCard icon="shield" title={view.title} hint={t('approval.waiting', names)} summary={view.target || view.detail || view.note} describedby="approval-{approval.requestId}">
   {#if notes.length > 0}
     <p class="asking" aria-label={t('asking.title', names)}><Icon name="triangle-alert" size={13} /><span>{notes.join(' ')}</span></p>
   {/if}
@@ -107,42 +103,16 @@
   {:else if fixed}
     <p class="remember">{fixed}</p>
   {/if}
-</div>
+</RequestCard>
 {/if}
 
 <style>
-  .card {
-    max-width: calc(var(--reading-width) + 2 * var(--space-6));
-    margin: 0 auto var(--space-3);
-    padding: var(--space-3) var(--space-4);
-    border: 1px solid color-mix(in srgb, var(--warning) 45%, var(--border));
-    border-radius: var(--radius-lg);
-    background: color-mix(in srgb, var(--warning-soft) 60%, var(--surface));
-    box-shadow: var(--shadow-md);
-  }
   /* A host's words for what changes (decision 0027), as written. */
   .detail {
     margin: 0;
     white-space: pre-line;
     font-size: var(--text-sm);
     color: var(--text);
-  }
-  .head {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-  }
-  .icon {
-    display: inline-flex;
-    color: var(--warning);
-  }
-  .title {
-    font-weight: 620;
-  }
-  .hint {
-    margin-left: auto;
-    font-size: var(--text-xs);
-    color: var(--text-muted);
   }
   .asking {
     display: flex;

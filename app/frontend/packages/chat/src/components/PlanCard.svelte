@@ -5,6 +5,7 @@
   import { t } from '../lib/i18n.svelte'
   import AnswerBlocks from './AnswerBlocks.svelte'
   import Icon from './Icon.svelte'
+  import RequestCard from './RequestCard.svelte'
   import { useShell } from '../lib/shell.svelte'
 
   const shell = useShell()
@@ -37,12 +38,7 @@
   }
 </script>
 
-<div class="card" role="alertdialog" aria-label={t('plan.title', names)}>
-  <div class="head">
-    <span class="icon"><Icon name="list-checks" size={16} /></span>
-    <span class="title">{t('plan.title', names)}</span>
-    <span class="hint">{t('approval.waiting', names)}</span>
-  </div>
+<RequestCard icon="list-checks" title={t('plan.title', names)} hint={t('approval.waiting', names)} tone="accent">
   {#if plan}
     <div class="plan"><AnswerBlocks markdown={plan} /></div>
   {:else}
@@ -55,35 +51,9 @@
     </button>
     <button class="btn small" onclick={() => reply(false)} disabled={busy}>{t('plan.keep')}</button>
   </div>
-</div>
+</RequestCard>
 
 <style>
-  .card {
-    max-width: calc(var(--reading-width) + 2 * var(--space-6));
-    margin: 0 auto var(--space-3);
-    padding: var(--space-3) var(--space-4);
-    border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--border));
-    border-radius: var(--radius-lg);
-    background: color-mix(in srgb, var(--accent-soft) 60%, var(--surface));
-    box-shadow: var(--shadow-md);
-  }
-  .head {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-  }
-  .icon {
-    display: inline-flex;
-    color: var(--accent);
-  }
-  .title {
-    font-weight: 620;
-  }
-  .hint {
-    margin-left: auto;
-    font-size: var(--text-xs);
-    color: var(--text-muted);
-  }
   .plan {
     max-height: 320px;
     overflow: auto;

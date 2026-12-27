@@ -2,7 +2,7 @@
   import type { HostReview, ReviewAction } from '../lib/hostreview'
   import { useChat } from '../lib/chatcontext'
   import { t } from '../lib/i18n.svelte'
-  import Icon from './Icon.svelte'
+  import RequestCard from './RequestCard.svelte'
 
   // An embedding host's review of a batch of its own changes (decision
   // 0027, lib/hostreview.ts): its title and words, each change ticked to
@@ -37,14 +37,7 @@
   const choose = (a: ReviewAction) => chat.answerReview(review.id, { action: a.id, items: chosen })
 </script>
 
-<div class="card" role="alertdialog" aria-label={review.title} aria-describedby="review-{review.id}">
-  <div class="head">
-    <span class="icon"><Icon name="list-checks" size={16} /></span>
-    <span class="title">{review.title}</span>
-    {#if items.length > 1}
-      <span class="hint">{t('review.chosen', { n: chosen.length, total: items.length })}</span>
-    {/if}
-  </div>
+<RequestCard icon="list-checks" title={review.title} hint={items.length > 1 ? t('review.chosen', { n: chosen.length, total: items.length }) : ''} summary={review.detail} describedby="review-{review.id}">
   <div class="what" id="review-{review.id}">
     {#if review.detail}<p class="detail">{review.detail}</p>{/if}
     {#if items.length}
@@ -80,37 +73,9 @@
       >
     {/each}
   </div>
-</div>
+</RequestCard>
 
 <style>
-  /* The approval card's look (ApprovalCard.svelte). */
-  .card {
-    max-width: calc(var(--reading-width) + 2 * var(--space-6));
-    margin: 0 auto var(--space-3);
-    padding: var(--space-3) var(--space-4);
-    border: 1px solid color-mix(in srgb, var(--warning) 45%, var(--border));
-    border-radius: var(--radius-lg);
-    background: color-mix(in srgb, var(--warning-soft) 60%, var(--surface));
-    box-shadow: var(--shadow-md);
-  }
-  .head {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-  }
-  .icon {
-    display: inline-flex;
-    color: var(--warning);
-  }
-  .title {
-    font-weight: 620;
-  }
-  .hint {
-    margin-left: auto;
-    font-size: var(--text-xs);
-    color: var(--text-muted);
-    white-space: nowrap;
-  }
   .what {
     display: flex;
     flex-direction: column;
