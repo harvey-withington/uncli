@@ -60,7 +60,7 @@ func TestPrejudgeOneBatchPerServerAndAgainOnNewVersion(t *testing.T) {
 		"mcp__mail__send":        {OpenWorld: true, Server: "mail", ServerVersion: "2"},     // labelled
 		"mcp__cal__sync":         {Server: "cal", ServerVersion: "0.3"},
 	}
-	h.m.prejudge(hints, h.dir)
+	h.m.prejudge("claude", hints, h.dir)
 	waitFor(t, "two batches", func() bool { return b.count() == 2 })
 	for _, q := range b.batches {
 		switch q.Server {
@@ -82,7 +82,7 @@ func TestPrejudgeOneBatchPerServerAndAgainOnNewVersion(t *testing.T) {
 	})
 
 	// The same versions again: nothing to ask.
-	h.m.prejudge(hints, h.dir)
+	h.m.prejudge("claude", hints, h.dir)
 	time.Sleep(50 * time.Millisecond)
 	if b.count() != 2 {
 		t.Errorf("asked again for the same version: %d batches", b.count())
@@ -100,7 +100,7 @@ func TestPrejudgeOneBatchPerServerAndAgainOnNewVersion(t *testing.T) {
 		"mcp__notes__touch_note": {Server: "notes", ServerVersion: "1.1.0"},
 		"mcp__notes__tag_note":   {Server: "notes", ServerVersion: "1.1.0"},
 	}
-	h.m.prejudge(next, h.dir)
+	h.m.prejudge("claude", next, h.dir)
 	waitFor(t, "a batch for the new version", func() bool { return b.count() == 3 })
 	p.hints = next
 	if v := p.judge(core.ToolAction{Kind: core.ActMCP, Tool: "mcp__notes__touch_note"}); v.action != actionJudge && v.action != actionRun {

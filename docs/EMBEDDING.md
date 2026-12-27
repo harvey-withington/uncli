@@ -109,6 +109,10 @@ These checks catch mistakes, not malice. Your UNCLI is as trusted as your app: a
 
 Once both are done, the chat appears. Your page needs no code for this.
 
+**Keeping the CLIs up to date.** Each UNCLI pins the CLI versions it was tested with, so a new version of your app can bring newer pins. The CLIs already set up here are then downloaded in the background as UNCLI starts, and your users stay signed in. Until a download is done, `<uncli-chat>` says that CLI is being updated, and `core.Providers()` gives `Updating` with the `Reason`. If it fails, the Download button is there as before.
+- `KeepCLIs: true` (`--keep-clis`) turns this off: the CLIs wait for the user to click Download.
+- `core.SetCLIVersion(ctx, "claude", "2.1.350")` runs a version of your choice, for getting past a problem with one. It stays, through updates too, until you set another; `""` goes back to the pinned one.
+
 **What the core leaves to you:**
 - notifications (listen for `uncli-needs-approval`);
 - updates: the core is the version you ship.
@@ -333,6 +337,54 @@ for _, p := range core.Providers(ctx) {
 - The first call checks each CLI's sign-in, which can take a few seconds; the answer is kept for half a minute.
 
 Pass the ID to `newSession(…, { provider })`.
+
+A provider also says its CLI's `Version`, whether it's `Updating`, and `HostTools`: whether its sessions get your `MCPServers`. A model marked `Light` is a quick, cheap one, for small jobs; a CLI may have none marked.
+
+## Your preferences
+
+What a UNCLI user chooses in Settings, your app chooses for its UNCLI: as it starts, and while it runs. Pages show the result at once and can't change it.
+
+```go
+core, err := uncli.Start(uncli.Options{
+	…
+	Preferences: uncli.Preferences{AutoSummary: uncli.SummaryLong, PromptCache: uncli.CacheLong},
+})
+
+p := core.Preferences() // later, from your own settings
+p.UnknownCommands = uncli.CommandsAsked
+err = core.SetPreferences(p)
+```
+
+| Preference | What it sets | Left out |
+|---|---|---|
+| `QuickTasks` | The CLI and model for small jobs around a chat: summaries, and saying whether a command is safe | The light model of the session's own CLI, or that CLI's default if it has none |
+| `Decisions` | A decision service of its own (SystemOne's API) that says whether a command is safe, with its key | The quick-task model says |
+| `UnknownCommands` | What happens to a command UNCLI doesn't recognise: `CommandsJudged`, `CommandsInside` (runs if it stays in the session's folder) or `CommandsAsked` | `CommandsJudged` |
+| `PromptCache` | How long a conversation stays cached: `CacheAuto`, `CacheShort` or `CacheLong` | `CacheAuto`: the CLI decides |
+| `AutoSummary` | Which answers summarise themselves: `SummaryOff`, `SummaryLong` or `SummaryAlways` | `SummaryOff` |
+| `SmartBookmark` | Whether answers worth keeping bookmark themselves, and which `BookmarkKinds()` | Off |
+| `NoMCPApps` | Stops MCP servers' own views being shown | They're shown |
+
+- **They're yours to keep.** UNCLI doesn't save them, so give them each time you start it.
+- **`SetPreferences` sets them all.** Start from `core.Preferences()` to change one. A value UNCLI doesn't know, or a CLI it doesn't have, is an error and changes nothing. At `Start`, a CLI that's no longer there isn't an error, so an old choice can't stop your app: the tasks say what's wrong.
+- **No CLI you don't use.** Quick tasks never go to another CLI than the session's unless you name one.
+- **The decision service's key** stays in memory, and no page can read it.
+- **`uncli-core`** takes them as it starts, from a JSON file: `--preferences prefs.json`, with the names above in camel case (`{"autoSummary": "long"}`).
+
+## Restarting your app
+
+`core.Busy()` lists the sessions with something in progress, so your app can wait before it restarts or updates itself:
+
+```go
+for _, s := range core.Busy() {
+	// s.ID, s.Meta, s.Title, and s.State:
+	//   uncli.Working     a turn is running
+	//   uncli.Waiting     its turn waits for the user, which can last for days
+	//   uncli.Background  no turn, but a command or agent it started still runs
+}
+```
+
+An empty list means closing cuts nothing off. A turn can start just after you look, so you may also want to carry on what a restart did cut off: call `core.ResumeCutOff()` once, when your server is ready to answer for those sessions (`MCPServers` is asked about them, and their CLIs connect to your servers). Each is told it was interrupted, and carries on. It costs a turn each, so ask your users if they want it. Archived sessions are left alone.
 
 ## Hearing when a session waits
 

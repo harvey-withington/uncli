@@ -99,6 +99,16 @@ type Options struct {
 	// OnIdle is told each time a session's turn ends: an answer finished,
 	// stopped or failed. As OnNeedsApproval, whether or not a page is open.
 	OnIdle func(session string)
+	// Preferences to start with; Core.SetPreferences changes them. Start
+	// fails on a value UNCLI doesn't know, but not on a CLI it doesn't have
+	// any more, which the tasks report.
+	Preferences Preferences
+	// KeepCLIs stops UNCLI updating the CLIs by itself. Otherwise, when a new
+	// version of the host brings a UNCLI that pins newer CLIs, those already
+	// set up here are downloaded in the background as it starts, and can't
+	// run until they are (Provider.Updating). With KeepCLIs they wait for
+	// the user's click, or for SetCLIVersion.
+	KeepCLIs bool
 }
 
 // HostToolPolicy decides approvals for the tools of the host's own MCP
@@ -333,6 +343,7 @@ type Core struct {
 	routes  http.Handler
 	release func() // frees the data folder
 	closed  sync.Once
+	resumed sync.Once
 }
 
 // HookArg is the argument the host's program is started with when a CLI
@@ -420,9 +431,13 @@ func Start(o Options) (*Core, error) {
 		}
 	}
 	svc, err := app.NewWith(paths, hub, app.Options{Embedded: true, HookCommand: hookCmd, CLIConfigDir: cliConfig, HostMCP: hostMCP, HostTool: hostTool,
-		OnApproval: onApproval, OnIdle: o.OnIdle})
+		OnApproval: onApproval, OnIdle: o.OnIdle, KeepCLIs: o.KeepCLIs})
 	if err != nil {
 		return nil, err
+	}
+	if _, err := svc.SetHostPreferences(o.Preferences.toApp(svc.Preferences()), o.Preferences.Decisions.Key); err != nil {
+		svc.Close()
+		return nil, fmt.Errorf("uncli: Options.Preferences: %w", err)
 	}
 	server := remote.New(remote.Config{API: app.NewAPI(svc, nil), Service: svc, Hub: hub,
 		Auth: keyAuth{key: key, device: remote.Device{ID: "host", Name: name}}, Methods: remote.EmbeddedMethods()})
@@ -490,7 +505,13 @@ type Provider struct {
 	Name   string // the CLI's name: Claude Code
 	Ready  bool   // a session can start on it now
 	Reason string // why not, in a sentence to show ("Claude Code isn't signed in")
-	Models []Model
+	// Updating: it isn't ready only because the version this UNCLI pins is
+	// being downloaded (Options.KeepCLIs).
+	Updating bool
+	Version  string // the CLI's version, or "custom" for a program of the user's own
+	// HostTools: its sessions get the host's MCP servers (MCPServers).
+	HostTools bool
+	Models    []Model
 	// DefaultModel is what a new session on it starts on when newSession
 	// gives no model: the chat profile's model on the first provider; ""
 	// where the CLI picks.
@@ -501,6 +522,7 @@ type Provider struct {
 type Model struct {
 	ID    string // what newSession's model takes: sonnet, …
 	Label string // its name: Sonnet
+	Light bool   // quick and cheap, for small jobs; none may be marked
 }
 
 // Providers lists the CLIs this UNCLI has, the first (the default) first,
@@ -510,17 +532,28 @@ type Model struct {
 func (c *Core) Providers(ctx context.Context) []Provider {
 	out := []Provider{}
 	for _, p := range c.svc.HostProviders(ctx) {
-		q := Provider{ID: p.ID, Name: p.Name, Ready: p.Ready, Reason: p.Reason, DefaultModel: p.DefaultModel, Models: []Model{}}
+		q := Provider{ID: p.ID, Name: p.Name, Ready: p.Ready, Reason: p.Reason, DefaultModel: p.DefaultModel, Models: []Model{},
+			Updating: p.Updating, Version: p.Version, HostTools: p.HostTools}
 		for _, m := range p.Models {
 			label := m.DisplayName
 			if label == "" {
 				label = m.Value
 			}
-			q.Models = append(q.Models, Model{ID: m.Value, Label: label})
+			q.Models = append(q.Models, Model{ID: m.Value, Label: label, Light: p.Light[m.Value]})
 		}
 		out = append(out, q)
 	}
 	return out
+}
+
+// SetCLIVersion has sessions on a provider run a version of its CLI that the
+// host chose, downloading it (checked against its publisher's checksum)
+// before it returns; "" goes back to the one UNCLI pins. It's kept, through
+// updates too, until it's set again. UNCLI is tested with the pinned version
+// only, so choose another to get past a problem, not as a habit.
+func (c *Core) SetCLIVersion(ctx context.Context, provider, version string) error {
+	_, err := c.svc.SetProviderVersion(ctx, provider, version)
+	return err
 }
 
 // Close stops the sessions and the CLIs they run, and frees the folder.

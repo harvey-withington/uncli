@@ -76,6 +76,16 @@ func (a *Adapter) WithSkills(dir string) *Adapter {
 
 func (a *Adapter) ID() string { return "claude" }
 
+func (a *Adapter) LightModels() []string { return []string{"haiku"} }
+
+func (a *Adapter) ModelAliases() []core.ModelInfo {
+	return []core.ModelInfo{
+		{Value: "opus", DisplayName: "Opus"},
+		{Value: "sonnet", DisplayName: "Sonnet"},
+		{Value: "haiku", DisplayName: "Haiku"},
+	}
+}
+
 func (a *Adapter) Installer() core.Installer { return a.installer }
 
 // StatePaths are the folders the CLI keeps its own files in (plans,

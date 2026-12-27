@@ -93,6 +93,9 @@ type Options struct {
 	// goroutine of its own.
 	OnApproval func(sessionID string, a session.Approval)
 	OnIdle     func(sessionID string)
+	// KeepCLIs leaves a CLI set up here at the version it has when this
+	// UNCLI pins another, for the user to download (followPins).
+	KeepCLIs bool
 }
 
 // errEmbedded refuses what only the desktop app does.
@@ -157,6 +160,7 @@ type Service struct {
 	AskQuit func(question string) bool
 
 	embedded      bool // a host's own UNCLI (Options.Embedded)
+	host          hostPrefs
 	stagedMu      sync.Mutex
 	staged        map[string]string // uploads copied from files as they were attached, to their paths (uploads.go)
 	emit          Emitter
@@ -263,8 +267,10 @@ func NewWith(paths Paths, emit Emitter, opts Options) (*Service, error) {
 		db.Close()
 		return nil, err
 	}
+	if !opts.KeepCLIs {
+		go s.followPins(s.life, s.markRepinned(s.clis))
+	}
 	if !opts.Embedded {
-		go s.followPins(s.life, s.clis)
 		go s.followGuestPins(s.life, s.clis)
 		go s.sweepCopies(s.life)
 	}
@@ -296,6 +302,7 @@ func (s *Service) binary(ctx context.Context) (string, string, error) {
 type CLIStatus struct {
 	Provider     string `json:"provider"` // the provider's id
 	Installed    bool   `json:"installed"`
+	Updating     bool   `json:"updating,omitempty"` // not installed because the version an update pinned is being downloaded
 	Version      string `json:"version"`
 	Pinned       string `json:"pinned"`
 	Custom       bool   `json:"custom"` // a binary path override is in use

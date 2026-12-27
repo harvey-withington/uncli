@@ -693,7 +693,7 @@ export interface SmartBookmark {
 export type AutoSummary = 'off' | 'long' | 'always'
 
 export interface Preferences {
-  quickTaskModel: ModelRef
+  quickTaskModel: ModelRef // in a host's UNCLI, no provider: the session's own CLI; no model: its light one
   autoSummary: AutoSummary // which answers summarise themselves as they finish
   unknownCommands?: UnknownCommands // Ask mode and commands UNCLI doesn't recognise (default model)
   decisionModel?: DecisionModel // answers "is this safe?"; the quick-task model unless set
@@ -881,6 +881,7 @@ export interface Bootstrap {
 export interface CLIStatus {
   provider?: string // whose CLI this is
   installed: boolean
+  updating?: boolean // not installed because the version an update pinned is being downloaded
   version: string
   pinned: string
   custom: boolean

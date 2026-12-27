@@ -24,7 +24,13 @@
   const entries = $derived(outline.entries)
   const nameOf = (provider: string, model: string) => modelLabel(chat.modelsFor(provider), model) || t('model.cliDefault', chat.namesFor(provider))
   const quick = $derived(chat.boot?.preferences.quickTaskModel)
-  const quickLabel = $derived(quick ? nameOf(quick.provider, quick.model) : '')
+  // A host may leave the model to the session's own CLI: then none is named.
+  const quickLabel = $derived(quick?.provider && (quick.model || !chat.embedded) ? nameOf(quick.provider, quick.model) : '')
+  const summariseLabel = $derived(
+    quickLabel
+      ? t(page.outline ? 'outline.resummarise' : 'outline.summarise', { model: quickLabel })
+      : t(page.outline ? 'outline.resummariseOwn' : 'outline.summariseOwn'),
+  )
   const summarising = $derived(!!chat.summarising[page.id])
   let active = $state(-1)
   // A finished answer the automatic summary passed over for being short.
@@ -97,8 +103,8 @@
       class="btn ghost small icon"
       onclick={summarise}
       disabled={summarising || page.status === 'open'}
-      aria-label={t(page.outline ? 'outline.resummarise' : 'outline.summarise', { model: quickLabel })}
-      title={t(page.outline ? 'outline.resummarise' : 'outline.summarise', { model: quickLabel })}
+      aria-label={summariseLabel}
+      title={summariseLabel}
     >
       <Icon name={summarising ? 'loader' : 'sparkles'} spin={summarising} size={14} />
     </button>

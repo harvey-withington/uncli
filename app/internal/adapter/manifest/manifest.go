@@ -186,6 +186,9 @@ type Status struct {
 
 type Models struct {
 	Line string `yaml:"line"` // a pattern for one model a line: its id, and optionally its name
+	// Light are parts of the names of the CLI's light models, the best
+	// first: what quick tasks run on (core.LightModeler).
+	Light []string `yaml:"light"`
 }
 
 // Rule maps output lines to UNCLI's events: when every field in When

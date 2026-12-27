@@ -85,7 +85,7 @@ func TestFollowPins(t *testing.T) {
 			if tc.setup != nil {
 				tc.setup(s, c.adapter.ID())
 			}
-			s.followPins(context.Background(), []*cliProvider{c})
+			s.followPins(context.Background(), s.markRepinned([]*cliProvider{c}))
 			if len(inst.downloaded) != len(tc.want) || (len(tc.want) > 0 && inst.downloaded[0] != tc.want[0]) {
 				t.Errorf("downloaded %v, want %v", inst.downloaded, tc.want)
 			}
@@ -99,7 +99,7 @@ func TestFollowPinsSkipsDisallowed(t *testing.T) {
 	s := newTestService(t)
 	inst := &pinInstaller{pinned: "2.0.0", dir: t.TempDir(), have: map[string]bool{"1.0.0": true}}
 	c := &cliProvider{adapter: s.clis[0].adapter, installer: inst, allowed: func() error { return errEmbedded }}
-	s.followPins(context.Background(), []*cliProvider{c})
+	s.followPins(context.Background(), s.markRepinned([]*cliProvider{c}))
 	if len(inst.downloaded) != 0 {
 		t.Errorf("downloaded %v", inst.downloaded)
 	}

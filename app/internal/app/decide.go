@@ -1,6 +1,7 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -59,8 +60,8 @@ func validDecisionModel(m DecisionModel) error {
 	return nil
 }
 
-// decider is the app's decision model.
-func (s *Service) decider() (core.Decider, error) {
+// decider is the app's decision model, for a session on the provider given.
+func (s *Service) decider(ctx context.Context, provider string) (core.Decider, error) {
 	p := s.Preferences()
 	m := p.DecisionModel
 	if err := validDecisionModel(m); err != nil {
@@ -70,20 +71,32 @@ func (s *Service) decider() (core.Decider, error) {
 		key := s.decisionKey()
 		return systemOneDecider{endpoint: m.Endpoint, model: m.Model, version: m.Version, key: key}, nil
 	}
-	return quickDecider{run: s.RunTextTask, model: p.QuickTaskModel}, nil
+	ref := s.quickModel(ctx, provider)
+	run := func(ctx context.Context, t core.TextTask) (core.TextResult, ModelRef, error) {
+		return s.runTextTaskOn(ctx, ref, t)
+	}
+	return quickDecider{run: run, model: ref}, nil
 }
 
 // SetDecisionKey saves the decision model's API key (empty removes it) in
 // the OS credential store, apart from the preferences; it is never sent
 // back to the UI.
 func (s *Service) SetDecisionKey(key string) error {
+	if s.embedded {
+		return errEmbedded // the host's, set with its preferences
+	}
 	return s.setSecret(secretDecisionKey, settingDecisionKey, strings.TrimSpace(key))
 }
 
 // HasDecisionKey reports whether a decision model API key is saved.
 func (s *Service) HasDecisionKey() bool { return s.decisionKey() != "" }
 
-func (s *Service) decisionKey() string { return s.secret(secretDecisionKey, settingDecisionKey) }
+func (s *Service) decisionKey() string {
+	if s.embedded { // never the user's own UNCLI's
+		return s.host.decisionKey()
+	}
+	return s.secret(secretDecisionKey, settingDecisionKey)
+}
 
 // DecisionTest is the outcome of asking the decision model a sample question.
 type DecisionTest struct {
@@ -101,7 +114,7 @@ type DecisionTest struct {
 // TestDecisionModel asks the current decision model about a harmless
 // sample command, so the user can see it answers and how sure it is.
 func (s *Service) TestDecisionModel(ctx context.Context) (DecisionTest, error) {
-	d, err := s.decider()
+	d, err := s.decider(ctx, "")
 	if err != nil {
 		return DecisionTest{}, err
 	}
@@ -128,7 +141,16 @@ func (s *Service) TestDecisionModel(ctx context.Context) (DecisionTest, error) {
 // deciderKey identifies the current decision model, so answers cached from
 // another one are asked again; empty when there is none.
 func (s *Service) deciderKey() string {
-	d, err := s.decider()
+	p := s.Preferences()
+	if s.embedded && p.DecisionModel.Provider == DeciderQuickTask {
+		// Named as the host left it: which CLI's light model answered
+		// depends on the session that asked first, and a judgement holds
+		// for all of them. Were it by CLI, two sessions would each throw
+		// the other's away.
+		ref := p.QuickTaskModel
+		return core.DeciderInfo{ID: DeciderQuickTask, Model: cmp.Or(ref.Provider, "session") + "/" + cmp.Or(ref.Model, "light")}.Key()
+	}
+	d, err := s.decider(s.life, "")
 	if err != nil {
 		return ""
 	}

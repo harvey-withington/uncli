@@ -196,6 +196,8 @@ func (a *Adapter) ParseAuthStatus(out []byte) (core.AuthInfo, error) {
 	return core.AuthInfo{LoggedIn: len(ms) > 0, Method: "Google"}, nil
 }
 
+func (a *Adapter) LightModels() []string { return a.acp.LightModels() }
+
 // ParseModels lists the models from the sign-in check's output.
 func (a *Adapter) ParseModels(out []byte) []core.ModelInfo { return ParseModels(out) }
 

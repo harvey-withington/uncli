@@ -338,6 +338,15 @@ describe('Page summaries', () => {
     expect(within(panel).getAllByRole('button').length).toBeGreaterThan(2)
   })
 
+  it('name no model when a host leaves it to the session’s own CLI', async () => {
+    localStorage.clear()
+    render(App, { props: { backend: mockBackend({ prefs: { quickTaskModel: { provider: '', model: '' } } }) } })
+    const list = await screen.findByRole('navigation', { name: 'Sessions' })
+    await fireEvent.click(await within(list).findByText('Summarise the Q3 planning notes', { selector: '.title' }))
+    const panel = await screen.findByRole('complementary', { name: 'On this page' })
+    expect(within(panel).getByRole('button', { name: 'Summarise this page' })).toBeInTheDocument()
+  })
+
   it('summarise a long answer as soon as it finishes, with the outline closed, when opted in', async () => {
     localStorage.clear()
     const s = new AppStore(mockBackend({ prefs: { autoSummary: 'long' } }))

@@ -896,7 +896,7 @@ func (s *Session) handle(gen int, ev core.Event) {
 	case core.EvToolHints:
 		h, _ := core.Decode[core.ToolHints](ev)
 		s.hints = h.Tools
-		s.m.prejudge(h.Tools, s.rec.Workdir)
+		s.m.prejudge(s.ad().ID(), h.Tools, s.rec.Workdir)
 		s.rejudgeLocked()
 		s.viewsFromHintsLocked()
 	case core.EvControlAnswer:

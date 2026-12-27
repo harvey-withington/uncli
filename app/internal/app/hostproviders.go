@@ -18,19 +18,17 @@ type HostProvider struct {
 	Name   string // the CLI's name: Claude Code
 	Ready  bool   // a session can start on it now
 	Reason string // why not, when it can't: in a sentence the host can show
-	Models []core.ModelInfo
+	// Updating: not ready only until the CLI version this UNCLI pins is
+	// downloaded.
+	Updating  bool
+	Version   string // the CLI's version its sessions run
+	HostTools bool   // its sessions get the host's MCP servers (core.Capabilities)
+	Models    []core.ModelInfo
+	Light     map[string]bool // which of the models, by id, are light ones
 	// DefaultModel is what a new session on it starts on when it's given
 	// none: for the default profile (chat) on the first provider, that
 	// profile's model; "" where the CLI picks.
 	DefaultModel string
-}
-
-// firstModels are the first provider's stable aliases, offered until its
-// CLI has reported its models (as the app's pickers do).
-var firstModels = []core.ModelInfo{
-	{Value: "opus", DisplayName: "Opus"},
-	{Value: "sonnet", DisplayName: "Sonnet"},
-	{Value: "haiku", DisplayName: "Haiku"},
 }
 
 // HostProviders lists the providers with whether each is ready, and its
@@ -41,17 +39,18 @@ func (s *Service) HostProviders(ctx context.Context) []HostProvider {
 		hp := HostProvider{ID: p.ID, Name: p.Name}
 		st := CLIStatus{}
 		hp.Reason, st = s.notReady(ctx, p)
-		hp.Ready = hp.Reason == ""
+		hp.Ready, hp.Updating, hp.Version = hp.Reason == "", st.Updating, st.Version
 		if p.ID == s.Adapter.ID() {
-			hp.Models = s.Sessions.Models()
-			if len(hp.Models) == 0 {
-				hp.Models = firstModels
-			}
 			if chat, ok := s.Profiles.Profile("chat"); ok {
 				hp.DefaultModel = chat.Model
 			}
-		} else {
-			hp.Models = st.Models
+		}
+		hp.Models = st.Models
+		c, err := s.cli(p.ID)
+		if err == nil {
+			if _, ok := c.adapter.(core.ModelAliaser); ok {
+				hp.Models = s.knownModels(ctx, c)
+			}
 		}
 		var listed []core.ModelInfo
 		for _, m := range hp.Models {
@@ -60,9 +59,36 @@ func (s *Service) HostProviders(ctx context.Context) []HostProvider {
 			}
 		}
 		hp.Models = listed
+		if err == nil {
+			hp.HostTools, hp.Light = c.adapter.Capabilities().HostTools, map[string]bool{}
+			for _, m := range listed {
+				hp.Light[m.Value] = core.IsLight(c.adapter, m)
+			}
+		}
 		out = append(out, hp)
 	}
 	return out
+}
+
+// knownModels are the models a provider's CLI has said it has, asking it if
+// it hasn't been asked yet.
+func (s *Service) knownModels(ctx context.Context, c *cliProvider) []core.ModelInfo {
+	if a, ok := c.adapter.(core.ModelAliaser); ok {
+		if ms := s.Sessions.Models(); len(ms) > 0 { // kept there, for the CLI with aliases
+			return ms
+		}
+		return a.ModelAliases()
+	}
+	c.mu.Lock()
+	ms, asked := c.models, c.auth != nil
+	if len(ms) == 0 {
+		ms = s.reportedOf(c)
+	}
+	c.mu.Unlock()
+	if len(ms) == 0 && !asked {
+		ms = s.ProviderStatus(ctx, c.adapter.ID(), false).Models
+	}
+	return ms
 }
 
 // notReady says why a session can't start on a provider now ("" when it
@@ -75,6 +101,8 @@ func (s *Service) notReady(ctx context.Context, p Provider) (string, CLIStatus) 
 	defer cancel()
 	st := s.ProviderStatus(ctx, p.ID, false)
 	switch {
+	case st.Updating:
+		return fmt.Sprintf("%s is being updated to version %s", p.Name, st.Version), st
 	case !st.Installed:
 		return fmt.Sprintf("%s isn't installed in this UNCLI yet", p.Name), st
 	case st.Error != "":

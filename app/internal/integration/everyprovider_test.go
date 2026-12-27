@@ -15,6 +15,7 @@ import (
 	"github.com/harvey-withington/uncli/app/internal/core"
 	"github.com/harvey-withington/uncli/app/internal/hub"
 	"github.com/harvey-withington/uncli/app/internal/session"
+	"github.com/harvey-withington/uncli/app/internal/store"
 )
 
 // UNCLI is a provider-agnostic tool: the same path on every real CLI that's
@@ -100,6 +101,38 @@ func TestEveryRealQuickTask(t *testing.T) {
 			t.Logf("%v answered %s in %s", ref, res.Structured, time.Since(start).Round(100*time.Millisecond))
 			if !strings.Contains(string(res.Structured), "42") {
 				t.Errorf("answer = %q", res.Text)
+			}
+		})
+	}
+}
+
+// A host's quick tasks, with nothing chosen: each summary runs on its own
+// session's CLI, on that CLI's light model where it names one.
+func TestHostSummariesOnTheSessionsCLI(t *testing.T) {
+	svc, err := app.NewWith(paths(t, t.TempDir()), &recorder{states: map[string][]session.State{}}, app.Options{Embedded: true, KeepCLIs: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(svc.Close)
+	for _, p := range svc.Providers() {
+		t.Run(p.ID, func(t *testing.T) {
+			if st := svc.ProviderStatus(t.Context(), p.ID, true); !st.Installed || !st.LoggedIn {
+				t.Skipf("NOT CHECKED: %s, downloaded: %v, signed in: %v", p.Name, st.Installed, st.LoggedIn)
+			}
+			id := "s-" + p.ID
+			if err := svc.Store.CreateSession(&store.Session{ID: id, Adapter: p.ID, Runtime: "local", ProfileID: "chat"}); err != nil {
+				t.Fatal(err)
+			}
+			if err := svc.Store.SavePage(&store.Page{ID: "p-" + p.ID, SessionID: id, Seq: 1, Status: "done"}); err != nil {
+				t.Fatal(err)
+			}
+			page, err := svc.SummarisePage(t.Context(), id, "p-"+p.ID, []string{"# Bread", "Mix flour, water and salt.", "# Baking", "Bake it for forty minutes."})
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Logf("%s summarised it on %q", page.Outline.Provider, page.Outline.Model)
+			if page.Outline.Provider != p.ID || page.Outline.Model == "" {
+				t.Errorf("ran on %s, model %q", page.Outline.Provider, page.Outline.Model)
 			}
 		})
 	}

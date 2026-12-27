@@ -3,7 +3,7 @@
 // prints, and forwards a path of its server (/uncli/, say) to it, adding
 // the key to each request.
 //
-//	uncli-core --data <folder> --origin https://app.example --key-file <file> [--name App] [--listen 127.0.0.1:0] [--user-cli-config] [--allow-service-account]
+//	uncli-core --data <folder> --origin https://app.example --key-file <file> [--name App] [--listen 127.0.0.1:0] [--user-cli-config] [--allow-service-account] [--preferences <file>] [--keep-clis]
 //
 // It listens on loopback only, and prints one JSON line once it's ready:
 // {"port":51234}. It stops when its standard input closes, so start it
@@ -43,6 +43,8 @@ func run() error {
 	listen := flag.String("listen", "127.0.0.1:0", "the loopback address to listen on")
 	userCLI := flag.Bool("user-cli-config", false, "use the user's own CLI config instead of one in the data folder")
 	asService := flag.Bool("allow-service-account", false, "run even as a Windows service account such as LocalSystem")
+	prefsFile := flag.String("preferences", "", "a JSON file of the preferences to start with (uncli.Preferences)")
+	keepCLIs := flag.Bool("keep-clis", false, "don't update the CLIs already set up when this UNCLI pins newer ones")
 	flag.Parse()
 
 	key := os.Getenv("UNCLI_CORE_KEY")
@@ -67,7 +69,12 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	core, err := uncli.Start(uncli.Options{DataDir: *data, Origins: origins, Name: *name, Key: key, Hooks: true, UserCLIConfig: *userCLI, AllowServiceAccount: *asService})
+	prefs, err := readPreferences(*prefsFile)
+	if err != nil {
+		return err
+	}
+	core, err := uncli.Start(uncli.Options{DataDir: *data, Origins: origins, Name: *name, Key: key, Hooks: true, UserCLIConfig: *userCLI, AllowServiceAccount: *asService,
+		Preferences: prefs, KeepCLIs: *keepCLIs})
 	if err != nil {
 		return err
 	}
@@ -83,6 +90,26 @@ func run() error {
 		return err
 	}
 	return nil
+}
+
+// readPreferences reads --preferences; a setting it doesn't know is an error,
+// so a misspelt one isn't silently left at its default.
+func readPreferences(path string) (uncli.Preferences, error) {
+	var p uncli.Preferences
+	if path == "" {
+		return p, nil
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return p, err
+	}
+	defer f.Close()
+	dec := json.NewDecoder(f)
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&p); err != nil {
+		return p, fmt.Errorf("--preferences: %w", err)
+	}
+	return p, nil
 }
 
 // multi is a flag given more than once.

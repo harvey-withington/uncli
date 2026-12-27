@@ -313,6 +313,8 @@ func (a *Adapter) NewDriverFor(spec core.LaunchSpec, servers []string) core.Driv
 	return newACP(a, spec, servers)
 }
 
+func (a *Adapter) LightModels() []string { return a.M.Models.Light }
+
 // ParseModels reads the models, one a line: an id and maybe a name.
 func (a *Adapter) ParseModels(out []byte) []core.ModelInfo {
 	if a.models == nil {

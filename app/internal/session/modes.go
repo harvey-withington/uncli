@@ -56,16 +56,17 @@ const deniedByUser = "Blocked: the user has blocked this command in UNCLI. Don't
 
 // policy is everything a decision depends on.
 type policy struct {
-	mode    string
-	unknown string // UnknownModel, UnknownInside or UnknownAsk
-	safe    []store.SafeEntry
-	profile []allowEntry // the session type's list
-	workdir string
-	cwd     string   // the folder the shell is in, if Claude has moved it (cd) within workdir
-	state   []string // folders the CLI keeps its own files in (core.StatePather)
-	hints   map[string]core.ToolHint
-	judged  func(key string) (store.Judgement, bool) // earlier model judgements
-	failed  func(key string) bool                    // the model couldn't judge it
+	provider string // the session's, for a decision model that follows it
+	mode     string
+	unknown  string // UnknownModel, UnknownInside or UnknownAsk
+	safe     []store.SafeEntry
+	profile  []allowEntry // the session type's list
+	workdir  string
+	cwd      string   // the folder the shell is in, if Claude has moved it (cd) within workdir
+	state    []string // folders the CLI keeps its own files in (core.StatePather)
+	hints    map[string]core.ToolHint
+	judged   func(key string) (store.Judgement, bool) // earlier model judgements
+	failed   func(key string) bool                    // the model couldn't judge it
 }
 
 func (p policy) place() place { return place{workdir: p.workdir, state: p.state} }
@@ -101,6 +102,7 @@ type verdict struct {
 // JudgeQuery is something for the quick-task model to judge: one part of a
 // command line, or a tool UNCLI knows nothing about.
 type JudgeQuery struct {
+	Provider    string          `json:"-"`   // the session's, for a decision model that follows it
 	Key         string          `json:"key"` // cache key
 	Tool        string          `json:"tool"`
 	Part        string          `json:"part,omitempty"`    // the part of the command line to judge
@@ -189,7 +191,7 @@ func (p policy) judge(a core.ToolAction) verdict {
 	for _, c := range checks {
 		r := p.reason(a, c)
 		if r.By == "judging" {
-			q := JudgeQuery{Key: p.keyFor(a, c.text+c.code, r.Class), Tool: a.Tool, Part: c.text, Command: cmd, Code: c.code, Workdir: p.workdir}
+			q := JudgeQuery{Provider: p.provider, Key: p.keyFor(a, c.text+c.code, r.Class), Tool: a.Tool, Part: c.text, Command: cmd, Code: c.code, Workdir: p.workdir}
 			if a.Kind == core.ActShell {
 				q.Dialect = a.Dialect
 			} else {

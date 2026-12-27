@@ -60,6 +60,9 @@ var gaps = map[string][]gap{
 	"choose a model before the first chat": {
 		{unchecked, "listed once a conversation has started; whether a command lists them", but(plugins, "gemini", "grok")},
 	},
+	"a light model for quick tasks": {
+		{todo, "its plugin needs models.light (docs/PLUGINS.md); until then a host's quick tasks run on the CLI's default", plugins},
+	},
 	"seen to ask before it writes": {
 		{unchecked, "a fork of OpenCode, which didn't until told to; signed out, 7.8.32 never answers", []string{"kilo"}},
 		{unchecked, "needs a signed-in CLI: npm run test:integration", []string{"cline", "codex", "cursor", "gemini", "goose", "qwen-code"}},

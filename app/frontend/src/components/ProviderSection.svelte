@@ -48,7 +48,8 @@
   })
   const isPinned = $derived(!version || version === pinned)
   const containers = $derived(app.boot?.platform === 'windows' ? app.containers : null)
-  const downloading = $derived(busy && app.progress?.provider === provider.id ? app.progress : null)
+  const fetching = $derived(busy || !!status?.updating) // status.updating: an update's own download
+  const downloading = $derived(fetching && app.progress?.provider === provider.id ? app.progress : null)
 
   // Only when the version itself changes: a status that says the same (a
   // sign-in, a change on another device) leaves what's being typed.
@@ -177,8 +178,8 @@
     <div id={sid('cli')} class="part">
       <h4>{t('settings.cliTitle')}</h4>
       <p class="muted">{t('settings.notInstalled', { ...names, pinned })}</p>
-      <button class="btn primary" onclick={install} disabled={busy}>
-        {#if busy}<Icon name="loader" spin size={14} />{:else}<Icon name="download" size={14} />{/if}{t('settings.install', { ...names, pinned })}
+      <button class="btn primary" onclick={install} disabled={fetching}>
+        {#if fetching}<Icon name="loader" spin size={14} />{:else}<Icon name="download" size={14} />{/if}{t('settings.install', { ...names, pinned })}
       </button>
       {#if downloading?.total}
         <p class="muted small" aria-live="polite">{t('settings.downloading', { n: Math.round((100 * downloading.done) / downloading.total) })}</p>

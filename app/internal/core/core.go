@@ -363,6 +363,43 @@ type MCPSharer interface {
 	SharedMCP(LaunchSpec) []UserMCPServer
 }
 
+// LightModeler is an adapter that can say which of its CLI's models are
+// light: quick and cheap enough for quick tasks. LightModels are parts of
+// their names, the best first. Optional; without it, or when the account has
+// none of them, a quick task runs on the CLI's own default.
+type LightModeler interface {
+	LightModels() []string
+}
+
+// ModelAliaser is an adapter whose CLI takes names that always stand for one
+// of its models, for offering before it has said which it has. Optional.
+type ModelAliaser interface {
+	ModelAliases() []ModelInfo
+}
+
+// Light picks a provider's light model among those it has: the first one
+// that fits the adapter's best name; "" when none does.
+func Light(ad Adapter, models []ModelInfo) string {
+	l, ok := ad.(LightModeler)
+	if !ok {
+		return ""
+	}
+	for _, name := range l.LightModels() {
+		for _, m := range models {
+			if m.named(name) {
+				return m.Value
+			}
+		}
+	}
+	return ""
+}
+
+// IsLight reports whether a model is one of its provider's light ones.
+func IsLight(ad Adapter, m ModelInfo) bool {
+	l, ok := ad.(LightModeler)
+	return ok && slices.ContainsFunc(l.LightModels(), m.named)
+}
+
 // MCPLister is an adapter (MCPOwnAuth) that can say which MCP servers a
 // session's CLI is given, for UNCLI to show and sign in to (decision 0048).
 type MCPLister interface {

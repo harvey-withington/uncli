@@ -7,6 +7,13 @@ publishes a version's section as its release notes, so each heading is
 ## Unreleased
 
 - **Fold a question away to read the page behind it.** Click the top line of a question, plan, approval or other request to shrink it to that line; click again and it's back, with whatever you'd filled in.
+- **"Updating", not "not installed",** while UNCLI downloads a CLI's new version after an update of its own.
+- **For apps that embed UNCLI:**
+  - **Preferences from the app.** `Options.Preferences` and `core.SetPreferences` set the quick-task and decision models, what happens to unknown commands, the prompt cache, automatic summaries, Smart Bookmark and MCP apps. Pages still can't change them.
+  - **Quick tasks follow the session.** They run on its own CLI, on a light model where it has one. They used to run on Claude Code, even where it wasn't set up.
+  - **CLIs update with the app.** A new version of the app that pins newer CLIs downloads the ones already set up, unless `KeepCLIs` is set. `core.SetCLIVersion` chooses a version.
+  - **Knowing when to restart.** `core.Busy()` lists the sessions working or waiting for the user, and `core.ResumeCutOff()` carries on what a restart cut off.
+  - `core.Providers()` says which models are light, each CLI's version, and whether its sessions get the app's own tools.
 
 ## 0.31.0-alpha
 

@@ -553,6 +553,14 @@ describe('setting up the CLI', () => {
     expect(el.shadowRoot!.textContent).not.toContain(QUESTION)
   })
 
+  it('says the CLI is being updated while its new version downloads, with nothing to click', async () => {
+    const el = chat(mockBackend({ cli: { installed: false, loggedIn: false, updating: true, version: '3.0.0' } }))
+    await waitFor(() => expect(el.shadowRoot!.textContent).toContain('Updating Claude Code'))
+    expect(el.shadowRoot!.textContent).toContain('Version 3.0.0 is downloading')
+    expect(inside(el).getByRole('progressbar')).toBeTruthy()
+    expect([...el.shadowRoot!.querySelectorAll('button')].some(b => b.textContent?.includes('Download'))).toBe(false)
+  })
+
   it('on a host’s UNCLI, opens the sign-in page on a click, through the host’s openLink first', async () => {
     const mock = mockBackend({ cli: { loggedIn: false } })
     const backend = { ...mock, kind: 'http' as const, canSetUp: true }

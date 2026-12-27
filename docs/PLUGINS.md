@@ -164,6 +164,12 @@ models:
   line: '^([^\s:]+)\t(.+)$'
 ```
 
+`models.light` names the CLI's light models, the quick and cheap ones, by a
+part of their id or name, the best first: `light: [flash-lite, flash]`. An
+app that embeds UNCLI runs its quick tasks on the first one the account has,
+or on the CLI's default without one. UNCLI 0.32 and later read it; an
+earlier one refuses the manifest.
+
 A CLI with no command that says whether it's signed in can name the files
 its sign-in leaves in its state folder, `status.signedInFiles`: it's signed
 in only once one of them is there. An ACP agent that lists its models only

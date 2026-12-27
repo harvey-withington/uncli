@@ -25,7 +25,10 @@
   let error = $state('')
 
   const installed = $derived(!!app.cli?.installed)
-  const pct = $derived(app.progress && app.progress.total > 0 ? Math.round((app.progress.done / app.progress.total) * 100) : 0)
+  // The version an update pinned is being downloaded, by itself.
+  const updating = $derived(!installed && !!app.cli?.updating)
+  const progress = $derived(app.progress && (!app.progress.provider || app.progress.provider === provider?.id) ? app.progress : null)
+  const pct = $derived(progress && progress.total > 0 ? Math.round((progress.done / progress.total) * 100) : 0)
   const clean = (e: unknown) => String(e).replace(/^Error:\s*/, '')
 
   async function install() {
@@ -50,46 +53,56 @@
   }
 </script>
 
+{#snippet download(label: string)}
+  <div class="progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label={label}>
+    <span style:width="{pct}%"></span>
+  </div>
+  <p class="small">
+    {#if progress}{t('setup.download.progress', { done: bytes(progress.done), total: bytes(progress.total) })}{:else}{t('setup.download.starting')}{/if}
+  </p>
+{/snippet}
+
 <main class="setup">
   <div class="card">
     <span class="brand">{#if mark}<img src={mark} alt="" width="26" height="26" />{/if}<span class="wordmark">UNCLI</span></span>
-    <h1>{t('setup.title')}</h1>
-    <p class="lead">{t('setup.lead', names)}</p>
+    {#if updating}
+      <h1>{t('setup.updating.title', names)}</h1>
+      <p class="lead">{t('setup.updating.body', { version: app.cli?.version ?? '' })}</p>
+      {@render download(t('setup.updating.title', names))}
+    {:else}
+      <h1>{t('setup.title')}</h1>
+      <p class="lead">{t('setup.lead', names)}</p>
 
-    <ol class="steps">
-      <li class:done={installed} class:current={!installed}>
-        <span class="num">{#if installed}<Icon name="check" size={14} />{:else}1{/if}</span>
-        <div class="step">
-          <h2>{t('setup.download.title', names)}</h2>
-          <p>{t('setup.download.body', { version: app.cli?.version ?? '' })}</p>
-          {#if !installed}
-            {#if installing}
-              <div class="progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label={t('setup.download.title', names)}>
-                <span style:width="{pct}%"></span>
-              </div>
-              <p class="small">
-                {#if app.progress}{t('setup.download.progress', { done: bytes(app.progress.done), total: bytes(app.progress.total) })}{:else}{t('setup.download.starting')}{/if}
-              </p>
-            {:else}
-              <button class="btn primary" onclick={install}><Icon name="download" size={14} />{t('setup.download.button')}</button>
+      <ol class="steps">
+        <li class:done={installed} class:current={!installed}>
+          <span class="num">{#if installed}<Icon name="check" size={14} />{:else}1{/if}</span>
+          <div class="step">
+            <h2>{t('setup.download.title', names)}</h2>
+            <p>{t('setup.download.body', { version: app.cli?.version ?? '' })}</p>
+            {#if !installed}
+              {#if installing}
+                {@render download(t('setup.download.title', names))}
+              {:else}
+                <button class="btn primary" onclick={install}><Icon name="download" size={14} />{t('setup.download.button')}</button>
+              {/if}
             {/if}
-          {/if}
-        </div>
-      </li>
-      <li class:current={installed && !app.cli?.loggedIn} class:pending={!installed}>
-        <span class="num">2</span>
-        <div class="step">
-          <h2>{t('setup.signin.title', names)}</h2>
-          <p>{t('setup.signin.body', names)}</p>
-          {#if installed}
-            <div class="row">
-              <CodeSignIn provider={provider?.id ?? ''} label={t('setup.signin.button')} primary bind:active={signingIn} />
-              {#if !signingIn}<button class="btn small ghost" onclick={recheck}>{t('setup.signin.recheck')}</button>{/if}
-            </div>
-          {/if}
-        </div>
-      </li>
-    </ol>
+          </div>
+        </li>
+        <li class:current={installed && !app.cli?.loggedIn} class:pending={!installed}>
+          <span class="num">2</span>
+          <div class="step">
+            <h2>{t('setup.signin.title', names)}</h2>
+            <p>{t('setup.signin.body', names)}</p>
+            {#if installed}
+              <div class="row">
+                <CodeSignIn provider={provider?.id ?? ''} label={t('setup.signin.button')} primary bind:active={signingIn} />
+                {#if !signingIn}<button class="btn small ghost" onclick={recheck}>{t('setup.signin.recheck')}</button>{/if}
+              </div>
+            {/if}
+          </div>
+        </li>
+      </ol>
+    {/if}
 
     {#if error || app.cli?.error}
       <p class="error" role="alert"><Icon name="triangle-alert" size={14} />{error || app.cli?.error}</p>

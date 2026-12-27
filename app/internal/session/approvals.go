@@ -305,7 +305,7 @@ func (s *Session) policyLocked() policy {
 	if allowlist == nil { // not started yet: the list it will use
 		allowlist = parseAllowlist(s.m.Allowlist(s.rec.ProfileID), s.rec.Workdir)
 	}
-	return policy{mode: s.rec.Mode, unknown: s.m.unknownSetting(), safe: safe, profile: allowlist,
+	return policy{provider: s.ad().ID(), mode: s.rec.Mode, unknown: s.m.unknownSetting(), safe: safe, profile: allowlist,
 		workdir: s.rec.Workdir, cwd: s.shellCwd, state: s.statePaths(), hints: s.hints, judged: s.m.judged, failed: s.m.judge.isFailed}
 }
 

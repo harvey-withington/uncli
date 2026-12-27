@@ -64,6 +64,12 @@ var features = []feature{
 		_, _, err := w.svc.RunTextTask(context.Background(), core.TextTask{Prompt: "hi"})
 		return err == nil || !strings.Contains(err.Error(), "can't run quick tasks")
 	}},
+	{"a light model for quick tasks", func(w world, p app.Provider) bool {
+		if m := w.manifests[p.ID]; m != nil {
+			return len(m.Models.Light) > 0
+		}
+		return p.ID == "claude" || len(antigravity.New(nil, "").LightModels()) > 0 // Claude Code's is an alias
+	}},
 	{"seen to ask before it writes", func(_ world, p app.Provider) bool { return seenToAsk[p.ID] != "" }},
 	{"attach images", func(_ world, p app.Provider) bool { return p.Capabilities.Takes("image/png") }},
 	{"attach PDFs", func(_ world, p app.Provider) bool { return p.Capabilities.Takes("application/pdf") }},

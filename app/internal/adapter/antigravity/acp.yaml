@@ -49,6 +49,9 @@ status:
   method: Google
 models:
   line: '^([^\s:]+)\t(.+)$'
+  # Google's models "built for speed and efficiency" (Gemini API reference,
+  # 2026-12-27), at low effort first. "agy models" (1.6.4) lists no Flash.
+  light: [helium-low, hydrogen-low, helium, hydrogen, flash-lite, flash-low, flash]
 
 # In a container the sign-in is a file (there's no keyring).
 container:

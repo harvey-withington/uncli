@@ -46,7 +46,7 @@ var judgeQuestions = []core.Question{
 const judgeExplain = `one short sentence for a non-technical user saying what it does, without command names, e.g. "Rebuilds the project's documentation." or "Deletes the downloaded packages folder."`
 
 func (s *Service) judgeCommand(ctx context.Context, q session.JudgeQuery) (store.Judgement, error) {
-	d, err := s.decider()
+	d, err := s.decider(ctx, q.Provider)
 	if err != nil {
 		return store.Judgement{}, err
 	}
@@ -54,7 +54,9 @@ func (s *Service) judgeCommand(ctx context.Context, q session.JudgeQuery) (store
 	if err != nil {
 		return store.Judgement{}, err
 	}
-	return judgementFrom(d.Info(), dec, s.Preferences().DecisionModel.threshold())
+	j, err := judgementFrom(d.Info(), dec, s.Preferences().DecisionModel.threshold())
+	j.Decider = s.deciderKey()
+	return j, err
 }
 
 // judgeState is what the decider is told about the command or tool.
@@ -116,11 +118,16 @@ const maxToolsPerDecision = 20
 // side) are all the decider has; it writes no reasons, so cards say the
 // risk in plain words.
 func (s *Service) judgeTools(ctx context.Context, q session.ToolsQuery) (map[string]store.Judgement, error) {
-	d, err := s.decider()
+	d, err := s.decider(ctx, q.Provider)
 	if err != nil {
 		return nil, err
 	}
-	return judgeToolsWith(ctx, d, s.Preferences().DecisionModel.threshold(), q)
+	out, err := judgeToolsWith(ctx, d, s.Preferences().DecisionModel.threshold(), q)
+	for tool, j := range out {
+		j.Decider = s.deciderKey()
+		out[tool] = j
+	}
+	return out, err
 }
 
 func judgeToolsWith(ctx context.Context, d core.Decider, threshold float64, q session.ToolsQuery) (map[string]store.Judgement, error) {

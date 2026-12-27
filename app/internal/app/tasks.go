@@ -101,6 +101,17 @@ func validSummary(v string) bool {
 
 const settingPrefs = "prefs"
 
+// defaultPrefs are the preferences until they're set. A host's UNCLI has no
+// quick-task model of its own accord: quick tasks run on the CLI the session
+// they're for runs on (quickModel), never on one the host doesn't use.
+func (s *Service) defaultPrefs() Preferences {
+	p := defaultPreferences()
+	if s.embedded {
+		p.QuickTaskModel = ModelRef{}
+	}
+	return p
+}
+
 func defaultPreferences() Preferences {
 	return Preferences{QuickTaskModel: ModelRef{Provider: "claude", Model: "haiku"}, AutoSummary: SummaryOff, UnknownCommands: session.UnknownModel,
 		DecisionModel: DecisionModel{Provider: DeciderQuickTask}, Notifications: NotifyAll, Editor: ide.Auto, PromptCache: CacheAuto, MCPApps: true, UpdateCheck: UpdateAuto,
@@ -111,13 +122,13 @@ func (s *Service) Preferences() Preferences {
 	saved := struct {
 		Preferences
 		AutoSummarise bool `json:"autoSummarise"` // before AutoSummary: on meant long answers
-	}{Preferences: defaultPreferences()}
+	}{Preferences: s.defaultPrefs()}
 	saved.AutoSummary = "" // unset until read, so the old switch can fill it
-	if raw, _ := s.Store.Setting(settingPrefs); raw != "" {
+	if raw := s.savedPrefs(); raw != "" {
 		_ = json.Unmarshal([]byte(raw), &saved)
 	}
 	p := saved.Preferences
-	p.QuickTaskModel = p.QuickTaskModel.orDefault()
+	p.QuickTaskModel = s.orDefault(p.QuickTaskModel)
 	if !validSummary(p.AutoSummary) {
 		p.AutoSummary = SummaryOff
 		if saved.AutoSummarise {
@@ -150,10 +161,10 @@ const EvtPreferences = "preferences:changed" // Preferences
 
 func (s *Service) SetPreferences(p Preferences) (Preferences, error) {
 	p.QuickTaskModel.Model = strings.TrimSpace(p.QuickTaskModel.Model)
-	p.QuickTaskModel = p.QuickTaskModel.orDefault()
+	p.QuickTaskModel = s.orDefault(p.QuickTaskModel)
 	// One already chosen may have been uninstalled since: the tasks say so,
 	// and the other settings can still be saved.
-	if id := p.QuickTaskModel.Provider; id != s.Preferences().QuickTaskModel.Provider {
+	if id := p.QuickTaskModel.Provider; id != "" && id != s.Preferences().QuickTaskModel.Provider {
 		c, err := s.cli(id)
 		if err == nil {
 			err = canRunTasks(c.adapter)
@@ -222,7 +233,7 @@ func (s *Service) SetPreferences(p Preferences) (Preferences, error) {
 	if err != nil {
 		return s.Preferences(), err
 	}
-	if err := s.Store.SetSetting(settingPrefs, string(b)); err != nil {
+	if err := s.savePrefs(string(b)); err != nil {
 		return s.Preferences(), err
 	}
 	saved := s.Preferences()
@@ -234,8 +245,12 @@ func (s *Service) SetPreferences(p Preferences) (Preferences, error) {
 
 // orDefault fills in a choice of nothing. A provider with no model named is
 // a choice, its CLI's own default, except on the default one, where it's the
-// light model quick tasks start with.
-func (r ModelRef) orDefault() ModelRef {
+// light model quick tasks start with. A host's choice of nothing stays one:
+// quickModel settles it for each task.
+func (s *Service) orDefault(r ModelRef) ModelRef {
+	if s.embedded {
+		return r
+	}
 	def := defaultPreferences().QuickTaskModel
 	if r.Provider == "" || (r.Provider == def.Provider && r.Model == "") {
 		return def
@@ -255,6 +270,38 @@ func canRunTasks(ad core.Adapter) error {
 // RunTextTask runs a quick task on the user's chosen model.
 func (s *Service) RunTextTask(ctx context.Context, t core.TextTask) (core.TextResult, ModelRef, error) {
 	return s.runTextTaskOn(ctx, s.Preferences().QuickTaskModel, t)
+}
+
+// runTextTaskFor runs a quick task for a session on the provider given.
+func (s *Service) runTextTaskFor(ctx context.Context, provider string, t core.TextTask) (core.TextResult, ModelRef, error) {
+	return s.runTextTaskOn(ctx, s.quickModel(ctx, provider), t)
+}
+
+// quickModel is what a quick task for a session on provider runs on: the
+// preference, and where a host's leaves it open, the session's own CLI and
+// that CLI's light model. "" for the model is the CLI's default.
+func (s *Service) quickModel(ctx context.Context, provider string) ModelRef {
+	ref := s.Preferences().QuickTaskModel
+	if !s.embedded {
+		return ref
+	}
+	if ref.Provider == "" {
+		ref.Provider = provider
+	}
+	if ref.Model == "" {
+		ref.Model = s.lightModel(ctx, ref.Provider)
+	}
+	return ref
+}
+
+// lightModel is a provider's light model, of those its CLI says it has;
+// "" when it names none.
+func (s *Service) lightModel(ctx context.Context, provider string) string {
+	c, err := s.cli(provider)
+	if err != nil {
+		return ""
+	}
+	return core.Light(c.adapter, s.knownModels(ctx, c))
 }
 
 // runTextTaskOn runs a quick task on the given model: a call of its own,
@@ -363,7 +410,11 @@ func (s *Service) SummarisePage(ctx context.Context, sessionID, pageID string, b
 		}
 		b.WriteString(line)
 	}
-	res, ref, err := s.RunTextTask(ctx, core.TextTask{
+	rec, err := s.Store.GetSession(sessionID)
+	if err != nil {
+		return store.Page{}, err
+	}
+	res, ref, err := s.runTextTaskFor(ctx, rec.Adapter, core.TextTask{
 		System: "You write short, plain tables of contents for answers. Reply only with the requested JSON.",
 		Prompt: b.String(),
 		Schema: outlineSchema,

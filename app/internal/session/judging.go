@@ -127,10 +127,11 @@ type JudgeToolsFunc func(ctx context.Context, q ToolsQuery) (map[string]store.Ju
 
 // ToolsQuery is a server's tools that gave no hints, to judge together.
 type ToolsQuery struct {
-	Server  string   `json:"server"`
-	Version string   `json:"version,omitempty"`
-	Tools   []string `json:"tools"` // the CLI's names (mcp__server__tool)
-	Workdir string   `json:"workdir"`
+	Provider string   `json:"-"` // the session's, for a decision model that follows it
+	Server   string   `json:"server"`
+	Version  string   `json:"version,omitempty"`
+	Tools    []string `json:"tools"` // the CLI's names (mcp__server__tool)
+	Workdir  string   `json:"workdir"`
 }
 
 // prejudge judges each MCP server's tools that gave no hints as soon as
@@ -138,7 +139,7 @@ type ToolsQuery struct {
 // as each is first used. Tools already judged (for this server version),
 // or being judged, are left out. If a batch fails, each tool is still
 // judged on its own when it is used.
-func (m *Manager) prejudge(hints map[string]core.ToolHint, workdir string) {
+func (m *Manager) prejudge(provider string, hints map[string]core.ToolHint, workdir string) {
 	if m.d.JudgeTools == nil || m.unknownSetting() != UnknownModel {
 		return
 	}
@@ -162,7 +163,7 @@ func (m *Manager) prejudge(hints map[string]core.ToolHint, workdir string) {
 		}
 		q := byServer[h.Server]
 		if q == nil {
-			q = &ToolsQuery{Server: h.Server, Version: h.ServerVersion, Workdir: workdir}
+			q = &ToolsQuery{Provider: provider, Server: h.Server, Version: h.ServerVersion, Workdir: workdir}
 			byServer[h.Server] = q
 		}
 		q.Tools = append(q.Tools, tool)

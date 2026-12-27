@@ -94,6 +94,12 @@ type ModelInfo struct {
 	EffortLevels []string `json:"effortLevels"` // empty = effort not supported
 }
 
+// named reports whether part is in the model's id or name.
+func (m ModelInfo) named(part string) bool {
+	part = strings.ToLower(part)
+	return part != "" && (strings.Contains(strings.ToLower(m.Value), part) || strings.Contains(strings.ToLower(m.DisplayName), part))
+}
+
 type Account struct {
 	Models       []ModelInfo `json:"models"`
 	Subscription string      `json:"subscription,omitempty"`

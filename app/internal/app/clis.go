@@ -8,6 +8,7 @@ import (
 	"os"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/harvey-withington/uncli/app/internal/core"
@@ -36,6 +37,8 @@ type cliProvider struct {
 	// doesn't list them; kept in the store (reportedKey). nil: not read yet.
 	reported []core.ModelInfo
 	guests   map[string]core.Installer // its builds for containers, by system (guests.go)
+	// updating: the version an update pinned is being downloaded (followPins).
+	updating atomic.Bool
 }
 
 func reportedKey(id string) string { return "cli." + id + ".models" }
@@ -154,8 +157,13 @@ func (s *Service) binaryOf(ctx context.Context, id string) (string, string, erro
 	if p, ok := c.installer.Path(v); ok {
 		return p, v, nil
 	}
+	if c.updating.Load() {
+		return "", "", errCLIUpdating
+	}
 	return "", "", session.ErrNoCLI
 }
+
+var errCLIUpdating = errors.New("the CLI is being updated: try again in a moment")
 
 // ProviderStatus reports whether a provider's CLI is installed and signed
 // in. The sign-in check runs the CLI, so its result is cached briefly.
@@ -172,6 +180,7 @@ func (s *Service) ProviderStatus(ctx context.Context, id string, fresh bool) CLI
 	}
 	bin, _, err := s.binaryOf(ctx, c.adapter.ID())
 	if err != nil {
+		st.Updating = errors.Is(err, errCLIUpdating)
 		return st
 	}
 	st.Installed = true
@@ -278,13 +287,29 @@ func (s *Service) install(ctx context.Context, c *cliProvider) (CLIStatus, error
 // sign-in is kept in its config folder, which doesn't change with the
 // version. A CLI never set up, one the user pinned to another version, one
 // they run from their own binary, or one not allowed to run is left alone.
-// A failed download leaves Settings' Download button as it was.
-func (s *Service) followPins(ctx context.Context, clis []*cliProvider) {
-	for _, c := range clis {
-		if s.repinned(c) {
-			_, _ = s.install(ctx, c)
+// Until its turn is over it's "updating", not "not installed"; a failed
+// download leaves the Download button as it was.
+func (s *Service) followPins(ctx context.Context, due []*cliProvider) {
+	for _, c := range due {
+		_, err := s.install(ctx, c)
+		c.updating.Store(false)
+		if err != nil {
+			s.emitStatus(s.ProviderStatus(ctx, c.adapter.ID(), false))
 		}
 	}
+}
+
+// markRepinned finds the CLIs followPins is to update, and marks them so
+// before anyone can ask how they are.
+func (s *Service) markRepinned(clis []*cliProvider) []*cliProvider {
+	var due []*cliProvider
+	for _, c := range clis {
+		if s.repinned(c) {
+			c.updating.Store(true)
+			due = append(due, c)
+		}
+	}
+	return due
 }
 
 // repinned: a CLI set up at an older pin whose current pin isn't downloaded.
