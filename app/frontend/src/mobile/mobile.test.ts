@@ -57,6 +57,18 @@ describe('the phone app', () => {
     expect(screen.getByRole('button', { name: 'Pair this device' })).toBeEnabled()
   })
 
+  it('closes the list of changed files when the side panel covers the page to show one', async () => {
+    render(MobileApp, { props: { backend: phoneBackend() } })
+    await fireEvent.click(await screen.findByRole('button', { name: /Fix the flaky parser test/ }))
+    const count = await screen.findByRole('button', { name: "Files with changes that aren't committed: 3" })
+    await fireEvent.click(count)
+    await fireEvent.click(screen.getByRole('button', { name: 'Watch it on the File tab: tokens.go' }))
+    await waitFor(() => expect(count).toHaveAttribute('aria-expanded', 'false'))
+    // Opened again from there, it stays.
+    await fireEvent.click(count)
+    expect(count).toHaveAttribute('aria-expanded', 'true')
+  })
+
   it('lists the sessions, opens one, and goes back', async () => {
     render(MobileApp, { props: { backend: phoneBackend() } })
     const list = await screen.findByRole('list', { name: 'Sessions' })

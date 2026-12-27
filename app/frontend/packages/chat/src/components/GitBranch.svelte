@@ -3,13 +3,14 @@
   // after its folder in the header: which branch the agent works on, without
   // opening an editor. After it, how many files have changes that aren't
   // committed. Nothing when the folder isn't in a repository.
-  import type { GitHead } from '../lib/api'
+  import type { SessionView } from '../lib/api'
   import { t } from '../lib/i18n.svelte'
   import ChangedFiles from './ChangedFiles.svelte'
   import Icon from './Icon.svelte'
 
   // short: an icon and the number, for the phone's narrow header.
-  let { git, short = false }: { git?: GitHead; short?: boolean } = $props()
+  let { session, short = false }: { session: SessionView; short?: boolean } = $props()
+  const git = $derived(session.git)
   const label = $derived(git ? (git.branch || t('git.detached', { commit: git.commit.slice(0, 7) })) : '')
 </script>
 
@@ -19,7 +20,8 @@
     <span class="name">{label}</span>
   </span>
   {#if git.changed}
-    <ChangedFiles count={git.changed} files={git.files ?? []} {short} />
+    <!-- Another session's starts closed. -->
+    {#key session.id}<ChangedFiles {session} {git} {short} />{/key}
   {/if}
 {/if}
 

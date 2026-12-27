@@ -183,7 +183,7 @@
         <h1><SessionTitle {session} /></h1>
         <ActivityBadge state={session.state} />
         {#if quiet}<BackgroundBadge {session} />{/if}
-        <div class="under"><MessageStamp at={session.lastMessageAt} /><GitBranch git={session.git} short /></div>
+        <div class="under"><MessageStamp at={session.lastMessageAt} /><GitBranch {session} short /></div>
       </div>
       {#if options}
         <!-- Open, Options shows every icon the desktop's title line has, each
@@ -234,7 +234,7 @@
       {#if chat.headerCompact}
         <!-- Collapsed: the folder follows the title on its line. -->
         <FolderPath {session} before={profile?.label ?? ''} {after} title={paths} inline />
-        <GitBranch git={session.git} />
+        <GitBranch {session} />
         <SharesNote {session} compact />
       {/if}
       <span class="gap"></span>
@@ -273,7 +273,7 @@
     {#if !chat.headerCompact}
       <div class="where">
         <FolderPath {session} before={profile?.label ?? ''} {after} title={paths} />
-        <GitBranch git={session.git} />
+        <GitBranch {session} />
         <SharesNote {session} />
       </div>
     {/if}

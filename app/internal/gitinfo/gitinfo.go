@@ -16,7 +16,8 @@ import (
 // it's detached. Its JSON is the window's GitHead, as store.GitHead's is.
 type Head struct {
 	Branch string `json:"branch,omitempty"`
-	Commit string `json:"commit"` // a detached HEAD's commit, short; "" on a branch
+	Commit string `json:"commit"`         // a detached HEAD's commit, short; "" on a branch
+	Root   string `json:"root,omitempty"` // the repository's top folder
 	// Changed is how many files have changes that aren't committed; the
 	// session counts them (session/uncommitted.go), not the Reader.
 	Changed int `json:"changed,omitempty"`
@@ -26,19 +27,19 @@ type Head struct {
 
 // ChangedFile is a file with changes that aren't committed.
 type ChangedFile struct {
-	Path string `json:"path"` // from the repository's top folder, with forward slashes
+	Path string `json:"path"` // from Head.Root, with forward slashes
 	How  string `json:"how"`  // write (new to git), edit or deleted, as a page's touched files say it
 }
 
-// headFile finds the HEAD file of the repository dir is in: .git/HEAD up
-// the tree, or, for a worktree or submodule, the one its .git file points
-// to. "" when dir isn't in a repository.
-func headFile(dir string) string {
+// headFile finds the HEAD file of the repository dir is in, and its top
+// folder: .git/HEAD up the tree, or, for a worktree or submodule, the one
+// its .git file points to. "" when dir isn't in a repository.
+func headFile(dir string) (file, root string) {
 	for d := filepath.Clean(dir); ; {
 		dotgit := filepath.Join(d, ".git")
 		if fi, err := os.Stat(dotgit); err == nil {
 			if fi.IsDir() {
-				return filepath.Join(dotgit, "HEAD")
+				return filepath.Join(dotgit, "HEAD"), d
 			}
 			if b, err := os.ReadFile(dotgit); err == nil {
 				if rest, ok := strings.CutPrefix(strings.TrimSpace(string(b)), "gitdir:"); ok {
@@ -46,14 +47,14 @@ func headFile(dir string) string {
 					if !filepath.IsAbs(gd) {
 						gd = filepath.Join(d, gd)
 					}
-					return filepath.Join(gd, "HEAD")
+					return filepath.Join(gd, "HEAD"), d
 				}
 			}
-			return ""
+			return "", ""
 		}
 		up := filepath.Dir(d)
 		if up == d {
-			return ""
+			return "", ""
 		}
 		d = up
 	}
@@ -87,6 +88,7 @@ const missAge = 30 * time.Second
 
 type found struct {
 	file string // "" for none
+	root string
 	at   time.Time
 }
 
@@ -110,7 +112,8 @@ func (r *Reader) Head(dir string) (Head, bool) {
 	defer r.mu.Unlock()
 	f, known := r.files[dir]
 	if !known || (f.file == "" && r.now().Sub(f.at) > missAge) {
-		f = found{file: headFile(dir), at: r.now()}
+		f = found{at: r.now()}
+		f.file, f.root = headFile(dir)
 		r.files[dir] = f
 	}
 	file := f.file
@@ -123,6 +126,7 @@ func (r *Reader) Head(dir string) (Head, bool) {
 		return Head{}, false
 	}
 	if c, ok := r.seen[file]; ok && c.mod.Equal(fi.ModTime()) {
+		c.head.Root = f.root
 		return c.head, c.ok
 	}
 	b, err := os.ReadFile(file)
@@ -131,5 +135,6 @@ func (r *Reader) Head(dir string) (Head, bool) {
 	}
 	h, ok := parse(string(b))
 	r.seen[file] = cached{mod: fi.ModTime(), head: h, ok: ok}
+	h.Root = f.root
 	return h, ok
 }

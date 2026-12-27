@@ -24,6 +24,12 @@ export function relPath(workdir: string, path: string): string {
   return p.slice(w.length).join('/')
 }
 
+// absPath is a path under root in full, with root's own slashes.
+export function absPath(root: string, path: string): string {
+  const s = root.includes('\\') ? '\\' : '/'
+  return root.replace(/[\\/]+$/, '') + s + path.split(sep).join(s)
+}
+
 // splitByMove separates a turn's files when the repo's HEAD moved: what the
 // agent's tools wrote or edited stays listed, and what commands changed
 // (mostly the checkout's, pull's or rebase's) is folded into one line.

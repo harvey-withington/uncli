@@ -320,13 +320,14 @@ export interface HeadMove {
 export interface GitHead {
   branch?: string // absent when detached
   commit: string
+  root?: string // SessionView.git: the repository's top folder
   changed?: number // SessionView.git: files with changes not committed; absent for none
   files?: ChangedFile[] // the first of them (20 at most)
 }
 
 // A file with changes that aren't committed.
 export interface ChangedFile {
-  path: string // from the repository's top folder
+  path: string // from the repository's top folder (GitHead.root)
   how: 'write' | 'edit' | 'deleted' // new to git, edited or deleted
 }
 

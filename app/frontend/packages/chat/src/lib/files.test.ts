@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Editor } from './api'
-import { canOpenDefault, editorLabel, moveLabel, relPath, splitByMove, splitPath } from './files'
+import { absPath, canOpenDefault, editorLabel, moveLabel, relPath, splitByMove, splitPath } from './files'
 
 describe('relPath', () => {
   it('shows files inside the session folder relative to it', () => {
@@ -68,5 +68,12 @@ describe('a HEAD move', () => {
     expect(moveLabel({ from: head('main', a), to: head('main', b) }, 1)).toBe('main moved from 1a2b3c4 to 5d6e7f8: 1 file differs')
     expect(moveLabel({ from: head(undefined, a), to: head('main', b) }, 2)).toBe('Switched to main: 2 files differ')
     expect(moveLabel({ from: head('main', a), to: head(undefined, b) }, 2)).toBe('Checked out 5d6e7f8: 2 files differ')
+  })
+})
+
+describe('absPath', () => {
+  it('joins with the root’s own slashes', () => {
+    expect(absPath('C:\\code\\', 'src/a.go')).toBe('C:\\code\\src\\a.go')
+    expect(absPath('/home/you/code', 'src/a.go')).toBe('/home/you/code/src/a.go')
   })
 })

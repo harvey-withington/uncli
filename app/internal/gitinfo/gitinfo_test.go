@@ -26,7 +26,7 @@ func TestHead(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := NewReader()
-	if h, ok := r.Head(sub); !ok || h.Branch != "feat/remote-servers" {
+	if h, ok := r.Head(sub); !ok || h.Branch != "feat/remote-servers" || h.Root != repo {
 		t.Errorf("from a subfolder = %+v %v", h, ok)
 	}
 
@@ -45,8 +45,10 @@ func TestHead(t *testing.T) {
 	wt := filepath.Join(root, "wt")
 	write(t, filepath.Join(wt, ".git"), "gitdir: ../repo/.git/worktrees/wt\n")
 	write(t, filepath.Join(repo, ".git", "worktrees", "wt", "HEAD"), "ref: refs/heads/main\n")
-	if h, ok := r.Head(wt); !ok || h.Branch != "main" {
-		t.Errorf("worktree = %+v %v", h, ok)
+	for range 2 { // read, then remembered
+		if h, ok := r.Head(wt); !ok || h.Branch != "main" || h.Root != wt {
+			t.Errorf("worktree = %+v %v", h, ok)
+		}
 	}
 
 	// Not a repository, until one is made there and a while has passed.
