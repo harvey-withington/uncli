@@ -6,8 +6,11 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+
+	"github.com/harvey-withington/uncli/app/internal/gitinfo"
 )
 
 // repo makes a repository with one commit, or skips without git.
@@ -113,7 +116,26 @@ func TestAddAndRemove(t *testing.T) {
 	}
 }
 
-// Uncommitted counts every file that differs from the last commit, across
+// The kinds of entry git lists, with names it would quote or that have spaces.
+func TestParseStatus(t *testing.T) {
+	h := strings.Repeat("a", 40)
+	mode := " N... 100644 100644 100644 " + h + " " + h + " "
+	out := strings.Join([]string{
+		"1 .M" + mode + "with space.txt", "1 A." + mode + "añadido.txt", "1 .D" + mode + "gone.txt",
+		"2 R." + mode + "R100 new name.txt", "? old name.txt",
+		"u UU N... 100644 100644 100644 100644 " + h + " " + h + " " + h + " both.txt", "? fresh.txt", "",
+	}, "\x00")
+	want := []gitinfo.ChangedFile{{Path: "with space.txt", How: "edit"}, {Path: "añadido.txt", How: "write"}, {Path: "gone.txt", How: "deleted"},
+		{Path: "new name.txt", How: "edit"}, {Path: "both.txt", How: "edit"}, {Path: "fresh.txt", How: "write"}}
+	if got := parseStatus(out); !slices.Equal(got, want) {
+		t.Errorf("files = %v, want %v", got, want)
+	}
+	if got := parseStatus(""); len(got) != 0 {
+		t.Errorf("a clean repository = %v", got)
+	}
+}
+
+// Uncommitted lists every file that differs from the last commit, across
 // the repository, and leaves its index alone.
 func TestUncommitted(t *testing.T) {
 	ctx := context.Background()
@@ -121,8 +143,8 @@ func TestUncommitted(t *testing.T) {
 	sub := filepath.Join(dir, "sub")
 	count := func(want int, when string) {
 		t.Helper()
-		if n, err := Uncommitted(ctx, sub); err != nil || n != want {
-			t.Errorf("%s: %d, %v; want %d", when, n, err, want)
+		if fs, err := Uncommitted(ctx, sub); err != nil || len(fs) != want {
+			t.Errorf("%s: %v, %v; want %d", when, fs, err, want)
 		}
 	}
 	count(0, "clean")
@@ -132,6 +154,10 @@ func TestUncommitted(t *testing.T) {
 	_ = os.WriteFile(filepath.Join(sub, "new", "1.txt"), nil, 0o644)
 	_ = os.WriteFile(filepath.Join(sub, "new", "2.txt"), nil, 0o644)
 	count(3, "and a folder with two new files")
+	fs, _ := Uncommitted(ctx, sub)
+	if want := []gitinfo.ChangedFile{{Path: "a.txt", How: "edit"}, {Path: "sub/new/1.txt", How: "write"}, {Path: "sub/new/2.txt", How: "write"}}; !slices.Equal(fs, want) {
+		t.Errorf("files = %v, want %v", fs, want)
+	}
 	if _, err := Uncommitted(ctx, t.TempDir()); err == nil {
 		t.Error("a folder outside a repository was counted")
 	}

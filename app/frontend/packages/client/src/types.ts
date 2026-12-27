@@ -321,6 +321,13 @@ export interface GitHead {
   branch?: string // absent when detached
   commit: string
   changed?: number // SessionView.git: files with changes not committed; absent for none
+  files?: ChangedFile[] // the first of them (20 at most)
+}
+
+// A file with changes that aren't committed.
+export interface ChangedFile {
+  path: string // from the repository's top folder
+  how: 'write' | 'edit' | 'deleted' // new to git, edited or deleted
 }
 
 // A conversation the CLI saved, as the import picker lists it.

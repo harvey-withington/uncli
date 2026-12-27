@@ -20,6 +20,14 @@ type Head struct {
 	// Changed is how many files have changes that aren't committed; the
 	// session counts them (session/uncommitted.go), not the Reader.
 	Changed int `json:"changed,omitempty"`
+	// Files are the first of them, for the count's list.
+	Files []ChangedFile `json:"files,omitempty"`
+}
+
+// ChangedFile is a file with changes that aren't committed.
+type ChangedFile struct {
+	Path string `json:"path"` // from the repository's top folder, with forward slashes
+	How  string `json:"how"`  // write (new to git), edit or deleted, as a page's touched files say it
 }
 
 // headFile finds the HEAD file of the repository dir is in: .git/HEAD up

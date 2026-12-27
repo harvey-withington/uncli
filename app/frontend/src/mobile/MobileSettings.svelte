@@ -153,6 +153,7 @@
     height: min(560px, calc(100dvh - 230px));
     overflow-x: hidden;
     overflow-y: auto;
+    scroll-padding-top: 48px; /* clear of FoldToolbar, pinned there */
     outline: none;
   }
   /* The desktop's sections, with buttons a thumb can hit, one line each. */

@@ -2,8 +2,10 @@ package session
 
 import (
 	"context"
+	"slices"
 	"time"
 
+	"github.com/harvey-withington/uncli/app/internal/gitinfo"
 	"github.com/harvey-withington/uncli/app/internal/worktree"
 )
 
@@ -16,13 +18,16 @@ const (
 	uncommittedBusy = 3 * time.Second
 	uncommittedIdle = 15 * time.Second
 	uncommittedMax  = 20 * time.Second // git gets this long
+	// uncommittedListed is how many of them the header's list names.
+	uncommittedListed = 20
 )
 
 // uncommitted is one session's count, under its lock.
 type uncommitted struct {
-	n    int
-	next time.Time // when to count again; zero: now
-	busy bool      // it was answering at the last count
+	n     int
+	files []gitinfo.ChangedFile // the first of them
+	next  time.Time             // when to count again; zero: now
+	busy  bool                  // it was answering at the last count
 }
 
 // watchUncommitted counts for the sessions being looked at until there are
@@ -88,10 +93,12 @@ func (s *Session) countUncommitted() {
 	began := time.Now()
 	ctx, cancel := context.WithTimeout(context.Background(), uncommittedMax)
 	defer cancel()
-	n, err := worktree.Uncommitted(ctx, dir)
+	files, err := worktree.Uncommitted(ctx, dir)
 	if err != nil {
-		n = 0 // no git, or it can't say: the branch shows by itself
+		files = nil // no git, or it can't say: the branch shows by itself
 	}
+	n := len(files)
+	files = slices.Clone(files[:min(n, uncommittedListed)])
 	wait := uncommittedIdle
 	if busy {
 		wait = uncommittedBusy
@@ -103,8 +110,8 @@ func (s *Session) countUncommitted() {
 	if _, err := s.m.get(s.rec.ID); err != nil {
 		return // deleted meanwhile: saying it changed would list it again
 	}
-	if n != s.uncommitted.n {
-		s.uncommitted.n = n
+	if n != s.uncommitted.n || !slices.Equal(files, s.uncommitted.files) {
+		s.uncommitted.n, s.uncommitted.files = n, files
 		s.changed()
 	}
 }

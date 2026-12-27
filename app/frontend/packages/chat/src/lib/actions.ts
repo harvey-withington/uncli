@@ -28,12 +28,15 @@ export function clickOutside(node: HTMLElement, fn: () => void) {
 // keepInside keeps a popover within its UNCLI: the window in the app, the
 // element's own box when embedded, where anything past it is the host's
 // page (under its panels, or cut off). Narrowed to fit, moved sideways
-// back in, and as tall as there's room below it.
+// back in, and as tall as there's room below it. The window is measured by
+// the root element: a phone's innerWidth grows with whatever overflows it,
+// the popover included.
 export function keepInside(node: HTMLElement, margin = 8) {
   const { host } = rootOf(node)
   const embedded = host !== document.body
+  const page = document.documentElement
   const fit = () => {
-    const b = embedded ? host.getBoundingClientRect() : { left: 0, right: innerWidth, bottom: innerHeight }
+    const b = embedded ? host.getBoundingClientRect() : { left: 0, right: page.clientWidth || innerWidth, bottom: page.clientHeight || innerHeight }
     node.style.translate = ''
     node.style.maxWidth = `${Math.max(0, b.right - b.left - 2 * margin)}px`
     const r = node.getBoundingClientRect()

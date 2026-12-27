@@ -5,6 +5,7 @@
   // committed. Nothing when the folder isn't in a repository.
   import type { GitHead } from '../lib/api'
   import { t } from '../lib/i18n.svelte'
+  import ChangedFiles from './ChangedFiles.svelte'
   import Icon from './Icon.svelte'
 
   // short: an icon and the number, for the phone's narrow header.
@@ -18,12 +19,7 @@
     <span class="name">{label}</span>
   </span>
   {#if git.changed}
-    {@const title = t('git.changedTitle', { n: git.changed })}
-    {#if short}
-      <span class="changed" role="img" aria-label={title} {title}><Icon name="file-pen" size={12} />{git.changed}</span>
-    {:else}
-      <span class="changed" {title}>{t('git.changed', { n: git.changed })}</span>
-    {/if}
+    <ChangedFiles count={git.changed} files={git.files ?? []} {short} />
   {/if}
 {/if}
 
@@ -42,14 +38,5 @@
     text-overflow: ellipsis;
     white-space: nowrap;
     font-family: var(--mono);
-  }
-  .changed {
-    display: inline-flex;
-    align-items: center;
-    gap: 3px;
-    flex: none;
-    font-size: var(--text-xs);
-    color: var(--warning);
-    white-space: nowrap;
   }
 </style>

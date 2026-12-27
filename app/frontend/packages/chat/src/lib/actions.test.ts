@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { clickOutside, focusTrap, rootOf } from './actions'
+import { clickOutside, focusTrap, keepInside, rootOf } from './actions'
 
 // An embedded element's shadow root (decision 0026), with a node inside.
 function embedded() {
@@ -46,5 +46,22 @@ describe('actions inside a shadow root', () => {
     node.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }))
     expect(shadow.activeElement).toBe(shadow.getElementById('a'))
     action.destroy()
+  })
+})
+
+describe('keepInside', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  it('moves a popover back in by the page’s width, not a phone’s innerWidth, which grows with it', () => {
+    vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(390)
+    vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(520)
+    const node = document.createElement('div')
+    node.getBoundingClientRect = () => ({ left: 260, right: 510, top: 50 }) as DOMRect
+    document.body.append(node)
+    const action = keepInside(node)
+    expect(node.style.translate).toBe('-128px 0')
+    expect(node.style.maxWidth).toBe('374px')
+    action.destroy()
+    node.remove()
   })
 })

@@ -16,9 +16,15 @@
 </div>
 
 <style>
+  /* Pinned to the top as the sections scroll under it. */
   .fold {
+    position: sticky;
+    top: 0;
+    z-index: 1;
     display: flex;
     justify-content: flex-end;
     gap: 2px;
+    padding-bottom: 2px;
+    background: var(--surface);
   }
 </style>

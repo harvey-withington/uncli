@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/harvey-withington/uncli/app/internal/core"
+	"github.com/harvey-withington/uncli/app/internal/gitinfo"
 	"github.com/harvey-withington/uncli/app/internal/runtime/local"
 )
 
@@ -57,16 +58,46 @@ func Look(ctx context.Context, folder string) Repo {
 	return r
 }
 
-// Uncommitted is how many files in the repository dir is in differ from its
+// Uncommitted lists the files in the repository dir is in that differ from its
 // last commit: changed, added, deleted, or new to git. It only looks: git
 // takes no lock another git could trip on, and runs no file watcher the
 // repository's config names.
-func Uncommitted(ctx context.Context, dir string) (int, error) {
-	out, err := git(ctx, dir, "--no-optional-locks", "-c", "core.fsmonitor=false", "status", "--porcelain", "--untracked-files=all")
-	if err != nil || out == "" {
-		return 0, err
+func Uncommitted(ctx context.Context, dir string) ([]gitinfo.ChangedFile, error) {
+	out, err := git(ctx, dir, "--no-optional-locks", "-c", "core.fsmonitor=false", "status", "--porcelain=v2", "-z", "--untracked-files=all")
+	if err != nil {
+		return nil, err
 	}
-	return strings.Count(out, "\n") + 1, nil
+	return parseStatus(out), nil
+}
+
+// parseStatus reads "git status --porcelain=v2 -z": an entry's kind, its
+// fields and, last, its path; a rename's old path follows as an entry.
+func parseStatus(out string) []gitinfo.ChangedFile {
+	fieldsBefore := map[string]int{"1": 8, "2": 9, "u": 10, "?": 1}
+	var files []gitinfo.ChangedFile
+	entries := strings.Split(out, "\x00")
+	for i := 0; i < len(entries); i++ {
+		kind, _, _ := strings.Cut(entries[i], " ")
+		n, ok := fieldsBefore[kind]
+		if !ok {
+			continue
+		}
+		f := strings.SplitN(entries[i], " ", n+1)
+		if len(f) <= n {
+			continue
+		}
+		how := "edit"
+		switch {
+		case kind == "?" || kind == "1" && strings.HasPrefix(f[1], "A"):
+			how = "write"
+		case kind == "1" && strings.Contains(f[1], "D"):
+			how = "deleted"
+		case kind == "2":
+			i++ // its old path
+		}
+		files = append(files, gitinfo.ChangedFile{Path: f[n], How: how})
+	}
+	return files
 }
 
 // CheckBranch refuses a name git wouldn't take for a branch.

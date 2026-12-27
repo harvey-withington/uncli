@@ -1,6 +1,7 @@
 package session
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -50,6 +51,19 @@ func TestUncommittedFilesAreCountedWhileShown(t *testing.T) {
 	add("b.txt")
 	h.m.Showing("phone", v.ID)
 	wait(2)
+	// The list says which, and is cut short; the count isn't.
+	s, _ := h.m.get(v.ID)
+	if fs := s.View().Git.Files; len(fs) != 2 || fs[1].Path != "b.txt" || fs[1].How != "write" {
+		t.Errorf("files = %v", fs)
+	}
+	for i := range uncommittedListed {
+		add(fmt.Sprintf("c%02d.txt", i))
+	}
+	s.recount()
+	wait(uncommittedListed + 2)
+	if fs := s.View().Git.Files; len(fs) != uncommittedListed {
+		t.Errorf("%d files listed, want %d", len(fs), uncommittedListed)
+	}
 	h.m.Showing("phone", "")
 	for range 100 { // nobody's looking: the counting ends
 		h.m.mu.Lock()

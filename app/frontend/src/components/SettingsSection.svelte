@@ -42,7 +42,6 @@
 <style>
   section {
     border-top: 1px solid var(--border);
-    scroll-margin-top: var(--space-2);
   }
   section:first-of-type {
     border-top: 0;

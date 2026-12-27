@@ -13,7 +13,7 @@ describe('Walk through the changes', () => {
     expect(walk).toHaveAttribute('title', '3 changes in 2 files')
     await fireEvent.click(walk)
     // The first one to open loads the viewer, which takes a while when the whole suite runs.
-    const dialog = within(await screen.findByRole('dialog', { name: 'Walk through the changes' }, { timeout: 5000 }))
+    const dialog = within(await screen.findByRole('dialog', { name: 'Walk through the changes' }, { timeout: 25000 }))
     const slides = dialog.getByRole('region', { name: 'Why does TestMultiTurnPartial fail about one run in five?' })
 
     // A title slide, three changed places, then the file a command changed.
@@ -36,7 +36,7 @@ describe('Walk through the changes', () => {
     expect(dialog.getByText('5 / 5')).toBeInTheDocument()
     expect(dialog.getByRole('button', { name: 'Next' })).toBeDisabled()
     expect(dialog.getByRole('button', { name: 'Full screen' })).toBeInTheDocument()
-  })
+  }, 30000)
 
   it('explains the changes, with the options last used or chosen first', async () => {
     localStorage.removeItem('uncli-explain')

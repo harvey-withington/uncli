@@ -122,6 +122,7 @@
   .panel {
     min-width: 0;
     overflow: auto;
+    scroll-padding-top: 48px; /* clear of FoldToolbar, pinned there */
     padding-right: var(--space-2);
     outline: none;
   }
