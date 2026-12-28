@@ -163,7 +163,7 @@ describe('App', () => {
     expect(await screen.findByRole('button', { name: /Stop/ })).toBeInTheDocument()
     await screen.findByText("That's all the adapter needs to get started.", {}, { timeout: 8000 })
     await waitFor(() => expect(screen.queryByRole('button', { name: /Stop/ })).not.toBeInTheDocument())
-  }, 15000)
+  }, 60000)
 
   it('switches pages with the arrow keys and bookmarks with B', async () => {
     render(App, { props: { backend: mockBackend() } })

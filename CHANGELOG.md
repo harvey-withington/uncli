@@ -4,7 +4,9 @@ What changed in each release of UNCLI, newest first. The release workflow
 publishes a version's section as its release notes, so each heading is
 `## <version>` exactly as tagged, without the v.
 
-## Unreleased
+## 0.32.0-alpha
+
+Questions you can fold away, and one set of controls for apps that embed UNCLI.
 
 - **Fold a question away to read the page behind it.** Click the top line of a question, plan, approval or other request to shrink it to that line; click again and it's back, with whatever you'd filled in.
 - **"Updating", not "not installed",** while UNCLI downloads a CLI's new version after an update of its own.
