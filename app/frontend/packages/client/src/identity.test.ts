@@ -62,18 +62,20 @@ describe('session identity', () => {
     const inner = mockBackend()
     let raw: Handlers | null = null
     inner.subscribe = h => { raw = h; return () => {} }
-    const got: { ev?: SessionEventMsg; view?: SessionView; page?: Page; open?: string } = {}
+    const got: { ev?: SessionEventMsg; view?: SessionView; page?: Page; open?: string; gone?: string } = {}
     withServer(inner, SERVER).subscribe({
       sessionEvent: m => (got.ev = m), sessionChanged: v => (got.view = v), pageChanged: p => (got.page = p),
-      cliProgress: () => {}, cliStatus: () => {}, notifyOpen: id => (got.open = id),
+      cliProgress: () => {}, cliStatus: () => {}, notifyOpen: id => (got.open = id), sessionDeleted: id => (got.gone = id),
     })
     const boot = await inner.bootstrap()
     raw!.sessionChanged(boot.sessions[0]!)
     raw!.sessionEvent({ sessionId: 's1', event: { kind: 'text_delta', seq: 1, at: '' } as never })
     raw!.notifyOpen?.('s1')
+    raw!.sessionDeleted?.('s1')
     expect(got.view?.id).toBe(`${SERVER}~${boot.sessions[0]!.id}`)
     expect(got.ev?.sessionId).toBe(`${SERVER}~s1`)
     expect(got.open).toBe(`${SERVER}~s1`)
+    expect(got.gone).toBe(`${SERVER}~s1`)
   })
 
   it('leaves this PC’s sessions as they are', () => {

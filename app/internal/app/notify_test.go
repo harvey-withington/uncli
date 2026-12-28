@@ -161,3 +161,33 @@ func TestRemoteNotes(t *testing.T) {
 		t.Errorf("remote = %+v", remote)
 	}
 }
+
+// The host hears of each turn once, as it ends, with the session it's in.
+func TestHostHearsWhatEachTurnUsed(t *testing.T) {
+	a, _ := watch(true, NotifyOff)
+	ends := make(chan TurnEnd, 9)
+	a.onTurnEnd = func(e TurnEnd) { ends <- e }
+	v := view(session.Thinking)
+	v.Meta = "card:42"
+	a.SessionChanged(v)
+	page := func(id string, seq int, status string, tokens int) {
+		a.PageChanged(store.Page{ID: id, SessionID: "s1", Seq: seq, Status: status, OutputTokens: tokens})
+	}
+	page("p0", 1, "done", 1) // an old one, bookmarked say
+	page("p1", 2, "open", 0)
+	page("p1", 2, "open", 0)
+	page("p1", 2, "done", 7)
+	page("p1", 2, "done", 7) // its summary came
+	page("p2", 3, "open", 0)
+	page("p0", 1, "done", 1)
+	page("p2", 3, "error", 8)
+	for _, want := range []int{7, 8} {
+		if e := <-ends; e.Page.OutputTokens != want || e.Session.Meta != "card:42" {
+			t.Errorf("%+v, want %d", e, want)
+		}
+	}
+	a.hostCalls.do(func() { close(ends) })
+	if e, more := <-ends; more {
+		t.Errorf("told again: %+v", e)
+	}
+}

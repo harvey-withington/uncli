@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/harvey-withington/uncli/app/internal/core"
+	"github.com/harvey-withington/uncli/app/internal/session"
 )
 
 // What a host learns about its UNCLI's AI providers (decision 0027): which
@@ -21,8 +22,10 @@ type HostProvider struct {
 	// Updating: not ready only until the CLI version this UNCLI pins is
 	// downloaded.
 	Updating  bool
-	Version   string // the CLI's version its sessions run
-	HostTools bool   // its sessions get the host's MCP servers (core.Capabilities)
+	Version   string   // the CLI's version its sessions run
+	HostTools bool     // its sessions get the host's MCP servers (core.Capabilities)
+	CostLimit bool     // it can be given a limit on what it spends
+	Limits    []string // the limits on its own tools it keeps (core.ToolLimiter)
 	Models    []core.ModelInfo
 	Light     map[string]bool // which of the models, by id, are light ones
 	// DefaultModel is what a new session on it starts on when it's given
@@ -60,7 +63,11 @@ func (s *Service) HostProviders(ctx context.Context) []HostProvider {
 		}
 		hp.Models = listed
 		if err == nil {
-			hp.HostTools, hp.Light = c.adapter.Capabilities().HostTools, map[string]bool{}
+			caps := c.adapter.Capabilities()
+			hp.HostTools, hp.CostLimit, hp.Light = caps.HostTools, caps.CostLimit, map[string]bool{}
+			if l, ok := c.adapter.(core.ToolLimiter); ok {
+				hp.Limits = l.ToolLimits()
+			}
 			for _, m := range listed {
 				hp.Light[m.Value] = core.IsLight(c.adapter, m)
 			}
@@ -89,6 +96,25 @@ func (s *Service) knownModels(ctx context.Context, c *cliProvider) []core.ModelI
 		ms = s.ProviderStatus(ctx, c.adapter.ID(), false).Models
 	}
 	return ms
+}
+
+// RunHostTask runs a host's task on a provider (empty: the first). One that
+// can't run now says why at once.
+func (s *Service) RunHostTask(ctx context.Context, t session.Task) (session.TaskResult, error) {
+	if t.Provider == "" {
+		c, err := s.cli("")
+		if err != nil {
+			return session.TaskResult{}, err
+		}
+		t.Provider = c.adapter.ID()
+	}
+	if err := s.providerReady(ctx, t.Provider); err != nil {
+		return session.TaskResult{}, err
+	}
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	defer context.AfterFunc(s.life, cancel)() // UNCLI closing stops it
+	return s.Sessions.RunTask(ctx, t)
 }
 
 // notReady says why a session can't start on a provider now ("" when it

@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"fmt"
 
 	"io"
 	"io/fs"
@@ -208,6 +209,25 @@ func (f *fakeACP) turn(send func(any), id json.RawMessage, text, workdir string,
 			end("cancelled")
 		case <-time.After(10 * time.Second):
 			end("end_turn")
+		}
+	case strings.Contains(text, "sum"): // the wrong type first, then as asked
+		answer := `{\"sum\":\"42\"}`
+		if strings.Contains(text, "doesn't fit") {
+			answer = `Here it is: {"sum":42}`
+		}
+		send(update(sid, map[string]any{"sessionUpdate": "agent_message_chunk", "content": map[string]any{"type": "text", "text": strings.ReplaceAll(answer, `\"`, `"`)}}))
+		end("end_turn")
+	case strings.Contains(text, "endless"): // one tool after another, asking about none
+		for i := 0; ; i++ {
+			id := fmt.Sprintf("loop-%d", i)
+			send(update(sid, map[string]any{"sessionUpdate": "tool_call", "toolCallId": id, "title": "Read", "kind": "read", "status": "in_progress"}))
+			send(update(sid, map[string]any{"sessionUpdate": "tool_call_update", "toolCallId": id, "status": "completed"}))
+			select {
+			case <-cancelled:
+				end("cancelled")
+				return
+			case <-time.After(20 * time.Millisecond):
+			}
 		}
 	default:
 		send(update(sid, map[string]any{"sessionUpdate": "agent_thought_chunk", "content": map[string]any{"type": "text", "text": "hmm"}}))

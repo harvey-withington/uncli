@@ -14,6 +14,12 @@ publishes a version's section as its release notes, so each heading is
   - **CLIs update with the app.** A new version of the app that pins newer CLIs downloads the ones already set up, unless `KeepCLIs` is set. `core.SetCLIVersion` chooses a version.
   - **Knowing when to restart.** `core.Busy()` lists the sessions working or waiting for the user, and `core.ResumeCutOff()` carries on what a restart cut off.
   - `core.Providers()` says which models are light, each CLI's version, and whether its sessions get the app's own tools.
+  - **Tasks without a page.** `core.RunTask` gives a CLI a prompt and returns its answer, or JSON that fits a schema, with the model, tokens and cost. Limit its time, its tool calls and, on Claude Code, its cost.
+  - **Turn off a CLI's own tools.** `Options.ToolLimits`, or a task's `Tools`, keeps a session from the web, the shell, changing files, reading outside its folder, or starting agents, whatever the user has allowed. Claude Code and the Antigravity CLI keep all five; on a CLI not known to keep one, the session doesn't start unless the app accepts a best effort.
+  - **One thing's chats.** What a session is for (`meta`) is kept through restarts. `core.Sessions` lists by it, `core.DeleteSession` deletes, and `<uncli-session-list meta="…">` shows only those.
+  - **What each turn used.** `Options.OnTurnEnd` gives each turn's model, tokens, cost and how it ended.
+  - **Setup for the right CLI.** `<uncli-chat>` shows the setup steps for the CLI its session runs on, or its new `provider` attribute asks for, and says when it's ready (`uncli-set-up`). They used to be for Claude Code only, and to hold up chats on other CLIs. `ComputerName` says which computer is being set up.
+- **A session deleted on one device goes from the others at once.** It used to stay in their lists until they reconnected.
 
 ## 0.31.0-alpha
 

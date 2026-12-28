@@ -63,6 +63,13 @@ var gaps = map[string][]gap{
 	"a light model for quick tasks": {
 		{todo, "its plugin needs models.light (docs/PLUGINS.md); until then a host's quick tasks run on the CLI's default", plugins},
 	},
+	"keep limits on its own tools": {
+		{unchecked, "whether it asks before each kind of tool (TestToolLimitsOnRealCLIs); its plugin then says so with tools.limits. A host that limits its tools can't use it until then, unless it settles for BestEffort", plugins},
+	},
+	"costLimit": {
+		{limit, "agy --help and agy acp --help (1.6.4) have no budget option, and its prompt results no cost", []string{"antigravity"}},
+		{unchecked, "whether the CLI takes a budget", plugins},
+	},
 	"seen to ask before it writes": {
 		{unchecked, "a fork of OpenCode, which didn't until told to; signed out, 7.8.32 never answers", []string{"kilo"}},
 		{unchecked, "needs a signed-in CLI: npm run test:integration", []string{"cline", "codex", "cursor", "gemini", "goose", "qwen-code"}},

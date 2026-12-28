@@ -21,9 +21,10 @@
     // onpick: what picking it does; showing it here otherwise (an embedded
     // list tells its host instead).
     onpick?: (id: string) => void
+    among?: (s: SessionView) => boolean // the list shows only these; all when left out
   }
 
-  let { session, active, onpick }: Props = $props()
+  let { session, active, onpick, among = () => true }: Props = $props()
   const app = useChat()
   const profile = $derived(app.boot?.profiles.find(p => p.id === session.profileId))
   let editing = $state(false)
@@ -55,8 +56,8 @@
     if (!e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return
     e.preventDefault()
     const { root } = rootOf(e.currentTarget as Node)
-    const from = onServer(app.activeSessions, session.id).findIndex(s => s.id === session.id)
-    app.moveSession(session.id, e.key === 'ArrowUp' ? from - 1 : from + 2).then(() => {
+    const from = onServer(app.activeSessions.filter(among), session.id).findIndex(s => s.id === session.id)
+    app.moveSession(session.id, e.key === 'ArrowUp' ? from - 1 : from + 2, among).then(() => {
       root.querySelector<HTMLElement>(`[data-id="${session.id}"] .main`)?.focus()
     })
   }

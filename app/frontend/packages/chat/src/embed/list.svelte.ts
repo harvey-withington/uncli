@@ -8,7 +8,9 @@
 //
 // Attributes: src (the path the host's server forwards to its own UNCLI,
 // decision 0027; or set the backend property), selected (the session the
-// host shows, marked as current), scheme ("light" or "dark"; the system's
+// host shows, marked as current), meta (only the sessions made for this,
+// newSession's opts.meta: one card's chats, say; all when left out or
+// empty), scheme ("light" or "dark"; the system's
 // otherwise).
 // Events (composed): uncli-ready, uncli-select; detail: { session }.
 import { mount, unmount } from 'svelte'
@@ -20,10 +22,10 @@ import { ChatStore } from '../stores/chat.svelte'
 import { applyScheme, hostFont, shadowFor, srcBackend } from './root'
 
 export class UncliSessionList extends HTMLElement {
-  static observedAttributes = ['src', 'selected', 'scheme']
+  static observedAttributes = ['src', 'selected', 'meta', 'scheme']
 
   #backend: Backend | null = null
-  #props = $state<{ store: ChatStore; selected: string; onpick: (id: string) => void } | null>(null)
+  #props = $state<{ store: ChatStore; selected: string; meta: string; onpick: (id: string) => void } | null>(null)
   #app: ReturnType<typeof mount> | null = null
 
   get backend(): Backend | null {
@@ -46,6 +48,15 @@ export class UncliSessionList extends HTMLElement {
     this.setAttribute('selected', id)
   }
 
+  // What the sessions listed were made for (the meta attribute); '' for all.
+  get meta(): string {
+    return this.getAttribute('meta') ?? ''
+  }
+
+  set meta(m: string) {
+    this.setAttribute('meta', m)
+  }
+
   connectedCallback() {
     shadowFor(this)
     hostFont(this)
@@ -61,6 +72,7 @@ export class UncliSessionList extends HTMLElement {
     if (name === 'src') this.backend = srcBackend(this)
     if (name === 'scheme') applyScheme(this)
     if (name === 'selected' && this.#props) this.#props.selected = this.selected
+    if (name === 'meta' && this.#props) this.#props.meta = this.meta
   }
 
   // Connects a moment after it has a src, as <uncli-chat> does, so headers
@@ -82,7 +94,7 @@ export class UncliSessionList extends HTMLElement {
     const target = document.createElement('div')
     target.className = 'uncli-root'
     this.shadowRoot.append(target)
-    this.#props = { store, selected: this.selected, onpick: id => this.#emit('uncli-select', id) }
+    this.#props = { store, selected: this.selected, meta: this.meta, onpick: id => this.#emit('uncli-select', id) }
     this.#app = mount(SessionList, { target, props: this.#props })
     store.init().then(() => this.#emit('uncli-ready', ''), () => {})
   }

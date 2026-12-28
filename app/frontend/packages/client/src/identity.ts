@@ -91,6 +91,7 @@ export function withServer(backend: Backend, server: string): Backend {
     ...h,
     sessionEvent: (m: SessionEventMsg) => h.sessionEvent({ ...m, sessionId: q(m.sessionId) }),
     sessionChanged: (v: SessionView) => h.sessionChanged(view(v, q)),
+    sessionDeleted: h.sessionDeleted && ((id: string) => h.sessionDeleted?.(q(id))),
     pageChanged: (p: Page) => h.pageChanged(page(p, q)),
     notifyOpen: h.notifyOpen && ((id: string) => h.notifyOpen?.(q(id))),
   })

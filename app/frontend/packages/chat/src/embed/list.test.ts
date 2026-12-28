@@ -50,4 +50,30 @@ describe('<uncli-session-list>', () => {
     await fireEvent.click(toggle)
     expect(inside(list).getByRole('list', { name: 'Archived sessions' })).toBeInTheDocument()
   })
+
+  it('shows only the sessions made for what the host says, in an order of their own', async () => {
+    const backend = mockBackend()
+    const made = async (title: string, meta?: string) => (await backend.createSession('chat', '', '', '', '', null, { title, meta })).session.id
+    const one = await made('Card 42, first', 'card:42')
+    await made('Card 4', 'card:4')
+    const two = await made('Card 42, second', 'card:42')
+    await backend.archive(await made('Card 42, old', 'card:42'), true)
+    const list = document.createElement('uncli-session-list') as UncliSessionList
+    list.backend = backend
+    list.setAttribute('meta', 'card:42')
+    document.body.append(list)
+    const items = inside(list)
+    await items.findByRole('button', { name: /Card 42, second/ })
+    const ids = () => [...list.shadowRoot!.querySelectorAll<HTMLElement>('li[data-id]')].map(li => li.dataset.id)
+    const order = ids()
+    expect([...order].sort()).toEqual([one, two].sort())
+    expect(items.getByRole('button', { name: /Archived.*1/ })).toBeInTheDocument()
+    // Alt+Down on the first swaps the two, past what isn't shown.
+    await fireEvent.keyDown(list.shadowRoot!.querySelector(`[data-id="${order[0]}"] .main`)!, { key: 'ArrowDown', altKey: true })
+    await waitFor(() => expect(ids()).toEqual([order[1], order[0]]))
+    list.meta = 'card:9'
+    expect(await items.findByText('No sessions yet.')).toBeInTheDocument()
+    list.meta = ''
+    await waitFor(() => expect(ids().length).toBeGreaterThan(3))
+  })
 })

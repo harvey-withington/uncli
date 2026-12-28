@@ -113,6 +113,7 @@ export class ChatClient {
     this.off ??= this.backend.subscribe({
       sessionEvent: m => this.onEvent(m),
       sessionChanged: v => this.later(() => { this.pinsFollowSession(v); this.upsertSession(v) }),
+      sessionDeleted: id => this.later(() => this.forget(id)),
       pageChanged: p => this.later(() => { this.pinsFollowPage(p); this.upsertPage(p) }),
       cliProgress: p => this.set({ progress: p }),
       cliStatus: s => this.set({ cli: s }),
@@ -273,10 +274,11 @@ export class ChatClient {
 
   // moveSession puts a session at a position in its server's active list as
   // shown (each server keeps its own order), saving only its new sortOrder.
-  // It moves at once, and back if saving fails.
-  async moveSession(id: string, to: number) {
+  // It moves at once, and back if saving fails. among: only those are shown,
+  // so the position is one between them.
+  async moveSession(id: string, to: number, among: (s: SessionView) => boolean = () => true) {
     const server = parseRef(id).server
-    const order = orderAt(this.s.sessions.filter(s => !s.archived && parseRef(s.id).server === server), id, to)
+    const order = orderAt(this.s.sessions.filter(s => !s.archived && parseRef(s.id).server === server && among(s)), id, to)
     if (order === null) return
     const before = this.s.sessions
     this.set({ sessions: sortSessions(before.map(s => (s.id === id ? { ...s, sortOrder: order } : s))) })
@@ -296,10 +298,18 @@ export class ChatClient {
 
   async remove(id: string, opts?: DeleteOptions) {
     await (opts?.removeWorktree ? this.backend.remove(id, opts) : this.backend.remove(id))
+    this.forget(id)
+  }
+
+  // forget drops a session that's been deleted, by this client or another:
+  // the server tells every client, so the one that did it hears twice.
+  private forget(id: string) {
+    if (!this.viewOf(id)) return
     const data = { ...this.s.data }
     delete data[id]
     this.set({ sessions: this.s.sessions.filter(s => s.id !== id), pins: this.s.pins.filter(p => p.sessionId !== id), data })
     this.stores.get(id)?.changed()
+    this.notice({ kind: 'deleted', sessionId: id })
   }
 
   // upsertSession takes a session's new view (from an event or a reply).

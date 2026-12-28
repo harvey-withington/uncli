@@ -128,10 +128,6 @@ export class AppStore extends ChatStore {
     }
   }
 
-  setProviderStatus(provider: string, st: CLIStatus) {
-    this.client.patch({ providerStatus: { ...this.providerStatus, [provider]: st } })
-  }
-
   // What in Settings needs the user, per tab (lib/attention.ts).
   attention = $derived(settingsAttention(this.containers))
 
@@ -270,12 +266,11 @@ export class AppStore extends ChatStore {
     }
   }
 
-  // remove deletes a session; the window then shows the first one left.
-  override async remove(id: string, opts?: DeleteOptions) {
-    const shown = this.currentId === id
-    await super.remove(id, opts)
+  // The session shown is deleted: the first one left is shown.
+  protected override shownDeleted(id: string) {
+    super.shownDeleted(id)
     const next = this.activeSessions[0]
-    if (shown && next) await this.select(next.id)
+    if (next) void this.select(next.id)
   }
 
   // ---- updates (decision 0025)

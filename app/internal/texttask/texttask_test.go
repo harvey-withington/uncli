@@ -198,7 +198,11 @@ func TestFailures(t *testing.T) {
 		"never":       {&agent{silent: true}, "too long"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			ctx, cancel := context.WithTimeout(t.Context(), 500*time.Millisecond)
+			wait := 30 * time.Second // a busy computer is slow to start one
+			if c.a.silent {
+				wait = 500 * time.Millisecond
+			}
+			ctx, cancel := context.WithTimeout(t.Context(), wait)
 			defer cancel()
 			if _, err := Run(ctx, c.a, ad, "cli", t.TempDir(), task); err == nil || !strings.Contains(err.Error(), c.want) {
 				t.Errorf("err = %v, want %q", err, c.want)
@@ -217,8 +221,8 @@ func TestFindJSON(t *testing.T) {
 		`{"b":1}`:                          ``,
 		`none`:                             ``,
 	} {
-		if got := string(findJSON(text, schema)); got != want {
-			t.Errorf("findJSON(%s) = %s, want %s", text, got, want)
+		if got := string(FindJSON(text, schema)); got != want {
+			t.Errorf("FindJSON(%s) = %s, want %s", text, got, want)
 		}
 	}
 }

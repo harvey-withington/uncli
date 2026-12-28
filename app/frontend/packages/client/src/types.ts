@@ -50,6 +50,7 @@ export interface SessionView {
   profileId: string
   workdir: string
   providerSid: string
+  meta?: string // what the app UNCLI is embedded in says it's for, as it was made
   cliVersion: string
   model: string
   modifiers: string[]
@@ -213,6 +214,7 @@ export interface TraceReason {
     | 'always' | 'unsafe' | 'unknown' | 'judging' | 'user' // it prompted (judging: the model first)
     | 'unnamed' // it prompted: UNCLI can't tell which MCP server's tool it is
     | 'blocked' // the user's safe list blocks it
+    | 'limit' // the app UNCLI is embedded in has turned that kind of tool off
     | 'host' // the app UNCLI is embedded in decided, for a tool of its own (note: its reason)
     | 'rule' | 'session' | 'profile' | 'routine' | 'full' | 'deny' | 'readonly' | 'outside' | 'ask' | 'risky' | 'none' | 'complex' // older traces
   entry?: SafeEntry // the safe-list entry that decided it
@@ -670,6 +672,7 @@ export interface Capabilities {
   mcpOwnAuth?: boolean // UNCLI does the signing in itself and keeps the sign-ins, for a CLI that can't (decision 0048)
   elicitation?: boolean // its MCP servers can ask the user for input (decision 0043)
   hostTools?: boolean // its sessions get the MCP servers UNCLI gives them: a profile's, an embedding host's own (MCPServers)
+  costLimit?: boolean // a turn can be given a limit on what it spends
   mcpApps?: boolean // its MCP servers' tools can show their results in views (MCP Apps, decision 0044)
 }
 
@@ -876,6 +879,7 @@ export interface Bootstrap {
   providers: Provider[]
   editors?: Editor[]
   elevated?: boolean // UNCLI runs with administrator rights, which it never needs
+  computerName?: string // what an embedding host calls the computer its CLIs are on
 }
 
 export interface CLIStatus {
@@ -1031,6 +1035,7 @@ export interface PeerState {
 export interface Handlers {
   sessionEvent(msg: SessionEventMsg): void
   sessionChanged(v: SessionView): void
+  sessionDeleted?(id: string): void // here or on another device
   pageChanged(p: Page): void
   cliProgress(p: Progress): void
   cliStatus(s: CLIStatus): void

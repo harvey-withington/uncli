@@ -30,7 +30,7 @@ func (s *Session) lostConversationLocked(stderr string) bool {
 	} else if p := s.closed; p != nil && p.Status == "error" {
 		p.Error = LostConversationNote
 		_ = s.m.d.Store.SavePage(p)
-		s.m.d.Sink.PageChanged(*p)
+		s.sink().PageChanged(*p)
 	}
 	s.err, s.state = "", Idle
 	s.changed()

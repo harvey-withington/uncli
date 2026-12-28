@@ -132,12 +132,13 @@ func (a *Adapter) BuildCommand(bin string, s core.LaunchSpec) (core.Command, err
 	if err := a.writeSettings(); err != nil {
 		return core.Command{}, err
 	}
-	// The hooks an older UNCLI wrote (1.5.23, decision 0012) run a command
-	// that's gone, and the CLI lets a call through when a hook fails.
-	for _, dir := range []string{a.StateDir, state} {
-		if err := os.Remove(filepath.Join(dir, "config", hooksFile)); err != nil && !errors.Is(err, os.ErrNotExist) {
+	if state != a.StateDir {
+		if err := a.writeHooks(a.StateDir, nil); err != nil {
 			return core.Command{}, fmt.Errorf("removing UNCLI's old hooks: %w", err)
 		}
+	}
+	if err := a.writeHooks(state, s.Limits); err != nil {
+		return core.Command{}, fmt.Errorf("the hook that keeps the session's limits: %w", err)
 	}
 	args := []string{geminiDir(a.seenState(state))}
 	if s.Model != "" {
@@ -197,6 +198,32 @@ func (a *Adapter) ParseAuthStatus(out []byte) (core.AuthInfo, error) {
 }
 
 func (a *Adapter) LightModels() []string { return a.acp.LightModels() }
+
+// OwnRead: the CLI has the model read an MCP tool's description from a file
+// before it calls it, in <state>/antigravity-cli/mcp, through the session's
+// own state folder or the shared one it links to (1.6.4). Nothing else of
+// its state: other conversations are in there.
+func (a *Adapter) OwnRead(path string) bool {
+	rel, err := filepath.Rel(a.StateDir, path)
+	if err != nil {
+		return false
+	}
+	parts := strings.Split(filepath.ToSlash(rel), "/")
+	if len(parts) > 2 && parts[0] == "sessions" {
+		parts = parts[2:]
+	}
+	return len(parts) > 2 && parts[0] == cliData && parts[1] == "mcp"
+}
+
+// Forget removes a session's own state folder (mcp.go), whose config can
+// hold a host's token. Its links to the shared folders go, not what they
+// lead to (os.RemoveAll follows none; a test checks).
+func (a *Adapter) Forget(session string) error {
+	if session == "" {
+		return nil
+	}
+	return os.RemoveAll(filepath.Join(a.StateDir, "sessions", safeName(session)))
+}
 
 // ParseModels lists the models from the sign-in check's output.
 func (a *Adapter) ParseModels(out []byte) []core.ModelInfo { return ParseModels(out) }

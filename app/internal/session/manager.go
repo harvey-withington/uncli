@@ -106,6 +106,9 @@ type Deps struct {
 	// the host's side takes effect at once. The host checks the server is
 	// its own; UNCLI asks only about MCP tools. nil: never asked.
 	HostTool func(HostToolCall) HostDecision
+	// ToolLimits are the limits a host puts on a session's CLI's own tools
+	// (limits.go), asked each time it starts and before each turn. nil: none.
+	ToolLimits func(sessionID string) ToolLimits
 	// ListedModels is what a provider's CLI lists as the account's models,
 	// for CLIs that list them (the Antigravity CLI); empty when it isn't
 	// known. A session whose model isn't listed any more (the provider
@@ -254,6 +257,7 @@ func NewManager(d Deps) (*Manager, error) {
 	for _, r := range recs {
 		m.sessions[r.ID] = newSession(m, r)
 	}
+	m.clearTasks()
 	if raw, _ := d.Store.Setting(modelsSetting); raw != "" {
 		_ = json.Unmarshal([]byte(raw), &m.models)
 	}
@@ -270,12 +274,20 @@ func (m *Manager) get(id string) (*Session, error) {
 	return s, nil
 }
 
-// List returns every session, newest first.
-func (m *Manager) List() []View {
+// List returns every session, newest first. A host's tasks aren't among
+// them (Tasks).
+func (m *Manager) List() []View { return m.views(false) }
+
+// Tasks are the host's tasks running now (task.go), newest first.
+func (m *Manager) Tasks() []View { return m.views(true) }
+
+func (m *Manager) views(tasks bool) []View {
 	m.mu.Lock()
 	all := make([]*Session, 0, len(m.sessions))
 	for _, s := range m.sessions {
-		all = append(all, s)
+		if (s.task != nil) == tasks {
+			all = append(all, s)
+		}
 	}
 	m.mu.Unlock()
 	out := make([]View, 0, len(all))
@@ -328,12 +340,21 @@ type NewSession struct {
 	// alone instead of the one its other sessions share.
 	OwnCopy bool
 	// Meta is an embedding host's own word on what the session is for (a
-	// card, say), kept with it while UNCLI runs and given back by Meta, so
-	// the host knows it from the session's first start (decision 0027).
+	// card, say), kept with it and given back by Meta, so the host knows it
+	// from the session's first start (decision 0027).
 	Meta string
 	// Title names it from the start (an embedding host's own name for it);
 	// blank: the first question names it, as ever. The user can rename it.
 	Title string
+}
+
+// modelFor is the model a new session of a type starts on, given the one
+// asked for ("": none).
+func (m *Manager) modelFor(ad core.Adapter, p profile.Profile, asked string) string {
+	if asked == "" && ad == m.d.Adapter {
+		return p.Model
+	}
+	return asked
 }
 
 // CreateWith makes a new session on a provider. A profile's model is the
@@ -348,9 +369,7 @@ func (m *Manager) CreateWith(n NewSession) (View, error) {
 	if err != nil {
 		return View{}, err
 	}
-	if model == "" && ad == m.d.Adapter {
-		model = p.Model
-	}
+	model = m.modelFor(ad, p, model)
 	if container != "" && m.d.Guests != nil {
 		if err := m.d.Guests.Problem(ad.ID(), container); err != nil {
 			return View{}, err
@@ -370,7 +389,7 @@ func (m *Manager) CreateWith(n NewSession) (View, error) {
 		_ = os.MkdirAll(filepath.Join(workdir, artifacts.Folder), 0o755)
 	}
 	rec := store.Session{ID: id, Adapter: ad.ID(), Runtime: m.d.Runtime.ID(), ProfileID: p.ID,
-		Workdir: workdir, Model: model, Modifiers: append([]string{}, p.ModifiersOn...), Title: strings.TrimSpace(n.Title)}
+		Workdir: workdir, Model: model, Modifiers: append([]string{}, p.ModifiersOn...), Title: strings.TrimSpace(n.Title), Meta: n.Meta}
 	if container != "" {
 		if m.d.Runtimes == nil {
 			return View{}, errors.New("containers aren't available here")
@@ -397,7 +416,6 @@ func (m *Manager) CreateWith(n NewSession) (View, error) {
 		return View{}, err
 	}
 	s := newSession(m, rec)
-	s.meta = n.Meta
 	m.mu.Lock()
 	m.sessions[id] = s
 	m.mu.Unlock()
@@ -407,13 +425,13 @@ func (m *Manager) CreateWith(n NewSession) (View, error) {
 }
 
 // Meta is what the host said the session is for when it was created
-// (NewSession.Meta); empty for any other session, or after a restart.
+// (NewSession.Meta); empty for any other session.
 func (m *Manager) Meta(id string) string {
 	s, err := m.get(id)
 	if err != nil {
 		return ""
 	}
-	return s.meta
+	return s.rec.Meta // never changes
 }
 
 // View is one session as the UI sees it.

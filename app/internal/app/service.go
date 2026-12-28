@@ -93,6 +93,16 @@ type Options struct {
 	// goroutine of its own.
 	OnApproval func(sessionID string, a session.Approval)
 	OnIdle     func(sessionID string)
+	// OnTurnEnd is told of each turn as it ends, with what it used. As
+	// OnIdle, but once for each turn, of the user's or the CLI's own; a
+	// host's tasks aren't among them (RunTask returns what they used).
+	OnTurnEnd func(TurnEnd)
+	// ToolLimits are the host's limits on a session's CLI's own tools
+	// (session.Deps.ToolLimits).
+	ToolLimits func(sessionID string) session.ToolLimits
+	// ComputerName is what the setup screen calls the computer the CLIs are
+	// set up on, for a host whose pages are open on others.
+	ComputerName string
 	// KeepCLIs leaves a CLI set up here at the version it has when this
 	// UNCLI pins another, for the user to download (followPins).
 	KeepCLIs bool
@@ -159,7 +169,8 @@ type Service struct {
 	// goes on (set by the bridge); true to quit.
 	AskQuit func(question string) bool
 
-	embedded      bool // a host's own UNCLI (Options.Embedded)
+	embedded      bool   // a host's own UNCLI (Options.Embedded)
+	computerName  string // Options.ComputerName
 	host          hostPrefs
 	stagedMu      sync.Mutex
 	staged        map[string]string // uploads copied from files as they were attached, to their paths (uploads.go)
@@ -212,7 +223,7 @@ func NewWith(paths Paths, emit Emitter, opts Options) (*Service, error) {
 		return nil, err
 	}
 	inst := claude.NewInstaller(filepath.Join(paths.Cache, "cli", "claude"))
-	s := &Service{Paths: paths, Store: db, Profiles: set, Installer: inst, Adapter: claude.New(inst).WithSkills(filepath.Join(paths.Cache, "skills", "claude")).WithConfigDir(opts.CLIConfigDir), emit: emit, embedded: opts.Embedded}
+	s := &Service{Paths: paths, Store: db, Profiles: set, Installer: inst, Adapter: claude.New(inst).WithSkills(filepath.Join(paths.Cache, "skills", "claude")).WithConfigDir(opts.CLIConfigDir), emit: emit, embedded: opts.Embedded, computerName: opts.ComputerName}
 	s.life, s.endLife = context.WithCancel(context.Background())
 	agyInst := antigravity.NewInstaller(filepath.Join(paths.Cache, "cli", "antigravity"))
 	agy := antigravity.New(agyInst, filepath.Join(paths.Config, "agy"))
@@ -252,7 +263,7 @@ func NewWith(paths Paths, emit Emitter, opts Options) (*Service, error) {
 		func() string { return s.Preferences().Notifications },
 		func(n notify.Note) { go s.showNote(n) })
 	sink.remote = s.remoteSink
-	sink.onApproval, sink.onIdle = opts.OnApproval, opts.OnIdle
+	sink.onApproval, sink.onIdle, sink.onTurnEnd = opts.OnApproval, opts.OnIdle, opts.OnTurnEnd
 	s.Sessions, err = session.NewManager(session.Deps{
 		Store: db, Adapter: s.Adapter, Others: others, Hooks: s.hooks,
 		Runtime: local.New(), Runtimes: s.runtimeFor, Guests: guests{s}, Profiles: set,
@@ -260,13 +271,20 @@ func NewWith(paths Paths, emit Emitter, opts Options) (*Service, error) {
 		Judge: s.judgeCommand, JudgeTools: s.judgeTools, Unknown: func() string { return s.Preferences().UnknownCommands }, DeciderKey: s.deciderKey,
 		Online: netcheck.Online, PromptCache: func() string { return s.Preferences().PromptCacheTTL() },
 		MCPApps:       func() bool { return s.Preferences().MCPApps },
-		SmartBookmark: func() smartmark.Settings { return s.Preferences().SmartBookmark }, HostMCP: opts.HostMCP, HostTool: opts.HostTool,
+		SmartBookmark: func() smartmark.Settings { return s.Preferences().SmartBookmark }, HostMCP: opts.HostMCP, HostTool: opts.HostTool, ToolLimits: opts.ToolLimits,
 		ListedModels: s.listedModels, ReportedModels: s.reportedModels, SignedOut: s.signedOut, FolderProblem: folderProblem,
 	})
 	if err != nil {
 		db.Close()
 		return nil, err
 	}
+	// Sessions of before this start, for a turn that ends before any other
+	// news of its session.
+	sink.mu.Lock()
+	for _, v := range s.Sessions.List() {
+		sink.who[v.ID] = v.Session
+	}
+	sink.mu.Unlock()
 	if !opts.KeepCLIs {
 		go s.followPins(s.life, s.markRepinned(s.clis))
 	}
@@ -404,6 +422,9 @@ type Bootstrap struct {
 	// Elevated: UNCLI runs with administrator rights, which it never needs
 	// (the UI says so, and how to start it normally).
 	Elevated bool `json:"elevated,omitempty"`
+	// ComputerName is what a host calls the computer its CLIs are on
+	// (Options.ComputerName).
+	ComputerName string `json:"computerName,omitempty"`
 }
 
 // NewSessionChoices is what the user picked last time in the new-session
@@ -521,7 +542,7 @@ func (s *Service) Bootstrap() Bootstrap {
 		Sessions: s.Sessions.List(), Models: s.Sessions.Models(), Capabilities: s.Adapter.Capabilities(),
 		Platform: runtime.GOOS, LastNew: s.lastNewSession(),
 		Preferences: s.Preferences(), Providers: s.Providers(), Editors: s.Editors(),
-		Elevated: elevated(),
+		Elevated: elevated(), ComputerName: s.computerName,
 	}
 }
 

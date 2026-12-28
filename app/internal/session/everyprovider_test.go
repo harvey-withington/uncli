@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"io/fs"
 	"os"
@@ -154,6 +155,23 @@ func turnStreamJSON(send func(...string), text, workdir string, allowed chan boo
 		send(say("Thinking about it"))
 		<-stopped
 		send(`{"type":"result","subtype":"error_during_execution","is_error":true,"terminal_reason":"aborted_streaming","num_turns":1,"session_id":"s1","usage":{}}`)
+	case strings.Contains(text, "sum"): // the wrong type first, then as asked
+		answer := `{\"sum\":\"42\"}`
+		if strings.Contains(text, "doesn't fit") {
+			answer = `Here it is: {\"sum\":42}`
+		}
+		send(say(answer), scriptedResult)
+	case strings.Contains(text, "endless"): // one tool after another, asking about none
+		for i := 0; ; i++ {
+			id := fmt.Sprintf("loop-%d", i)
+			send(toolUseLine(id, "Read", map[string]string{"file_path": "a.txt"}), toolResultLine(id, "ok", false))
+			select {
+			case <-stopped:
+				send(`{"type":"result","subtype":"error_during_execution","is_error":true,"terminal_reason":"aborted_tools","num_turns":1,"session_id":"s1","usage":{}}`)
+				return
+			case <-time.After(20 * time.Millisecond):
+			}
+		}
 	default:
 		send(say("Hello!"), strings.Replace(scriptedResult, "Done.", "Hello!", 1))
 	}

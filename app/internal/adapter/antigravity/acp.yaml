@@ -62,6 +62,9 @@ capabilities:
   thinkingEvents: true
 
 tools:
+  # Refused as it asks (its ask rules). It never asks before a web search or
+  # a sub-agent: a hook holds those (limits.go).
+  limits: [shell, write, read-outside]
   shell: {dialect: {windows: powershell, other: bash}}
   kinds:
     run_command: shell

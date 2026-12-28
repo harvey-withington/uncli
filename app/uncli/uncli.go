@@ -99,6 +99,21 @@ type Options struct {
 	// OnIdle is told each time a session's turn ends: an answer finished,
 	// stopped or failed. As OnNeedsApproval, whether or not a page is open.
 	OnIdle func(session string)
+	// OnTurnEnd is told what each turn used as it ends, for the host's own
+	// accounts. Once for each turn, a CLI's own among them (a background
+	// command finished, and it carried on), in the order they ended, on a
+	// goroutine of its own. RunTask's aren't: it returns what they used.
+	OnTurnEnd func(Turn)
+	// ToolLimits takes some of the CLI's own tools away from a session (no
+	// web, say). Asked with the session's id each time its CLI starts and
+	// before each message, so a change applies from the next one. It can
+	// only take away: no prompt level, safe list or HostToolPolicy brings
+	// such a tool back. nil: no limits.
+	ToolLimits func(session string) ToolLimits
+	// ComputerName is what the setup steps call the computer this runs on
+	// ("Harvey's PC"), for a host whose pages are open on other devices: it's
+	// there the CLIs are downloaded and signed in. "": it isn't named.
+	ComputerName string
 	// Preferences to start with; Core.SetPreferences changes them. Start
 	// fails on a value UNCLI doesn't know, but not on a CLI it doesn't have
 	// any more, which the tasks report.
@@ -431,7 +446,8 @@ func Start(o Options) (*Core, error) {
 		}
 	}
 	svc, err := app.NewWith(paths, hub, app.Options{Embedded: true, HookCommand: hookCmd, CLIConfigDir: cliConfig, HostMCP: hostMCP, HostTool: hostTool,
-		OnApproval: onApproval, OnIdle: o.OnIdle, KeepCLIs: o.KeepCLIs})
+		OnApproval: onApproval, OnIdle: o.OnIdle, KeepCLIs: o.KeepCLIs,
+		OnTurnEnd: onTurnEnd(o.OnTurnEnd), ToolLimits: toolLimits(o.ToolLimits), ComputerName: strings.TrimSpace(o.ComputerName)})
 	if err != nil {
 		return nil, err
 	}
@@ -494,9 +510,9 @@ func (c *Core) KeyedHandler() http.Handler { return c.routes }
 // SessionMeta is what the host's page said a session is for when it made
 // it (<uncli-chat>'s newSession(…, { meta })), so MCPServers can pick a
 // session's servers from its very first start, before the host has
-// recorded anything of its own. Kept while this UNCLI runs; empty for a
-// session made without it, or after a restart (by then the host has its
-// own record).
+// recorded anything of its own. It's kept with the session, through
+// restarts too; empty for one made without it, or by an UNCLI that
+// didn't keep it yet. A task's is its Task.Meta.
 func (c *Core) SessionMeta(session string) string { return c.svc.Sessions.Meta(session) }
 
 // Provider is an AI provider (a CLI) this UNCLI can run sessions on.
@@ -511,6 +527,11 @@ type Provider struct {
 	Version  string // the CLI's version, or "custom" for a program of the user's own
 	// HostTools: its sessions get the host's MCP servers (MCPServers).
 	HostTools bool
+	// CanLimit are the limits on its own tools (ToolLimits) it's known to
+	// keep. A session or a task with another doesn't start on it.
+	CanLimit []ToolKind
+	// CostLimit: a task on it can have a TaskLimits.CostUSD.
+	CostLimit bool
 	Models    []Model
 	// DefaultModel is what a new session on it starts on when newSession
 	// gives no model: the chat profile's model on the first provider; ""
@@ -533,7 +554,7 @@ func (c *Core) Providers(ctx context.Context) []Provider {
 	out := []Provider{}
 	for _, p := range c.svc.HostProviders(ctx) {
 		q := Provider{ID: p.ID, Name: p.Name, Ready: p.Ready, Reason: p.Reason, DefaultModel: p.DefaultModel, Models: []Model{},
-			Updating: p.Updating, Version: p.Version, HostTools: p.HostTools}
+			Updating: p.Updating, Version: p.Version, HostTools: p.HostTools, CostLimit: p.CostLimit, CanLimit: toolKinds(p.Limits)}
 		for _, m := range p.Models {
 			label := m.DisplayName
 			if label == "" {

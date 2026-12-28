@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -104,7 +105,7 @@ func (a *Adapter) Capabilities() core.Capabilities {
 		PartialStreaming: true, Resume: true, LiveModelSwitch: true, Interrupt: true,
 		Approvals: true, LivePermissionMode: true, ToolHints: true, MCPSignIn: true, Elicitation: true, MCPApps: true,
 		Attachments: slices.Concat(attach.ImageTypes(), attach.DocumentTypes()), UsageReporting: true, ThinkingEvents: true, SlashPassthrough: true,
-		Import: true, SharedTools: true, SharedSkills: true, HostTools: true,
+		Import: true, SharedTools: true, SharedSkills: true, HostTools: true, CostLimit: true,
 	}
 }
 
@@ -166,8 +167,9 @@ func (a *Adapter) BuildCommand(bin string, s core.LaunchSpec) (core.Command, err
 	if s.AppendPrompt != "" {
 		args = append(args, "--append-system-prompt", s.AppendPrompt)
 	}
+	limited := limitedTools(s.Limits)
 	if len(s.Tools) > 0 {
-		tools := slices.Clone(s.Tools)
+		tools := slices.DeleteFunc(slices.Clone(s.Tools), func(t string) bool { return slices.Contains(limited, t) })
 		// Skills are run with Skill and read their own files with Read.
 		// With ToolSearch the CLI sends MCP tools' descriptions only when a
 		// turn looks them up: ~4k tokens a Sonnet turn for 70 tools instead
@@ -189,12 +191,18 @@ func (a *Adapter) BuildCommand(bin string, s core.LaunchSpec) (core.Command, err
 	// session that isn't isolated): "mcp__<server>" refuses all its tools,
 	// which the CLI then never offers the model (2.1.352; the server still
 	// connects).
-	disallowed := slices.Clone(s.DisallowedTools)
+	disallowed := addTools(slices.Clone(s.DisallowedTools), limited...)
 	for _, name := range s.HideMCP {
 		disallowed = append(disallowed, "mcp__"+core.MCPServerToolName(name))
 	}
 	if len(disallowed) > 0 {
 		args = append(append(args, "--disallowedTools"), disallowed...)
+	}
+	if s.MaxCostUSD > 0 {
+		args = append(args, "--max-budget-usd", strconv.FormatFloat(s.MaxCostUSD, 'f', -1, 64))
+	}
+	if s.Ephemeral {
+		args = append(args, "--no-session-persistence")
 	}
 	if s.PermissionMode != "" {
 		args = append(args, "--permission-mode", s.PermissionMode)

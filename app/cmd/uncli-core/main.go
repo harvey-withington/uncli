@@ -3,7 +3,7 @@
 // prints, and forwards a path of its server (/uncli/, say) to it, adding
 // the key to each request.
 //
-//	uncli-core --data <folder> --origin https://app.example --key-file <file> [--name App] [--listen 127.0.0.1:0] [--user-cli-config] [--allow-service-account] [--preferences <file>] [--keep-clis]
+//	uncli-core --data <folder> --origin https://app.example --key-file <file> [--name App] [--listen 127.0.0.1:0] [--user-cli-config] [--allow-service-account] [--preferences <file>] [--keep-clis] [--computer-name <name>]
 //
 // It listens on loopback only, and prints one JSON line once it's ready:
 // {"port":51234}. It stops when its standard input closes, so start it
@@ -45,6 +45,7 @@ func run() error {
 	asService := flag.Bool("allow-service-account", false, "run even as a Windows service account such as LocalSystem")
 	prefsFile := flag.String("preferences", "", "a JSON file of the preferences to start with (uncli.Preferences)")
 	keepCLIs := flag.Bool("keep-clis", false, "don't update the CLIs already set up when this UNCLI pins newer ones")
+	computer := flag.String("computer-name", "", "what the setup steps call this computer, for pages open on others")
 	flag.Parse()
 
 	key := os.Getenv("UNCLI_CORE_KEY")
@@ -74,7 +75,7 @@ func run() error {
 		return err
 	}
 	core, err := uncli.Start(uncli.Options{DataDir: *data, Origins: origins, Name: *name, Key: key, Hooks: true, UserCLIConfig: *userCLI, AllowServiceAccount: *asService,
-		Preferences: prefs, KeepCLIs: *keepCLIs})
+		Preferences: prefs, KeepCLIs: *keepCLIs, ComputerName: *computer})
 	if err != nil {
 		return err
 	}

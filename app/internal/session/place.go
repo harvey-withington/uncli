@@ -41,7 +41,7 @@ const ArtifactsEnv = "UNCLI_ARTIFACTS_DIR"
 // at the path the CLI sees. Caller holds s.mu.
 func (s *Session) artifactsEnvLocked(spec *core.LaunchSpec, rt core.Runtime) {
 	p, ok := s.m.d.Profiles.Profile(s.rec.ProfileID)
-	if !ok || !p.Artifacts {
+	if !ok || !p.Artifacts || s.task != nil {
 		return
 	}
 	dir := filepath.Join(s.rec.Workdir, artifacts.Folder)

@@ -134,6 +134,7 @@ func (s *Service) DeleteSession(ctx context.Context, sessionID string) error {
 	}
 	if verr == nil {
 		s.forgetGuestState(ctx, v.Session)
+		s.emit.Emit(EvtSessionDeleted, sessionID) // for the other pages showing it
 	}
 	return nil
 }

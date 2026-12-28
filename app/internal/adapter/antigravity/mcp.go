@@ -24,7 +24,7 @@ import (
 
 const (
 	mcpConfigFile = "mcp_config.json"
-	hooksFile     = "hooks.json" // an older UNCLI's (1.5.23), removed
+	hooksFile     = "hooks.json" // limits.go
 	cliData       = "antigravity-cli"
 )
 
@@ -32,7 +32,8 @@ const (
 // or the session's own when its MCP servers differ from the shared ones
 // (servers it is given, an isolated session leaving the user's out, the
 // user's that a host's replace, LaunchSpec.HideMCP, or a token UNCLI
-// signed in with, LaunchSpec.MCPTokens).
+// signed in with, LaunchSpec.MCPTokens), or its limits need a hook
+// (limits.go).
 func (a *Adapter) stateFor(s core.LaunchSpec) (string, error) {
 	servers, own, err := a.serversFor(s)
 	if err != nil {
@@ -41,11 +42,11 @@ func (a *Adapter) stateFor(s core.LaunchSpec) (string, error) {
 	if a.guest != nil {
 		return a.StateDir, a.guestState(servers)
 	}
-	if !own {
+	if !own && len(deniedTools(s.Limits)) == 0 {
 		return a.StateDir, nil
 	}
 	if s.Session == "" {
-		return "", errors.New("the Antigravity CLI can only be given MCP servers for a session")
+		return "", errors.New("the Antigravity CLI can only be given MCP servers or limits for a session")
 	}
 	dir := filepath.Join(a.StateDir, "sessions", safeName(s.Session))
 	if err := a.linkShared(dir); err != nil {

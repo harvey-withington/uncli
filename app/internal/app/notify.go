@@ -50,6 +50,8 @@ type attention struct {
 	// OnIdle); asked is the cards it has been told of, by session.
 	onApproval func(string, session.Approval)
 	onIdle     func(string)
+	// onTurnEnd tells it what each turn used (Options.OnTurnEnd).
+	onTurnEnd func(TurnEnd)
 	// hostCalls runs them one at a time, in the order they happened.
 	hostCalls inOrder
 
@@ -57,18 +59,31 @@ type attention struct {
 	state map[string]session.State
 	page  map[string]store.Page // each session's latest page, as it was last saved
 	asked map[string]map[string]bool
+	who   map[string]store.Session // each session as last seen, for its turns' ends
+}
+
+// TurnEnd is a turn that has ended: its page, with what it used, and the
+// session it's in.
+type TurnEnd struct {
+	Session store.Session
+	Page    store.Page
 }
 
 func newAttention(next session.Sink, focused func(string) bool, setting func() string, show func(notify.Note)) *attention {
 	return &attention{next: next, focused: focused, setting: setting, show: show, remote: func() NoteSink { return nil },
-		state: map[string]session.State{}, page: map[string]store.Page{}, asked: map[string]map[string]bool{}}
+		state: map[string]session.State{}, page: map[string]store.Page{}, asked: map[string]map[string]bool{}, who: map[string]store.Session{}}
 }
 
 func (a *attention) SessionEvent(id string, ev core.Event) { a.next.SessionEvent(id, ev) }
 
 func (a *attention) PageChanged(p store.Page) {
 	a.mu.Lock()
-	if cur, ok := a.page[p.SessionID]; !ok || p.Seq >= cur.Seq {
+	cur, ok := a.page[p.SessionID]
+	if a.onTurnEnd != nil && ok && cur.ID == p.ID && cur.Status == "open" && p.Status != "open" {
+		end := TurnEnd{Session: a.who[p.SessionID], Page: p}
+		a.hostCalls.do(func() { a.onTurnEnd(end) })
+	}
+	if !ok || p.Seq >= cur.Seq {
 		a.page[p.SessionID] = p
 	}
 	a.mu.Unlock()
@@ -79,6 +94,7 @@ func (a *attention) SessionChanged(v session.View) {
 	a.mu.Lock()
 	prev, seen := a.state[v.ID]
 	a.state[v.ID] = v.State
+	a.who[v.ID] = v.Session
 	page := a.page[v.ID]
 	// The host hears of cards and turn ends in the order they happened,
 	// so they're queued while a.mu holds the order still.

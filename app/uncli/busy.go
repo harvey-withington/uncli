@@ -8,6 +8,7 @@ type BusySession struct {
 	Meta  string // what the host said it's for (SessionMeta)
 	Title string
 	State BusyState
+	Task  bool // it's a task (RunTask), not a chat
 }
 
 // BusyState is what a busy session is doing.
@@ -27,13 +28,16 @@ const (
 // Busy lists the sessions with something in progress, for a host that wants
 // to restart or update itself: with none, Close cuts nothing off. A turn can
 // start right after, so have the host carry on what was cut off, too
-// (ResumeCutOff).
+// (ResumeCutOff). Tasks are listed too; one that's cut off is over.
 func (c *Core) Busy() []BusySession {
 	out := []BusySession{}
 	for _, v := range c.svc.Sessions.List() {
 		if st := busyState(v); st != "" {
-			out = append(out, BusySession{ID: v.ID, Meta: c.SessionMeta(v.ID), Title: v.Title, State: st})
+			out = append(out, BusySession{ID: v.ID, Meta: v.Meta, Title: v.Title, State: st})
 		}
+	}
+	for _, v := range c.svc.Sessions.Tasks() {
+		out = append(out, BusySession{ID: v.ID, Meta: v.Meta, Title: v.Title, State: Working, Task: true})
 	}
 	return out
 }

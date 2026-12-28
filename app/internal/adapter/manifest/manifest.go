@@ -17,6 +17,7 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/harvey-withington/uncli/app/internal/attach"
+	"github.com/harvey-withington/uncli/app/internal/core"
 )
 
 // File is a plugin's manifest, in its folder.
@@ -310,6 +311,9 @@ type Tools struct {
 	} `yaml:"mcp"`
 	Summary Paths             `yaml:"summary"` // arguments to say in one line what a call does
 	Touched map[string]string `yaml:"touched"` // tool → write | edit, for the files a page lists
+	// Limits are the limits on its own tools (core.Limits) the CLI has been
+	// seen to keep: it asked before every use of one, so UNCLI can refuse it.
+	Limits []string `yaml:"limits"`
 }
 
 type Approvals struct {
@@ -522,6 +526,11 @@ func (m *Manifest) check() error {
 	for i, r := range m.Events {
 		if len(r.When) == 0 {
 			bad("events rule %d has no when", i+1)
+		}
+	}
+	for _, l := range m.Tools.Limits {
+		if !slices.Contains(core.Limits(), l) {
+			bad("tools.limits: %q isn't a limit (%s)", l, strings.Join(core.Limits(), ", "))
 		}
 	}
 	for t, k := range m.Tools.Kinds {

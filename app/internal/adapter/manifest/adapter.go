@@ -90,6 +90,9 @@ func (a *Adapter) Capabilities() core.Capabilities {
 	return c
 }
 
+// ToolLimits: those the manifest says it has been seen to keep.
+func (a *Adapter) ToolLimits() []string { return a.M.Tools.Limits }
+
 // attachments are the media types the CLI takes: the manifest's list, or
 // what its images and documents capabilities stand for. A CLI whose turn
 // line takes text only is sent its files as paths to read (attach); an ACP

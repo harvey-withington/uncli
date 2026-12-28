@@ -85,16 +85,12 @@
   const withMarks = (what: string) => [what, ...marks.map(m => m.text)].join(' ')
 
   // In a host's page, with no session list to delete it from: Delete chat
-  // here, confirmed, and the host told (it may keep its own record).
+  // here, confirmed. The store tells the host (it may keep its own record).
   async function removeChat() {
     const opts = await confirmDelete(shell, session)
     if (!opts) return
-    // Taken now: once it's deleted, this header (and its session) goes.
-    const id = session.id
-    const told = chat.deleted
     try {
-      await chat.remove(id, opts)
-      told?.(id)
+      await chat.remove(session.id, opts)
     } catch (e) {
       shell.toast(String(e), 'error')
     }

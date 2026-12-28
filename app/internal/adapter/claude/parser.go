@@ -305,6 +305,9 @@ func (p *parser) Feed(raw []byte) ([]core.Event, error) {
 		if r.Interrupted {
 			r.IsError = false
 		}
+		if l.Subtype == "error_max_budget_usd" {
+			r.IsError, r.ErrorCode = true, core.ErrCostLimit
+		}
 		p.errorCode, p.interrupted = "", false
 		return []core.Event{ev(core.EvTurnResult, r)}, nil
 

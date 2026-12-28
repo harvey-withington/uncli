@@ -45,7 +45,7 @@ var debts = map[string]int{
 	// The frontend: sign-in, models and containers offered for the first provider.
 	"frontend/packages/chat/src/embed/element.svelte.ts": 1,
 	"frontend/packages/chat/src/locales/en.json":         1,
-	"frontend/packages/chat/src/stores/chat.svelte.ts":   2,
+	"frontend/packages/chat/src/stores/chat.svelte.ts":   1,
 	"frontend/packages/client/src/chat/client.ts":        2,
 	"frontend/src/components/NewSessionDialog.svelte":    4,
 	"frontend/src/components/ProviderSection.svelte":     1,

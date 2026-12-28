@@ -109,6 +109,11 @@ These checks catch mistakes, not malice. Your UNCLI is as trusted as your app: a
 
 Once both are done, the chat appears. Your page needs no code for this.
 
+- **Which CLI.** The steps are for the one the shown session runs on. With no session shown, they're for the element's `provider`, or the first when it has none. A session whose own CLI is ready isn't held up by another's.
+- **When it's done.** `uncli-set-up` (`detail: { session, provider }`) says that CLI is ready, so your page can start the chat it couldn't before.
+- **Which computer.** If your pages are open on other computers or phones, give `ComputerName: "Home server"` (`--computer-name`), and the steps say that's where the CLI is set up.
+- **A CLI that signs in only in a terminal** says so, with a button to check again. Your user signs in to it on that computer.
+
 **Keeping the CLIs up to date.** Each UNCLI pins the CLI versions it was tested with, so a new version of your app can bring newer pins. The CLIs already set up here are then downloaded in the background as UNCLI starts, and your users stay signed in. Until a download is done, `<uncli-chat>` says that CLI is being updated, and `core.Providers()` gives `Updating` with the `Reason`. If it fails, the Download button is there as before.
 - `KeepCLIs: true` (`--keep-clis`) turns this off: the CLIs wait for the user to click Download.
 - `core.SetCLIVersion(ctx, "claude", "2.1.350")` runs a version of your choice, for getting past a problem with one. It stays, through updates too, until you set another; `""` goes back to the pinned one.
@@ -141,8 +146,8 @@ It's built already, Svelte inside, so your bundler needs nothing special and you
 - **`src`** is the path your server forwards to your UNCLI. Every element with the same `src` shares one client: one event stream, one copy of the core's state. The page sends no key; your server adds it.
 - **`backend`** (property) instead takes any object implementing `Backend`, such as `@goodegg/uncli-client/mock` to build against without a core.
 - **`session`** (attribute or property) is the session to show. Changing it shows another.
-- **`newSession(profile?, workdir?, model?, { meta?, provider?, title? })`** starts a session and shows it, returning its id. The profiles are `chat` (the default: a fresh folder each time), and `cowork` and `code`, which work in the `workdir` you give. `meta` is your own word on what the session is for, such as `card:42`. Your server reads it back with `core.SessionMeta(id)`, from the session's very first start, before you've recorded anything yourself; that's what `MCPServers` needs. It's kept while your UNCLI runs.
-- **`provider`** picks the CLI the session runs on, by its id from `core.Providers()` (see "Your providers and their models"); left out, the first. If that CLI can't run now (an unknown id, not installed, signed out), the promise rejects with an `Error` whose message says why in words you can show, such as "can't start a session on Claude Code: Claude Code isn't signed in", and nothing is made. `model` is one of that provider's models; left out, its `DefaultModel`.
+- **`newSession(profile?, workdir?, model?, { meta?, provider?, title? })`** starts a session and shows it, returning its id. The profiles are `chat` (the default: a fresh folder each time), and `cowork` and `code`, which work in the `workdir` you give. `meta` is your own word on what the session is for, such as `card:42`. Your server reads it back with `core.SessionMeta(id)`, from the session's very first start, before you've recorded anything yourself; that's what `MCPServers` needs. It's kept with the session, through restarts.
+- **`provider`** picks the CLI the session runs on, by its id from `core.Providers()` (see "Your providers and their models"); left out, the element's own `provider` attribute, else the first. New chat in the header uses the attribute too. If that CLI can't run now (an unknown id, not installed, signed out), the promise rejects with an `Error` whose message says why in words you can show, such as "can't start a session on Claude Code: Claude Code isn't signed in", and nothing is made. `model` is one of that provider's models; left out, its `DefaultModel`.
 - **`title`** names the session from the start, in the header and in a session list. Its first question doesn't rename it: UNCLI names only a session that has no name. The user can still rename it in the chat's header. Left out or blank, the first question names it, as before.
 - **`runsOn`** is the provider and model the shown session runs on, `{ provider, model }`, once known (`null` before), and `uncli-runs-on` says when it changes: when a session is shown, or the user switches its model.
 - **When it connects.** A moment after it gets `src` or `backend`, so a `host` you set in the same go (with your sign-in headers) is in place for the first request.
@@ -183,7 +188,9 @@ list.addEventListener('uncli-select', e => {
 })
 ```
 
-Its attributes are `src`, `selected` and `scheme`, and it takes a `backend` property as the chat does.
+**One thing's chats.** `meta="card:42"` lists only the sessions made with exactly that `meta`, archived ones too, and the user reorders them among themselves. Left out or empty, it lists them all.
+
+Its attributes are `src`, `selected`, `meta` and `scheme`, and it takes a `backend` property as the chat does.
 
 ## Events
 
@@ -197,7 +204,8 @@ The element sends these events. They bubble and are composed, so you can listen 
 | `uncli-idle` | It finished |
 | `uncli-needs-approval` | A tool call, or a review you raised, is waiting for the user |
 | `uncli-missing` | The session you gave isn't on this UNCLI (deleted, say): start a new one |
-| `uncli-deleted` | The user deleted the chat from its header |
+| `uncli-deleted` | The chat shown was deleted: from its header, on another page, or by your server |
+| `uncli-set-up` | The CLI the setup steps were for is ready; `detail` is `{ session, provider }` |
 | `uncli-new-chat` | The user chose New chat in its header. Cancelable: cancel it and call `newSession` yourself, with your `meta`; otherwise the chat starts a new session of the same type itself |
 | `uncli-new-session` | It started that new session and shows it; `detail` is `{ session, previous }` |
 | `uncli-runs-on` | What the shown session runs on is known or changed; `detail` is `{ session, provider, model }` |
@@ -318,7 +326,37 @@ chat.addEventListener('uncli-idle', async () => {
 
 The card sits where approval cards do, in UNCLI's look, in both layouts. Each item starts ticked; the user can untick some, or use All and None. Apply waits for at least one tick. Pass `actions` (`{ id, label, tone }`, tone `primary`, `danger` or `neutral`) for your own buttons in place of Apply and Discard; leave out `items` for an all-or-nothing card. The promise resolves with the button's `id` and the ticked items' ids (all of them for a card without items). The card sends `uncli-needs-approval` and counts towards the folded header's attention dot. It belongs to the session shown when you raised it (or `{ session }` in the second argument), and stays until it's answered, even if the user moves to another chat and back. Pass `{ signal }` (an `AbortSignal`) to withdraw it: the promise then resolves with `action: 'dismissed'`.
 
-Only your own servers' tools are asked about: those `MCPServers` gave the session. The CLI's own tools and the user's own MCP servers keep UNCLI's rules, so your app can't loosen their safety. The chat's trace shows "allowed by the app", with your reason.
+Only your own servers' tools are asked about: those `MCPServers` gave the session. The CLI's own tools and the user's own MCP servers keep UNCLI's rules, so your app can't loosen their safety. It can tighten it: see "Limiting the CLI's own tools". The chat's trace shows "allowed by the app", with your reason.
+
+## Limiting the CLI's own tools
+
+A CLI has tools of its own: it searches the web, runs commands, edits files. `ToolLimits` turns kinds of them off for a session, whatever the prompt level, the user's safe list or the session type would allow:
+
+```go
+ToolLimits: func(session string) uncli.ToolLimits {
+	if mayUseTheWeb(core.SessionMeta(session)) {
+		return uncli.ToolLimits{}
+	}
+	return uncli.ToolLimits{No: []uncli.ToolKind{uncli.ToolWeb, uncli.ToolShell}}
+},
+```
+
+| Kind | What it turns off |
+|---|---|
+| `ToolWeb` | Searching the web and reading pages |
+| `ToolShell` | Running commands |
+| `ToolWrite` | Creating, changing and deleting files |
+| `ToolReadOutside` | Reading files outside the session's folder |
+| `ToolAgents` | Starting agents of the CLI's own |
+
+- **Limit the shell too.** A command can fetch a page, write a file or read one anywhere, so the other limits hold only together with `ToolShell`.
+- **They only tighten.** Nothing here lets a tool run that wouldn't have.
+- **When it's asked.** At the start of each turn. When the answer changes, the CLI is started again on the same conversation.
+- **What the user sees.** The model is told the tool is off and that the user can't turn it on, and the trace says your app turned it off.
+- **A tool UNCLI can't place** is refused while any limit is on.
+- **Which CLIs keep them.** A provider's `CanLimit` lists the kinds it has been seen to keep. Claude Code and the Antigravity CLI keep all five. None of the plugin hub's agents has been checked yet. A session on a CLI that isn't known to keep a limit doesn't start, and says why. `BestEffort: true` starts it anyway: UNCLI still refuses what that CLI asks about, but it may use such a tool without asking.
+- **MCP servers aren't covered.** Yours answer to `HostToolPolicy`. The user's own reach a session only if the session shares them, but one that does could offer a web search of its own.
+- **Not yet in `uncli-core`.**
 
 ## Your providers and their models
 
@@ -338,7 +376,7 @@ for _, p := range core.Providers(ctx) {
 
 Pass the ID to `newSession(…, { provider })`.
 
-A provider also says its CLI's `Version`, whether it's `Updating`, and `HostTools`: whether its sessions get your `MCPServers`. A model marked `Light` is a quick, cheap one, for small jobs; a CLI may have none marked.
+A provider also says its CLI's `Version`, whether it's `Updating`, and `HostTools`: whether its sessions get your `MCPServers`, `CanLimit` (see "Limiting the CLI's own tools") and `CostLimit` (see "Running a task without a page"). A model marked `Light` is a quick, cheap one, for small jobs; a CLI may have none marked.
 
 ## Your preferences
 
@@ -371,13 +409,61 @@ err = core.SetPreferences(p)
 - **The decision service's key** stays in memory, and no page can read it.
 - **`uncli-core`** takes them as it starts, from a JSON file: `--preferences prefs.json`, with the names above in camel case (`{"autoSummary": "long"}`).
 
+## Your sessions from your server
+
+```go
+for _, s := range core.Sessions(uncli.SessionFilter{Meta: "card:42"}) {
+	// s.ID, s.Title, s.Provider, s.Model, s.Archived, s.Busy, s.Created, s.LastMessage
+}
+err := core.DeleteSession(ctx, id) // the card's gone, say
+```
+
+- An empty filter lists them all, archived ones too.
+- Deleting one stops it if it's running. A page showing it hears `uncli-deleted`. Its folder stays, as when the user deletes it.
+
+## Running a task without a page
+
+`core.RunTask` gives a CLI one prompt and returns its answer, with no page and nobody to ask:
+
+```go
+r, err := core.RunTask(ctx, uncli.Task{
+	Provider: "claude", Model: "haiku",
+	System:   "You sort support emails.",
+	Prompt:   email,
+	Schema:   json.RawMessage(`{"type":"object","properties":{"urgent":{"type":"boolean"}},"required":["urgent"]}`),
+	Meta:     "card:42",
+	Tools:    uncli.ToolLimits{No: []uncli.ToolKind{uncli.ToolWeb, uncli.ToolShell}},
+	Limits:   uncli.TaskLimits{Time: 2 * time.Minute, ToolCalls: 20},
+})
+if err != nil { … } // it never started: r is empty
+if r.Status == uncli.TaskDone { use(r.Structured) } else { log(r.Status, r.Reason) }
+```
+
+- **An error** means it never started: the CLI isn't ready, or can't keep a limit. Once started, `Status` says how it ended (`TaskDone`, `TaskStopped`, `TaskFailed` or `TaskLimited`) and `Reason` why, in English.
+- **The result** has the `Answer`, the `Model` it ran on, and the `Usage`: tokens, and `CostUSD` where the CLI gives one (0 where it doesn't).
+- **`Schema`** asks for JSON. UNCLI checks the answer against it on every CLI, and sends it back once with what's wrong. It understands `type`, `properties`, `required`, `items`, `enum`, `const`, `anyOf` and `additionalProperties`, and ignores the rest.
+- **Nobody is asked.** What would need the user's approval is refused, a `PolicyAsk` of yours too, and the model is told.
+- **`HostTools: true`** gives it your `MCPServers`, asked for with the task's id. `core.SessionMeta(id)` gives its `Meta` while it runs. The user's own servers are never given.
+- **Nothing is kept.** It shows in no list, and its folder goes when it ends. Cancel `ctx` to stop it.
+- **At once.** Tasks run side by side, each a CLI process of its own, so limit how many you start.
+- **Not yet in `uncli-core`.**
+
+What each limit rests on:
+
+| Limit | Kept by | On which CLIs |
+|---|---|---|
+| `Time` | UNCLI, which stops the CLI | Every one |
+| `ToolCalls` | UNCLI, which counts them and stops the CLI | Every one. A call the CLI doesn't ask about may have run by then |
+| `CostUSD` | The CLI, which checks between its calls to the model, so it can go over by one | Those with `CostLimit`: Claude Code. On another, the task doesn't start |
+| Tokens | | None: a CLI says how many it used only as its turn ends |
+
 ## Restarting your app
 
 `core.Busy()` lists the sessions with something in progress, so your app can wait before it restarts or updates itself:
 
 ```go
 for _, s := range core.Busy() {
-	// s.ID, s.Meta, s.Title, and s.State:
+	// s.ID, s.Meta, s.Title, s.Task (from RunTask, not a chat), and s.State:
 	//   uncli.Working     a turn is running
 	//   uncli.Waiting     its turn waits for the user, which can last for days
 	//   uncli.Background  no turn, but a command or agent it started still runs
@@ -397,12 +483,16 @@ core, err := uncli.Start(uncli.Options{
 		// "Your chat on “Trip” is waiting for your OK": prompt.Title, prompt.Detail
 	},
 	OnIdle: func(session string) { … },
+	OnTurnEnd: func(t uncli.Turn) {
+		// t.Session, t.Meta, t.Provider, t.Model, t.Status, t.Usage, t.Started, t.Ended
+	},
 })
 ```
 
 - **`OnNeedsApproval`** is called each time a session starts waiting for the user on a card: a tool UNCLI asks about (your `PolicyAsk` among them), a question the model asks, or a plan to approve. It's called once a card is the user's to answer: one the decision model settles by itself never comes. `prompt` is your own words when you asked; otherwise UNCLI's, in English: what the CLI said it would do as the title, and the command or file as the detail.
 - **`OnIdle`** is called each time a session's turn ends: the answer finished, was stopped, or failed.
-- Both are called whether or not any page is open, each on a goroutine of its own. Map the session to your own things with `core.SessionMeta` or your own record.
+- **`OnTurnEnd`** is called once for each turn as it ends, with what it used: tokens, and the cost where the CLI gives one. `Status` is `TurnDone`, `TurnStopped` or `TurnFailed` (with `Error`). A turn the CLI starts by itself counts too. Tasks don't: `RunTask` returns what they used.
+- They're called whether or not any page is open, off your own goroutines, one at a time and in the order things happened. Map the session to your own things with `core.SessionMeta` or your own record.
 
 ## Your links, strings, mentions and context, and your keys
 
@@ -542,7 +632,7 @@ The part names are part of the contract; the structure inside them isn't.
 
 ## What's not there yet
 
-- **Setting up the other providers' CLIs** in your page: the chat sets up the first one only.
+- **Provider plugins, and signing in to a CLI that needs a terminal,** from your page.
 - **Remote access for your own phone app,** switched on for your UNCLI.
 - **Containers** in a host's UNCLI.
 - **React, Vue and Angular wrappers,** generated from a Custom Elements Manifest.

@@ -49,7 +49,7 @@ func (b *changeBudget) take(size int) bool {
 // many it kept (0 when there were none, or past the cap). Called with s.mu
 // held, during the turn.
 func (s *Session) recordChange(f core.FileTouched) int {
-	if len(f.Hunks) == 0 || s.page == nil {
+	if len(f.Hunks) == 0 || s.page == nil || s.task != nil {
 		return 0
 	}
 	if s.changesPage != s.page.ID {

@@ -647,6 +647,7 @@ export function mockBackend(opts: { cli?: Partial<CLIStatus>; signInFailed?: boo
       const s = session(newId(), profileId, opts?.title?.trim() ?? '', 'idle', {
         adapter: provider || 'claude',
         model: model || (other ? '' : p?.model || 'sonnet'), workdir: workdir || `C:\\scratch\\${idn}`, sortOrder: sessions.length + 10,
+        ...(opts?.meta ? { meta: opts.meta } : {}),
         ...(container ? { runtime: 'wsl', runtimeRef: container, ...(opts?.ownCopy ? { ownCopy: true } : {}) } : {}),
         folders: folders.map(f => ({ ...f })),
         ...tree,
@@ -1098,6 +1099,7 @@ export function mockBackend(opts: { cli?: Partial<CLIStatus>; signInFailed?: boo
     async remove(id) {
       const i = sessions.findIndex(x => x.id === id)
       if (i >= 0) sessions.splice(i, 1)
+      h?.sessionDeleted?.(id)
     },
     async setBookmark(sid, pid, on) {
       const p = pages[sid]?.find(x => x.id === pid)

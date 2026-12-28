@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	"github.com/harvey-withington/uncli/app/internal/adapter/antigravity"
+	"github.com/harvey-withington/uncli/app/internal/adapter/claude"
 	"github.com/harvey-withington/uncli/app/internal/adapter/manifest"
 	"github.com/harvey-withington/uncli/app/internal/app"
 	"github.com/harvey-withington/uncli/app/internal/core"
@@ -69,6 +70,15 @@ var features = []feature{
 			return len(m.Models.Light) > 0
 		}
 		return p.ID == "claude" || len(antigravity.New(nil, "").LightModels()) > 0 // Claude Code's is an alias
+	}},
+	{"keep limits on its own tools", func(w world, p app.Provider) bool {
+		switch {
+		case w.manifests[p.ID] != nil:
+			return len(w.manifests[p.ID].Tools.Limits) == len(core.Limits())
+		case p.ID == "claude":
+			return len(claude.New(nil).ToolLimits()) == len(core.Limits())
+		}
+		return len(antigravity.New(nil, "").ToolLimits()) == len(core.Limits())
 	}},
 	{"seen to ask before it writes", func(_ world, p app.Provider) bool { return seenToAsk[p.ID] != "" }},
 	{"attach images", func(_ world, p app.Provider) bool { return p.Capabilities.Takes("image/png") }},

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import { provideChat } from '../lib/chatcontext'
+  import { providerOf } from '../lib/api'
   import { t } from '../lib/i18n.svelte'
   import type { ChatStore } from '../stores/chat.svelte'
   import ConfirmDialog from './ConfirmDialog.svelte'
@@ -16,8 +17,9 @@
   // shadow root; it shows the session given, once the store has it. Its
   // layout follows its own width, not the window's: the desktop's session
   // view when there's room, the phone's compact one below COMPACT_AT, or
-  // whichever compact says. On a host's own UNCLI whose CLI isn't installed
-  // or signed in yet, it shows the setup steps instead (decision 0027).
+  // whichever compact says. On a host's own UNCLI, while the CLI its session
+  // runs on isn't installed or signed in, it shows the setup steps for that
+  // one instead (decision 0027); with no session, for the one asked for.
 
   const COMPACT_AT = 720
 
@@ -25,9 +27,10 @@
     store: ChatStore
     session: string
     compact?: boolean // force a layout; by width when left out
+    provider?: string // the CLI a chat started here runs on; the first when left out
   }
 
-  let { store, session, compact }: Props = $props()
+  let { store, session, compact, provider = '' }: Props = $props()
   let width = $state(0)
   // The two layouts are different components: while something in the chat has
   // the whole screen (a video), turning the phone mustn't swap them, which
@@ -43,6 +46,23 @@
   let failed = $state('')
 
   const view = $derived(store.sessions.find(s => s.id === session) ?? null)
+
+  // The CLI to set up, while it needs it. A container has a sign-in of its
+  // own, which its failed turn offers (SignInFailed).
+  const setUp = $derived.by(() => {
+    if (!canSetUp(store.backend) || view?.runtimeRef) return null
+    const p = providerOf(store.boot, view?.adapter ?? provider)
+    const st = store.statusOf(p?.id)
+    return p && st && !(st.installed && st.loggedIn) ? p.id : null
+  })
+  let was: string | null = null
+  $effect(() => {
+    if (was && !setUp) {
+      const done = store.statusOf(was)
+      if (done?.installed && done.loggedIn) store.setUp?.(was)
+    }
+    was = setUp
+  })
 
   onMount(() => {
     store.init().catch(e => (failed = e instanceof Error ? e.message : String(e)))
@@ -61,8 +81,8 @@
     <p class="note" role="alert"><Icon name="triangle-alert" />{failed}</p>
   {:else if !store.ready}
     <p class="note" aria-busy="true"><Icon name="loader" spin size={18} label={t('app.loading')} /></p>
-  {:else if store.cli && !store.cliReady && canSetUp(store.backend)}
-    <Setup />
+  {:else if setUp}
+    {#key setUp}<Setup provider={setUp} />{/key}
   {:else if view && narrow}
     <MobileSession session={view} wide={false} />
   {:else if view}

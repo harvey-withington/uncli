@@ -34,6 +34,26 @@ describe('ChatClient', () => {
     expect(c.snapshot()).not.toBe(s)
   })
 
+  it('drops a session deleted here or elsewhere, and says so once', async () => {
+    const { c, h, notices } = await started()
+    const seen = vi.fn()
+    c.session('s-chat').subscribe(seen)
+    h().sessionDeleted!('s-chat')
+    expect(c.snapshot().sessions.map(s => s.id)).not.toContain('s-chat')
+    expect(seen).toHaveBeenLastCalledWith(expect.objectContaining({ view: null }))
+    await c.remove('s-code') // the server tells it as well
+    h().sessionDeleted!('s-code')
+    expect(notices.filter(n => n.kind === 'deleted')).toEqual([{ kind: 'deleted', sessionId: 's-chat' }, { kind: 'deleted', sessionId: 's-code' }])
+  })
+
+  it('moves a session among the ones a list shows', async () => {
+    const { c } = await started()
+    const [a, , z] = c.snapshot().sessions.filter(s => !s.archived)
+    const two = (id: string) => id === a!.id || id === z!.id
+    await c.moveSession(z!.id, 0, s => two(s.id))
+    expect(c.snapshot().sessions.filter(s => two(s.id)).map(s => s.id)).toEqual([z!.id, a!.id])
+  })
+
   it('is one per backend', () => {
     const b = mockBackend()
     expect(chatClient(b)).toBe(chatClient(b))

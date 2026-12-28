@@ -78,7 +78,7 @@ func (s *Session) finishFiles(t *turnFiles, p *store.Page) {
 		return
 	}
 	if fresh, err := st.Page(p.ID); err == nil {
-		s.m.d.Sink.PageChanged(fresh)
+		s.sink().PageChanged(fresh)
 	}
 }
 

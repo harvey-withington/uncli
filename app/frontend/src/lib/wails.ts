@@ -47,6 +47,7 @@ export function wailsBackend(): Backend {
       const offs = [
         rt.EventsOn('session:event', d => h.sessionEvent(d as never)),
         rt.EventsOn('session:changed', d => h.sessionChanged(d as never)),
+        rt.EventsOn('session:deleted', d => h.sessionDeleted?.(String(d ?? ''))),
         rt.EventsOn('page:changed', d => h.pageChanged(d as never)),
         rt.EventsOn('cli:progress', d => h.cliProgress(d as never)),
         rt.EventsOn('cli:status', d => h.cliStatus(d as never)),

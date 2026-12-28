@@ -45,7 +45,7 @@ func (m *Manager) noteCutOff(all []*Session) {
 	var ids []string
 	for _, s := range all {
 		s.mu.Lock()
-		if s.page != nil {
+		if s.page != nil && s.task == nil {
 			ids = append(ids, s.rec.ID)
 		}
 		s.mu.Unlock()

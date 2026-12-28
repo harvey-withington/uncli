@@ -12,7 +12,7 @@ import (
 // that failed or was stopped. Caller holds s.mu; the page is saved after.
 func (s *Session) smartBookmarkLocked(p *store.Page) {
 	get := s.m.d.SmartBookmark
-	if get == nil || p.Status != "done" || p.Bookmarked || s.userMarked {
+	if get == nil || s.task != nil || p.Status != "done" || p.Bookmarked || s.userMarked {
 		return
 	}
 	final := ""

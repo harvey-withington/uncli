@@ -121,10 +121,13 @@ func unattendedMessage(a core.ToolAction) string {
 // without saying why.
 const hostRefused = "Refused by the app this chat runs in."
 
-// verdictLocked is the decision on a tool use: the host's, for a tool of
-// one of its own MCP servers when it gives one (Deps.HostTool), else
-// UNCLI's own rules.
+// verdictLocked is the decision on a tool use: the limits on the session's
+// tools (limits.go), then the host's word on a tool of one of its own MCP
+// servers when it gives one (Deps.HostTool), else UNCLI's own rules.
 func (s *Session) verdictLocked(p policy, a core.ToolAction) verdict {
+	if v, ok := s.limitVerdict(a); ok { // before anything that could let it run
+		return v
+	}
 	if a.Unresolved {
 		return s.unnamedVerdict(p, a)
 	}
@@ -229,6 +232,7 @@ func (s *Session) askLocked(a core.ApprovalAsked) bool {
 		action = core.ToolAction{Kind: core.ActOther, Tool: a.Tool, Input: a.Input}
 	}
 	action = s.atHome(action)
+	s.task.over(a.ToolUseID) // counted, and refused once there are too many
 	if action.Kind == core.ActPlan {
 		s.planned = true // for Smart Bookmark
 	}

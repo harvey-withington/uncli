@@ -60,6 +60,8 @@ capabilities:
   thinkingEvents: true
 
 tools:
+  # It never asks before a web search or a sub-agent (1.6.4).
+  limits: [shell, write, read-outside]
   shell: {dialect: {windows: powershell, other: bash}}
   kinds:
     run_command: shell

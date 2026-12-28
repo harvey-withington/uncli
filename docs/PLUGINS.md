@@ -260,7 +260,16 @@ tools:
   mcp: {server: [ServerName], tool: [ToolName], args: [Arguments]}  # args: the tool's own arguments, if the call wraps them
   summary: [toolSummary, CommandLine]
   touched: {write_to_file: write}   # files the page lists as changed
+  limits: [shell, write]            # kinds of tool it can be kept from
 ```
+
+`limits` are the kinds of its own tools an app that embeds UNCLI can turn
+off for it (decision 0062): `web`, `shell`, `write`, `read-outside` (reading
+files outside the session's folder) and `agents`. List one only once the
+real CLI has been seen to ask UNCLI before every use of such a tool, with
+none let through by a setting of its own. UNCLI refuses them as it asks.
+Without `limits`, a session with one doesn't start on the CLI unless the app
+accepts a best effort.
 
 An ACP agent that calls MCP tools through one tool of its own may also load
 them up front, each under one flat name, `<prefix><server>_<tool>`. Say so

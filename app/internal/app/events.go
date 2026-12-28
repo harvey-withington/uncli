@@ -14,6 +14,7 @@ import (
 const (
 	EvtSession        = "session:event"     // SessionEventMsg
 	EvtSessionView    = "session:changed"   // session.View
+	EvtSessionDeleted = "session:deleted"   // string: its id
 	EvtPage           = "page:changed"      // store.Page
 	EvtCLIProgress    = "cli:progress"      // Progress
 	EvtCLIStatus      = "cli:status"        // CLIStatus

@@ -30,8 +30,12 @@ type Session struct {
 
 	mu    sync.Mutex
 	rec   store.Session
-	meta  string // the host's word on what it's for (NewSession.Meta); set once, at creation
 	state State
+	task  *taskRun // it's a host's task, not a chat (task.go); set once, at creation
+	// limits are the limits on the CLI's own tools (limits.go), as asked when
+	// the CLI was last started or sent a turn.
+	limits []string
+	ranOn  string // the model the CLI last said it runs
 	// changesPage and changes: how much of the page's changes is recorded
 	// so far (changes.go).
 	changesPage string
@@ -181,7 +185,7 @@ func (s *Session) viewLocked() View {
 	return v
 }
 
-func (s *Session) changed() { s.m.d.Sink.SessionChanged(s.viewLocked()) }
+func (s *Session) changed() { s.sink().SessionChanged(s.viewLocked()) }
 
 func (s *Session) setState(st State) {
 	if s.state != st {
@@ -211,10 +215,13 @@ func (s *Session) savePage() {
 		s.page.Artifacts = []store.ArtifactVersion{}
 	}
 	s.lastAt = max(s.lastAt, s.page.StartedAt)
+	if s.task != nil {
+		return // kept nowhere
+	}
 	if err := s.m.d.Store.SavePage(s.page); err != nil {
 		s.err = "Could not save the page: " + err.Error()
 	}
-	s.m.d.Sink.PageChanged(*s.page)
+	s.sink().PageChanged(*s.page)
 }
 
 // spawn starts the CLI for this session, resuming its conversation when
@@ -329,9 +336,13 @@ func (s *Session) launchSpecLocked() (core.LaunchSpec, error) {
 	if s.m.d.PromptCache != nil {
 		spec.PromptCache = s.m.d.PromptCache()
 	}
+	if err := s.limitLocked(&spec); err != nil {
+		return core.LaunchSpec{}, err
+	}
+	s.taskSpecLocked(&spec)
 	s.replacedMCP, s.hostMCP = nil, nil
 	spec.MCPApps = s.ad().Capabilities().MCPApps && (s.m.d.MCPApps == nil || s.m.d.MCPApps())
-	if s.m.d.HostMCP != nil {
+	if s.m.d.HostMCP != nil && (s.task == nil || s.task.HostTools) {
 		h := s.m.d.HostMCP(s.rec.ID)
 		spec.MCPConfig = append(slices.Clone(spec.MCPConfig), h.Config...)
 		spec.MCPTools = h.Tools
@@ -408,7 +419,8 @@ func (s *Session) Send(ctx context.Context, text string, files []core.Attachment
 	// Effort, the permission mode, what the session shares and the cache
 	// lifetime are launch settings, so a change the CLI can't take live
 	// respawns with resume.
-	if s.proc != nil && (spec.Effort != s.procEffort || spec.PermissionMode != s.cliMode || sharesKey(spec) != s.procShares || spec.PromptCache != s.procCache || spec.MCPApps != s.procApps) {
+	if s.proc != nil && (spec.Effort != s.procEffort || spec.PermissionMode != s.cliMode || sharesKey(spec) != s.procShares || spec.PromptCache != s.procCache || spec.MCPApps != s.procApps ||
+		!slices.Equal(spec.Limits, s.procSpec.Limits)) {
 		s.stopLocked()
 	}
 	if s.proc == nil {
@@ -489,7 +501,7 @@ func (s *Session) Send(ctx context.Context, text string, files []core.Attachment
 // session folder, and the artifacts folder for a type that keeps them.
 func (s *Session) startFilesLocked() *turnFiles {
 	root := ""
-	if prof, ok := s.m.d.Profiles.Profile(s.rec.ProfileID); ok && prof.Artifacts {
+	if prof, ok := s.m.d.Profiles.Profile(s.rec.ProfileID); ok && prof.Artifacts && s.task == nil {
 		root = filepath.Join(s.rec.Workdir, artifacts.Folder)
 	}
 	return startTurnFiles(s.rec.Workdir, root)
@@ -597,7 +609,7 @@ func (s *Session) SetModel(model string) error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.rec.Model = model
+	s.rec.Model, s.ranOn = model, ""
 	if err := s.m.d.Store.UpdateSession(&s.rec); err != nil {
 		return err
 	}
@@ -732,6 +744,10 @@ func (s *Session) closePage(status, errText string) {
 			p.Trace[i].Done = true
 		}
 	}
+	p.RanOn = s.ranOn
+	if p.RanOn == "" {
+		p.RanOn = p.Model
+	}
 	s.smartBookmarkLocked(p)
 	s.planned, s.userMarked, s.finalAt, s.earlyMarks = false, false, 0, nil
 	s.savePage()
@@ -761,6 +777,7 @@ func (s *Session) closePage(status, errText string) {
 		}
 	}
 	s.queueAfterLocked(status)
+	s.task.turnEnded(p)
 	_ = s.m.d.Store.PruneEvents(s.rec.ID)
 	s.changed()
 }
@@ -810,7 +827,7 @@ func (s *Session) exited(gen, code int, stderr string) {
 	}
 	ev := core.NewEvent(core.EvExited, core.Exited{Code: code, Stderr: stderr}, nil)
 	ev.TurnSeq = s.lastSeq
-	s.m.d.Sink.SessionEvent(s.rec.ID, ev)
+	s.sink().SessionEvent(s.rec.ID, ev)
 	if code != 0 && s.lostConversationLocked(stderr) {
 		return
 	}
@@ -850,7 +867,7 @@ func (s *Session) handle(gen int, ev core.Event) {
 	if turnOpen {
 		ev.TurnSeq = s.page.Seq
 	}
-	if !unlogged[ev.Kind] {
+	if !unlogged[ev.Kind] && s.task == nil {
 		s.evN++
 		_ = s.m.d.Store.AppendEvent(s.rec.ID, ev.TurnSeq, s.evN, string(ev.Kind), ev.At, ev.Data, ev.Raw)
 	}
@@ -866,6 +883,9 @@ func (s *Session) handle(gen int, ev core.Event) {
 		if r.ProviderSID != "" && r.ProviderSID != s.rec.ProviderSID {
 			s.rec.ProviderSID = r.ProviderSID
 			_ = s.m.d.Store.UpdateSession(&s.rec)
+		}
+		if r.Model != "" {
+			s.ranOn = r.Model
 		}
 		if s.state == Starting && !turnOpen {
 			s.state = Idle
@@ -947,6 +967,9 @@ func (s *Session) handle(gen int, ev core.Event) {
 	case core.EvToolStarted:
 		if turnOpen {
 			t, _ := core.Decode[core.ToolStarted](ev)
+			if s.task.over(t.ID) {
+				go func() { _ = s.Interrupt() }() // it takes s.mu, held here
+			}
 			s.page.Trace = append(s.page.Trace, store.TraceItem{ID: t.ID, Name: t.Name, Summary: t.Summary, View: s.toolViewLocked(t.Name, t.Input)})
 			s.applyMarksLocked()
 			s.runningTools++
@@ -993,7 +1016,7 @@ func (s *Session) handle(gen int, ev core.Event) {
 		// already does (approvals.go).
 		a, _ := core.Decode[core.ApprovalAsked](ev)
 		if !s.askLocked(a) {
-			s.m.d.Sink.SessionEvent(s.rec.ID, ev)
+			s.sink().SessionEvent(s.rec.ID, ev)
 			return
 		}
 		s.changed()
@@ -1001,7 +1024,7 @@ func (s *Session) handle(gen int, ev core.Event) {
 		// The user answers it on its card (elicitation.go).
 		e, _ := core.Decode[core.ElicitationAsked](ev)
 		if !s.askElicitLocked(e) {
-			s.m.d.Sink.SessionEvent(s.rec.ID, ev)
+			s.sink().SessionEvent(s.rec.ID, ev)
 			return
 		}
 		s.changed()
@@ -1027,7 +1050,7 @@ func (s *Session) handle(gen int, ev core.Event) {
 	case core.EvTurnResult:
 		r, _ := core.Decode[core.TurnResult](ev)
 		s.finishTurn(r)
-		s.m.d.Sink.SessionEvent(s.rec.ID, ev)
+		s.sink().SessionEvent(s.rec.ID, ev)
 		return
 	case core.EvError:
 		e, _ := core.Decode[core.ErrorInfo](ev)
@@ -1045,7 +1068,7 @@ func (s *Session) handle(gen int, ev core.Event) {
 			}
 			s.state = Errored
 			s.changed()
-			s.m.d.Sink.SessionEvent(s.rec.ID, ev)
+			s.sink().SessionEvent(s.rec.ID, ev)
 			return
 		}
 	}
@@ -1056,7 +1079,7 @@ func (s *Session) handle(gen int, ev core.Event) {
 	if s.state != prev {
 		s.changed()
 	}
-	s.m.d.Sink.SessionEvent(s.rec.ID, ev)
+	s.sink().SessionEvent(s.rec.ID, ev)
 }
 
 func (s *Session) finishTurn(r core.TurnResult) {
@@ -1091,6 +1114,7 @@ func (s *Session) finishTurn(r core.TurnResult) {
 		if msg == "" {
 			msg = "The turn failed"
 		}
+		s.task.failed(r.ErrorCode)
 		if r.ErrorCode != "" {
 			msg = r.ErrorCode + ": " + msg
 		}

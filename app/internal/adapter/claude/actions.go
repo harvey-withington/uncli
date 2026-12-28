@@ -2,6 +2,7 @@ package claude
 
 import (
 	"encoding/json"
+	"path/filepath"
 	"strings"
 
 	"github.com/harvey-withington/uncli/app/internal/core"
@@ -28,6 +29,29 @@ var toolKinds = map[string]string{
 	"ReportFindings": core.ActInternal, "KillShell": core.ActInternal, "SlashCommand": core.ActInternal,
 }
 
+// limitTools are the tools each limit on them takes away (core.Limits):
+// denied to the CLI as it starts, which then never offers them to the model
+// or to its agents. Monitor runs a command in the background. Reading
+// outside the session's folders can't be told from other reading by a
+// tool's name: the CLI asks UNCLI about it.
+var limitTools = map[string][]string{
+	core.LimitWeb:    {"WebSearch", "WebFetch"},
+	core.LimitShell:  {"Bash", "PowerShell", "Monitor"},
+	core.LimitWrite:  {"Write", "Edit", "MultiEdit", "NotebookEdit"},
+	core.LimitAgents: {"Task", "Agent", "Workflow"},
+}
+
+func limitedTools(limits []string) []string {
+	var out []string
+	for _, l := range limits {
+		out = append(out, limitTools[l]...)
+	}
+	return out
+}
+
+// ToolLimits: all of them (TestToolLimitsOnRealCLIs).
+func (a *Adapter) ToolLimits() []string { return core.Limits() }
+
 // ActionOf says what a Claude Code tool use does.
 func ActionOf(tool string, input json.RawMessage) core.ToolAction {
 	a := core.ToolAction{Kind: toolKinds[tool], Tool: tool, Input: input}
@@ -42,6 +66,7 @@ func ActionOf(tool string, input json.RawMessage) core.ToolAction {
 		FilePath     string `json:"file_path"`
 		NotebookPath string `json:"notebook_path"`
 		Path         string `json:"path"`
+		Pattern      string `json:"pattern"`
 	}
 	_ = json.Unmarshal(input, &in)
 	switch a.Kind {
@@ -59,6 +84,26 @@ func ActionOf(tool string, input json.RawMessage) core.ToolAction {
 		if a.Path == "" {
 			a.Path = in.Path
 		}
+		if tool == "Glob" {
+			a.Path = globFolder(in.Path, in.Pattern)
+		}
 	}
 	return a
+}
+
+// globFolder is the folder a Glob looks in: its pattern can name one of its
+// own ("C:/Users/**", "../*"), whatever its path says.
+func globFolder(path, pattern string) string {
+	p := filepath.ToSlash(pattern)
+	if i := strings.IndexAny(p, "*?[{"); i >= 0 {
+		p = p[:i]
+	}
+	p = p[:strings.LastIndex(p, "/")+1]
+	switch {
+	case p == "" || !filepath.IsAbs(p) && !strings.HasPrefix(p, "/") && !strings.Contains(p, ".."):
+		return path
+	case filepath.IsAbs(p) || strings.HasPrefix(p, "/"):
+		return p
+	}
+	return filepath.Join(path, p)
 }

@@ -9,7 +9,9 @@
 // Attributes: src (the path the host's server forwards to its own UNCLI,
 // decision 0027; or set the backend property to any Backend), session, scheme ("light" or "dark"; the system's otherwise),
 // compact (the phone's layout; compact="false" the desktop's; by the
-// element's width when left out), storage-key (remember the side panel and
+// element's width when left out), provider (the CLI chats started here run
+// on, an id from core.Providers; with no session shown, the one the setup
+// steps are for; the first when left out), storage-key (remember the side panel and
 // compact layout under it), link-schemes (the host's own link schemes kept
 // in answers, "bruv" say, for host.openLink).
 // Property host (ChatHost): openLink(href) sees every link in an answer
@@ -24,8 +26,9 @@
 // first known and when they change (detail { session, provider, model }).
 // Events (composed, so they cross into the host's page): uncli-ready,
 // uncli-busy, uncli-idle, uncli-needs-approval, uncli-missing (no such
-// session here), uncli-deleted (deleted from the header); detail:
-// { session }. New chat in the header sends uncli-new-chat, cancelable (a
+// session here), uncli-deleted (the session shown was deleted, here or
+// elsewhere); detail: { session }. uncli-set-up (detail { session,
+// provider }): the CLI the setup steps were for is ready. New chat in the header sends uncli-new-chat, cancelable (a
 // host that cancels makes the session itself), then uncli-new-session,
 // detail: { session, previous }. Before
 // the chat acts on Escape or Ctrl+Enter, uncli-escape and uncli-submit go
@@ -83,11 +86,11 @@ export interface ChatHost {
 }
 
 export class UncliChat extends HTMLElement {
-  static observedAttributes = ['src', 'session', 'scheme', 'compact', 'link-schemes']
+  static observedAttributes = ['src', 'session', 'scheme', 'compact', 'provider', 'link-schemes']
 
   #backend: Backend | null = null
   #host: ChatHost | null = null
-  #props = $state<{ store: ChatStore; session: string; compact: boolean | undefined } | null>(null)
+  #props = $state<{ store: ChatStore; session: string; compact: boolean | undefined; provider: string } | null>(null)
   #app: ReturnType<typeof mount> | null = null
   #offSession: (() => void) | null = null
   #reviews: HostReview[] = []
@@ -140,19 +143,28 @@ export class UncliChat extends HTMLElement {
     this.setAttribute('session', id)
   }
 
+  // The CLI chats started here run on (the provider attribute); '': the first.
+  get provider(): string {
+    return this.getAttribute('provider') ?? ''
+  }
+
+  set provider(id: string) {
+    this.setAttribute('provider', id)
+  }
+
   // newSession starts a session on this chat's UNCLI and shows it: a chat in
   // a fresh folder by default, or a profile's (cowork, code) in workdir.
   // opts.meta is the host's word on what it's for (a card, say), which the
   // host's server reads back with core.SessionMeta, from the session's very
   // first start (MCPServers). opts.provider picks the CLI (an id from
-  // core.Providers); left out, the first. A provider that can't run now
+  // core.Providers); left out, the element's provider, else the first. A provider that can't run now
   // (unknown, not installed, signed out) rejects the promise with an Error
   // whose message says why, in words to show, and nothing is made.
   // opts.title names it from the start; its first question doesn't rename
   // it, and the user still can. Blank: named by its first question.
   async newSession(profile = 'chat', workdir = '', model = '', opts: { meta?: string; provider?: string; title?: string } = {}): Promise<string> {
     if (!this.#backend) throw new Error('<uncli-chat> has no src or backend')
-    const v = await chatClient(this.#backend).createSession(profile, workdir, model, '', opts.provider ?? '', null, { meta: opts.meta, title: opts.title })
+    const v = await chatClient(this.#backend).createSession(profile, workdir, model, '', opts.provider ?? this.provider, null, { meta: opts.meta, title: opts.title })
     this.session = v.id
     return v.id
   }
@@ -217,6 +229,7 @@ export class UncliChat extends HTMLElement {
     if (name === 'scheme') applyScheme(this)
     if (name === 'link-schemes') this.#linkSchemes()
     if (name === 'compact' && this.#props) this.#props.compact = this.#compact()
+    if (name === 'provider' && this.#props) this.#props.provider = this.provider
     if (name === 'session') {
       if (this.#props) this.#props.session = this.session
       this.#watch()
@@ -278,11 +291,12 @@ export class UncliChat extends HTMLElement {
     store.hostReviews = this.#reviews
     store.embedded = true
     store.newChat = () => void this.#newChat()
+    store.setUp = provider => this.#emitFor('uncli-set-up', { session: this.session, provider })
     store.deleted = id => this.#emitFor('uncli-deleted', { session: id })
     const target = document.createElement('div')
     target.className = 'uncli-root'
     this.shadowRoot.append(target)
-    this.#props = { store, session: this.session, compact: this.#compact() }
+    this.#props = { store, session: this.session, compact: this.#compact(), provider: this.provider }
     this.#app = mount(Chat, { target, props: this.#props })
     store.init().then(() => {
       this.#emit('uncli-ready')

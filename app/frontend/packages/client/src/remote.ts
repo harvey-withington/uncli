@@ -52,6 +52,7 @@ export function dispatchEvent(name: string, data: unknown, h: Handlers): void {
   switch (name) {
     case 'session:event': return h.sessionEvent(data as never)
     case 'session:changed': return h.sessionChanged(data as never)
+    case 'session:deleted': return h.sessionDeleted?.(String(data ?? ''))
     case 'page:changed': return h.pageChanged(data as never)
     case 'cli:progress': return h.cliProgress(data as never)
     case 'cli:status': return h.cliStatus(data as never)

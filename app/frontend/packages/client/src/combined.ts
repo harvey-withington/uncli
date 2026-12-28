@@ -86,7 +86,7 @@ export function combinedBackend(local: Backend): Backend {
       // A server's sessions and pages, never its machine's state: the
       // CLIs and containers shown are this PC's.
       const sessionsOnly: Handlers = {
-        sessionEvent: h.sessionEvent, sessionChanged: h.sessionChanged, pageChanged: h.pageChanged,
+        sessionEvent: h.sessionEvent, sessionChanged: h.sessionChanged, sessionDeleted: h.sessionDeleted, pageChanged: h.pageChanged,
         cliProgress: () => {}, cliStatus: () => {}, resync: h.resync,
       }
       resync = h.resync

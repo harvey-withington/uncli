@@ -83,6 +83,7 @@ export type Notice =
   | { kind: 'mcpConnected'; sessionId: string; server: string; tools: number } // a server the user signed in to or reconnected
   | { kind: 'pageDone'; page: Page } // an answer finished
   | { kind: 'turnEnded'; sessionId: string }
+  | { kind: 'deleted'; sessionId: string } // a session was deleted, here or elsewhere
   | { kind: 'notifyOpen'; sessionId: string } // a notification was opened
   | { kind: 'resynced' } // state was fetched afresh
   | { kind: 'error'; error: unknown } // something done in the background failed

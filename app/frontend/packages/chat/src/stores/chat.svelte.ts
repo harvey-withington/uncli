@@ -90,9 +90,11 @@ export class ChatStore {
   enterKey = $state<EnterKey | undefined>(undefined)
   // In a host's page, where there may be no session list: New chat in the
   // header (newChat), and word to the host that the chat was deleted from
-  // its header (deleted). Unset in the app, which has its sidebar.
+  // its header or elsewhere (deleted). Unset in the app, which has its sidebar.
   newChat: (() => void) | undefined = undefined
   deleted: ((id: string) => void) | undefined = undefined
+  // setUp: the provider the setup steps were for is ready.
+  setUp: ((provider: string) => void) | undefined = undefined
   // An embedding host's own controls in the message box
   // (lib/composercontrols.ts), and whether it put anything in the
   // composer-controls slot.
@@ -232,6 +234,9 @@ export class ChatStore {
         break
       case 'turnEnded':
         if (this.panelShown && n.sessionId === this.currentId) void this.refreshArtifacts(n.sessionId)
+        break
+      case 'deleted':
+        if (n.sessionId === this.currentId) this.shownDeleted(n.sessionId)
         break
       case 'resynced':
         if (this.currentId && !this.sessions.some(s => s.id === this.currentId)) this.currentId = null
@@ -503,14 +508,20 @@ export class ChatStore {
   }
 
   statusOf(provider?: string): CLIStatus | null {
-    const first = this.boot?.providers[0]?.id
-    if (!provider || provider === first) return this.cli
+    if (!provider || this.isFirst(provider)) return this.cli
     return this.providerStatus[provider] ?? null
   }
 
+  setProviderStatus(provider: string, st: CLIStatus) {
+    this.client.patch(this.isFirst(provider) ? { cli: st } : { providerStatus: { ...this.providerStatus, [provider]: st } })
+  }
+
+  private isFirst(provider: string): boolean {
+    return provider === this.boot?.providers[0]?.id
+  }
+
   modelsFor(provider?: string): ModelInfo[] | null {
-    const first = this.boot?.providers[0]?.id
-    if (!provider || provider === first) return this.boot?.models?.length ? this.boot.models : null
+    if (!provider || this.isFirst(provider)) return this.boot?.models?.length ? this.boot.models : null
     return this.providerStatus[provider]?.models ?? []
   }
 
@@ -560,10 +571,10 @@ export class ChatStore {
   }
 
   // moveSession puts a session at a position in the list as shown (drag
-  // and drop, or Alt+arrows).
-  async moveSession(id: string, to: number) {
+  // and drop, or Alt+arrows); among: a list that shows only those.
+  async moveSession(id: string, to: number, among?: (s: SessionView) => boolean) {
     try {
-      await this.client.moveSession(id, to)
+      await this.client.moveSession(id, to, among)
     } catch (e) {
       this.shell.toast(String(e), 'error')
     }
@@ -572,7 +583,12 @@ export class ChatStore {
   // remove deletes a session from UNCLI (its CLI's transcript is kept).
   async remove(id: string, opts?: DeleteOptions) {
     await this.client.remove(id, opts)
-    if (this.currentId === id) this.currentId = null
+  }
+
+  // shownDeleted: the session shown is gone, deleted here or elsewhere.
+  protected shownDeleted(id: string) {
+    this.currentId = null
+    this.deleted?.(id)
   }
 
   upsertSession(v: SessionView) {

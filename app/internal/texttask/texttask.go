@@ -23,7 +23,8 @@ const session = "quick-tasks"
 
 const noTools = "Answer from the text you are given. You have no tools here: don't call any."
 
-const jsonOnly = "Reply with one JSON object and nothing else: no code fence, no explanation. It must match this JSON Schema:\n"
+// JSONOnly asks for an answer in JSON; its schema goes after it.
+const JSONOnly = "Reply with one JSON object and nothing else: no code fence, no explanation. It must match this JSON Schema:\n"
 
 // Result is a task's answer, and the models the CLI said it has.
 type Result struct {
@@ -64,7 +65,7 @@ func Run(ctx context.Context, rt core.Runtime, ad core.Adapter, bin, dir string,
 		return Result{Models: c.models}, err
 	}
 	if len(t.Schema) > 0 {
-		res.Structured = findJSON(res.Text, t.Schema)
+		res.Structured = FindJSON(res.Text, t.Schema)
 	}
 	return Result{TextResult: res, Models: c.models}, nil
 }
@@ -75,7 +76,7 @@ func instructions(t core.TextTask) string {
 		parts = append([]string{s}, parts...)
 	}
 	if len(t.Schema) > 0 {
-		parts = append(parts, jsonOnly+string(t.Schema))
+		parts = append(parts, JSONOnly+string(t.Schema))
 	}
 	return strings.Join(parts, "\n\n")
 }
@@ -237,10 +238,10 @@ func read[T any](ev core.Event) T {
 	return v
 }
 
-// findJSON is the last object in the answer with everything the schema
+// FindJSON is the last object in the answer with everything the schema
 // requires: a model asked for JSON alone may still fence it or introduce
 // it. nil when there's none.
-func findJSON(text string, schema json.RawMessage) json.RawMessage {
+func FindJSON(text string, schema json.RawMessage) json.RawMessage {
 	var want struct {
 		Required []string `json:"required"`
 	}

@@ -117,8 +117,11 @@ export declare class UncliChat extends HTMLElement {
   backend: Backend | null
   host: ChatHost | null
   session: string
+  // The CLI chats started here run on (the provider attribute, an id from the host's core.Providers()); '': the first.
+  // With no session shown, the setup steps are for this one.
+  provider: string
   // Starts a session and shows it; meta is the host's word on what it's for.
-  // provider picks the CLI (an id from the host's core.Providers()); left out, the first. One that
+  // provider picks the CLI (an id from the host's core.Providers()); left out, the element's provider, else the first. One that
   // can't run now (unknown, not installed, signed out) rejects with an Error whose message says why,
   // to show as it is ("can't start a session on Claude Code: Claude Code isn't signed in"); nothing is made.
   // title names it from the start; its first question doesn't rename it, and the user still can. Blank: named by its first question.
@@ -132,6 +135,8 @@ export declare class UncliChat extends HTMLElement {
 export declare class UncliSessionList extends HTMLElement {
   backend: Backend | null
   selected: string
+  // Only the sessions made for this (newSession's opts.meta); '': all (the meta attribute).
+  meta: string
 }
 
 export declare function defineUncliChat(name?: string): void
@@ -142,7 +147,7 @@ export declare function chatClient(backend: Backend): ChatClient
 export declare function mountedBackend(src: string): Backend
 export declare function setHostHeaders(headers: (() => Record<string, string> | null | undefined) | null): void
 
-// The events the elements send: detail { session } (uncli-new-session, uncli-runs-on, uncli-side-tab and
+// The events the elements send: detail { session } (uncli-new-session, uncli-set-up, uncli-runs-on, uncli-side-tab and
 // uncli-select add to it).
 export interface UncliEventMap {
   'uncli-ready': CustomEvent<{ session: string }>
@@ -150,7 +155,10 @@ export interface UncliEventMap {
   'uncli-idle': CustomEvent<{ session: string }>
   'uncli-needs-approval': CustomEvent<{ session: string }>
   'uncli-missing': CustomEvent<{ session: string }>
+  // The session shown was deleted, from its header, another page or the host's server.
   'uncli-deleted': CustomEvent<{ session: string }>
+  // The CLI the setup steps were for is installed and signed in: a chat can start on it.
+  'uncli-set-up': CustomEvent<{ session: string; provider: string }>
   'uncli-new-chat': CustomEvent<{ session: string }>
   'uncli-new-session': CustomEvent<{ session: string; previous: string }>
   'uncli-runs-on': CustomEvent<{ session: string; provider: string; model: string }>

@@ -85,6 +85,9 @@ type LaunchSpec struct {
 	ShareSkills     bool                // with Isolated: the user's own skills all the same
 	PromptCache     string              // how long the conversation stays cached: "" = provider default, "5m" or "1h"
 	MCPApps         bool                // with Capabilities.MCPApps: offer MCP servers that UNCLI shows their views (decision 0044)
+	Limits          []string            // the CLI's own tools it does without (LimitWeb and the others): leave them out where the CLI can, UNCLI refuses the rest as it asks
+	MaxCostUSD      float64             // with Capabilities.CostLimit: the CLI stops once it has spent this; 0 = no limit
+	Ephemeral       bool                // nothing to resume later: keep no conversation where the CLI can do without
 	Env             map[string]string   //
 }
 
@@ -220,6 +223,9 @@ type Capabilities struct {
 	// HostTools: a session's CLI gets the MCP servers UNCLI gives it
 	// (LaunchSpec.MCPConfig: a profile's, an embedding host's own).
 	HostTools bool `json:"hostTools"`
+	// CostLimit: the CLI can be told what it may spend
+	// (LaunchSpec.MaxCostUSD) and stops there, saying ErrCostLimit.
+	CostLimit bool `json:"costLimit"`
 }
 
 // Takes reports whether a turn can carry a file of this media type.
