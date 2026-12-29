@@ -12,6 +12,7 @@
   import UsageDashboard from './components/UsageDashboard.svelte'
   import Setup from '@goodegg/uncli-chat/components/Setup.svelte'
   import Sidebar from './components/Sidebar.svelte'
+  import TextMenu from './components/TextMenu.svelte'
   import Toasts from '@goodegg/uncli-chat/components/Toasts.svelte'
   import type { Backend } from '@goodegg/uncli-chat/lib/api'
   import { provideApp } from './lib/context'
@@ -109,6 +110,7 @@
 <PairRequestDialog />
 <ConfirmDialog />
 <Toasts />
+<TextMenu />
 
 <style>
   .shell {

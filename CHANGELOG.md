@@ -4,6 +4,10 @@ What changed in each release of UNCLI, newest first. The release workflow
 publishes a version's section as its release notes, so each heading is
 `## <version>` exactly as tagged, without the v.
 
+## Unreleased
+
+- **Right-click to cut, copy and paste.** Right-click selected text or a text box in the desktop app for a small menu. Before, nothing opened.
+
 ## 0.32.0-alpha
 
 Questions you can fold away, and one set of controls for apps that embed UNCLI.

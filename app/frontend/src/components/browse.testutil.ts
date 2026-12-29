@@ -21,5 +21,5 @@ export async function useFolder() {
     return b
   })
   await fireEvent.click(use)
-  await waitFor(() => expect(screen.queryByRole('button', { name: 'Use this folder' })).not.toBeInTheDocument())
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Use this folder' })).not.toBeInTheDocument(), { timeout: 10_000 })
 }

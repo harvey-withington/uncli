@@ -138,10 +138,18 @@ func TestHostSummariesOnTheSessionsCLI(t *testing.T) {
 	}
 }
 
-// hubConfig is a settings folder with every plugin in the hub, none enabled.
+// hubConfig is a settings folder with every plugin in the hub this UNCLI
+// ships, or those in the folder UNCLI_TEST_PLUGINS names (a clone of the
+// hub's plugins/, to check a change to one); none enabled.
 func hubConfig(t *testing.T) string {
 	t.Helper()
 	config := t.TempDir()
+	if from := os.Getenv("UNCLI_TEST_PLUGINS"); from != "" {
+		if err := os.CopyFS(filepath.Join(config, "providers"), os.DirFS(from)); err != nil {
+			t.Fatal(err)
+		}
+		return config
+	}
 	for _, e := range hub.NewClient(t.TempDir()).Current().Index.Plugins {
 		dir := filepath.Join(config, "providers", e.ID)
 		if err := os.MkdirAll(dir, 0o755); err != nil {

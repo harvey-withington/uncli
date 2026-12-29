@@ -4,6 +4,7 @@
   import { useChat } from '../lib/chatcontext'
   import { t } from '../lib/i18n.svelte'
   import { acceptFor, attachmentIcon, formatSize, fromRefs, mediaTypeOf, pendingKey, readImage, releasePreviews, shrinkPhoto, taken, toRefs, type Pending } from '../lib/attachments'
+  import { clipboardText } from '../lib/clipboard'
   import { collapsePastes, expandTokens, isLargePaste, keepTokensWhole, lineCount, MAX_PASTED_TEXT, pasteToken, questionLine, textBytes, toBase64 } from '../lib/pastedtext'
   import { ATTACH_EVENT, FILES_EVENT, INSERT_EVENT, quotePath } from '../lib/composerevents'
   import { loadDraft, saveDraft } from '../lib/keep'
@@ -248,13 +249,6 @@
   function insertPaste(el: HTMLTextAreaElement, paste: string) {
     pastes = [...pastes, paste]
     el.dispatchEvent(new CustomEvent(INSERT_EVENT, { detail: pasteToken(pastes.length, lineCount(paste)) }))
-  }
-  // The clipboard's text without a paste event (Ctrl+Alt+V): the app's own
-  // runtime, else the browser's (a remote client).
-  async function clipboardText(): Promise<string> {
-    const wails = (globalThis as { runtime?: { ClipboardGetText?: () => Promise<string> } }).runtime
-    if (wails?.ClipboardGetText) return wails.ClipboardGetText()
-    return navigator.clipboard.readText()
   }
   // A token is one block (lib/pastedtext keepTokensWhole): an edit that cuts
   // into one is put right as soon as it's made. The box before the edit is
