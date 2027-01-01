@@ -295,7 +295,7 @@ func (a *API) SessionAllowlist(sessionID string) ([]string, error) {
 	return a.svc.Sessions.SessionAllowlist(sessionID)
 }
 
-// WatchFiles lists the text files in a session's folder whose path contains
+// WatchFiles lists the files in a session's folder whose path contains
 // query, most recently changed first (the File tab's switcher).
 func (a *API) WatchFiles(sessionID, query string) ([]filewatch.Entry, error) {
 	return a.svc.WatchFiles(sessionID, query)

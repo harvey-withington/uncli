@@ -1375,7 +1375,7 @@ export interface Backend {
   openFile(sessionId: string, path: string, line: number): Promise<void> // editor at line (IDE-linked sessions) or default app (documents)
   openPath(sessionId: string, path: string, line: number): Promise<void> // a link in an answer: a file as openFile, a folder shown
   revealFile(path: string): Promise<void> // shows it in its folder
-  watchFiles(sessionId: string, query: string): Promise<WatchEntry[]> // its folder's text files matching query, newest first (50 at most)
+  watchFiles(sessionId: string, query: string): Promise<WatchEntry[]> // its folder's files matching query (build output only for a search), newest first (50 at most)
   watchRead(sessionId: string, path: string, since: number): Promise<WatchFile | null> // null: unchanged since modified (-1: it was missing)
   editors(): Promise<Editor[]>
   transcripts(): Promise<TranscriptEntry[]> // conversations the CLI saved, newest first

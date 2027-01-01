@@ -29,7 +29,7 @@ describe('File tab', () => {
     render(SessionPane, { props: { session: s.current! }, context: ctx(s) })
     await fireEvent.click(screen.getByRole('tab', { name: /File/ }))
     // No file yet: the switcher is the tab, the folder newest first.
-    await waitFor(() => expect(options()).toEqual(['TODO.md', 'parser.ts', 'PLAN.md', 'report.html', 'notes.md', 'ProcessError_20261023095109_95632424_Cube.GeneralLedger.Demo.LoadFromFile.log', 'build.log', 'TODO-later.md', 'pilot.fountain', 'cover.png', 'theme.wav', 'teaser.mp4']))
+    await waitFor(() => expect(options()).toEqual(['TODO.md', 'parser.ts', 'PLAN.md', 'report.html', 'notes.md', 'ProcessError_20261023095109_95632424_Cube.GeneralLedger.Demo.LoadFromFile.log', 'build.log', 'TODO-later.md', 'pilot.fountain', 'logo.bin', 'cover.png', 'theme.wav', 'teaser.mp4']))
 
     // Typing TODO puts the latest TODO file at the top.
     await fireEvent.input(screen.getByRole('combobox', { name: 'File name or path' }), { target: { value: 'todo' } })
@@ -58,6 +58,36 @@ describe('File tab', () => {
     files.writeWatched('s-code', 'TODO.md', '# Back\n')
     await waitFor(() => expect(within(side).getByRole('heading', { name: 'Back' })).toBeInTheDocument(), { timeout: 3000 })
   }, 20000)
+
+  it('finds what was built by a search, and offers a file it can’t show', async () => {
+    const { s } = await code()
+    render(SessionPane, { props: { session: s.current! }, context: ctx(s) })
+    await fireEvent.click(screen.getByRole('tab', { name: /File/ }))
+    await fireEvent.input(screen.getByRole('combobox', { name: 'File name or path' }), { target: { value: 'apk' } })
+    await waitFor(() => expect(options()).toEqual(['app-debug.apk']))
+    await fireEvent.keyDown(screen.getByRole('combobox', { name: 'File name or path' }), { key: 'Enter' })
+    const side = screen.getByRole('complementary')
+    const note = (await within(side).findByText(/can’t show here/)).parentElement!
+    const reveal = vi.spyOn(s.backend, 'revealFile').mockResolvedValue()
+    await fireEvent.click(within(note).getByRole('button', { name: 'Show in folder' }))
+    expect(reveal).toHaveBeenCalledWith(expect.stringMatching(/app-debug\.apk$/))
+  })
+
+  it('away from the PC, downloads a file it can’t show', async () => {
+    localStorage.clear()
+    const backend = { ...mockBackend(), kind: 'http' as const }
+    const link = vi.spyOn(backend, 'fileLink').mockResolvedValue('https://pc.example/l/file?p=x')
+    const openURL = vi.spyOn(backend, 'openURL').mockResolvedValue()
+    const s = new AppStore(backend)
+    await s.init()
+    await s.select('s-code')
+    s.watchFile('s-code', 'app/build/outputs/app-debug.apk')
+    render(SessionPane, { props: { session: s.current! }, context: ctx(s) })
+    const note = (await screen.findByText(/can’t show here/)).parentElement!
+    await fireEvent.click(within(note).getByRole('button', { name: 'Download' }))
+    await waitFor(() => expect(openURL).toHaveBeenCalledWith('https://pc.example/l/file?p=x&dl=1'))
+    expect(link).toHaveBeenCalledWith('s-code', 'app/build/outputs/app-debug.apk')
+  })
 
   it('stars a file, lists it first, and shows code as code', async () => {
     const { s } = await code()

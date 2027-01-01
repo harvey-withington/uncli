@@ -6,6 +6,7 @@ publishes a version's section as its release notes, so each heading is
 
 ## Unreleased
 
+- **Download any file from a session's folder.** The File tab finds files of every kind, not only those it can show, and a search also looks in build folders. So you can build an Android app on your PC, then find it on your phone (search "apk"), download it and install it.
 - **Right-click to cut, copy and paste.** Right-click selected text or a text box in the desktop app for a small menu. Before, nothing opened.
 - **Each PC's app has its own icon on your phone.** UNCLI installed from several PCs looked the same on the home screen. Now each has a colour and the PC's initial, and its notifications show them too. Choose the colour in Settings → Remote access. An app already on your phone may need removing and installing again to show it.
 - **Go straight to the prompt level you want.** An arrow beside "Prompt me" lists Always, When unsafe and Never. Clicking the button still moves to the next.

@@ -8,8 +8,8 @@
   import { choices } from '../lib/watched'
   import Icon from './Icon.svelte'
 
-  // The File tab's switcher: the session folder's text and media files, found by any
-  // part of their path. With nothing typed it lists starred files, then the
+  // The File tab's switcher: the session folder's files of any kind, found by any
+  // part of their path (build output only by a search). With nothing typed it lists starred files, then the
   // ones shown lately, then the rest; with a search, the matches newest
   // first, so "todo" puts the latest TODO file at the top. ↑/↓ choose,
   // Enter shows, Escape closes; the input keeps focus (aria-activedescendant).
