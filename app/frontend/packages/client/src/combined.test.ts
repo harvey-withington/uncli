@@ -53,6 +53,20 @@ describe('combinedBackend', () => {
     expect(ids.some(id => id.startsWith(STUDIO))).toBe(false)
   })
 
+  it('tells a server when its session is no longer looked at', async () => {
+    const { b, inner } = rig()
+    const focus = vi.fn(async (_id: string) => {})
+    inner[WORKSHOP] = { ...mockBackend({ server: WORKSHOP }), focus }
+    await b.focus(`${WORKSHOP}~r-build`)
+    expect(focus.mock.calls).toEqual([['r-build']])
+    await b.focus('') // the window lost focus
+    expect(focus).toHaveBeenLastCalledWith('')
+    await b.focus(`${WORKSHOP}~r-build`)
+    await b.focus('s-code') // a session of this PC's instead
+    expect(focus).toHaveBeenLastCalledWith('')
+    expect(focus).toHaveBeenCalledTimes(4)
+  })
+
   it('sends a session’s calls to its server', async () => {
     const { b } = rig()
     await b.bootstrap()

@@ -28,6 +28,7 @@ export function combinedBackend(local: Backend): Backend {
   let shown = new Set<string>()
   const retried = new Set<string>()
   let resync: (() => void) | undefined
+  let lookedAt = LOCAL // the server whose session was last looked at
   const fetchAgainFor = (keys: string[]) => {
     const fresh = keys.filter(k => !shown.has(k) && !retried.has(k))
     if (!fresh.length) return
@@ -52,10 +53,17 @@ export function combinedBackend(local: Backend): Backend {
 
   const combined: Partial<Backend> = {
     // This PC's notifications follow what's on screen, a server's session
-    // too (app.PeerNotes); the server marks its session read.
+    // too (app.PeerNotes); the server marks its session read, and is told
+    // when it's no longer looked at, or it would go on counting as read.
     async focus(id: string) {
-      if (parseRef(id).server === LOCAL) return local.focus(id)
-      await Promise.all([local.focus(id), route(id).focus(id)])
+      const { server } = parseRef(id)
+      const was = lookedAt
+      lookedAt = server
+      const told = [local.focus(id)]
+      if (server !== LOCAL) told.push(route(id).focus(id))
+      // One that's offline has forgotten by itself.
+      if (was !== LOCAL && was !== server) told.push(local.peer(was).focus('').catch(() => {}))
+      await Promise.all(told)
     },
     async bootstrap(): Promise<Bootstrap> {
       servers = await local.remoteServers()

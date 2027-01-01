@@ -51,6 +51,7 @@ export class ChatStore {
   readonly shell: Shell
   ready = $state(false)
   currentId = $state<string | null>(null)
+  looking = true // whether the user has the session shown in front of them (the window says: AppStore.look)
   outline = $state<OutlineLayout>({ open: true, width: 0 }) // the "On this page" panel
   // The side panel's tab ("On this page", "Artifacts" or "File"; its open
   // state and width are outline's).
@@ -254,7 +255,7 @@ export class ChatStore {
     await this.loadPages(id)
     if (this.panelShown) void this.refreshArtifacts(id)
     void this.loadCommands(id)
-    await this.backend.focus(id)
+    await this.backend.focus(this.looking ? id : '')
   }
 
   // loadPages fetches a session's pages if it hasn't them yet; a failure
