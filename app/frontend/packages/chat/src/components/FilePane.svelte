@@ -3,7 +3,7 @@
   import type { WatchFile } from '../lib/api'
   import { useChat } from '../lib/chatcontext'
   import { canOpenDefault, editorLabel, MEDIA_ICON, mediaKind, splitPath } from '../lib/files'
-  import { relativeTime } from '../lib/format'
+  import { bytes, relativeTime } from '../lib/format'
   import { t } from '../lib/i18n.svelte'
   import { openFile, saveFile } from '../lib/awayfiles'
   import { atServer } from '../lib/remoteonly'
@@ -26,7 +26,8 @@
   // once a second while it shows, so it follows the agent's edits (a TODO
   // list, a plan, a log). Markdown is rendered, a Fountain screenplay is
   // laid out as one; other text shows as code. Pictures, sound and video
-  // are streamed from a link, however big (MediaView).
+  // are streamed from a link, however big (MediaView). One it can't show
+  // is downloaded, or shown in its folder on its own PC.
   // Where the viewer is in each file holds through updates and restarts,
   // and a view at the end stays at the end (a growing log; see
   // lib/scrollmemory.ts). A file that goes missing or empty for a moment
@@ -143,6 +144,9 @@
     return dir.replace(/[\\/]+$/, '') + sep + current.split('/').join(sep)
   }
 
+  const reveal = () => run(chat.backend.revealFile(abs()))
+  const save = () => run(saveFile(chat, sessionId, current))
+
   async function run(p: Promise<void>) {
     try {
       await p
@@ -151,6 +155,17 @@
     }
   }
 </script>
+
+{#snippet notShown(why: 'watch.binary' | 'watch.tooBig', size: number)}
+  <div class="note">
+    <p>{t(why, { path: current, size: bytes(size) })}</p>
+    {#if here}
+      <button class="btn small" onclick={reveal}><Icon name="folder-search" size={14} />{t('files.reveal')}</button>
+    {:else}
+      <button class="btn small primary" onclick={save}><Icon name="download" size={14} />{t('files.download')}</button>
+    {/if}
+  </div>
+{/snippet}
 
 <div class="pane">
   {#if current}
@@ -179,9 +194,9 @@
       {/if}
       {#if !file?.missing}
         {#if here}
-          <button class="btn ghost small icon" onclick={() => run(chat.backend.revealFile(abs()))} aria-label={t('files.reveal')} title={t('files.reveal')}><Icon name="folder-search" size={14} /></button>
+          <button class="btn ghost small icon" onclick={reveal} aria-label={t('files.reveal')} title={t('files.reveal')}><Icon name="folder-search" size={14} /></button>
         {:else}
-          <button class="btn ghost small icon" onclick={() => run(saveFile(chat, sessionId, current))} aria-label={t('files.download')} title={t('files.download')}><Icon name="download" size={14} /></button>
+          <button class="btn ghost small icon" onclick={save} aria-label={t('files.download')} title={t('files.download')}><Icon name="download" size={14} /></button>
         {/if}
       {/if}
       <span class="sep" aria-hidden="true"></span>
@@ -212,9 +227,9 @@
     {:else if file.media && media}
       <MediaView kind={media} name={parts.name} version={file.modified} link={() => chat.backend.fileLink(sessionId, current)} />
     {:else if file.binary}
-      <p class="note">{t('watch.binary', { path: current })}</p>
+      {@render notShown('watch.binary', file.size)}
     {:else if file.tooBig}
-      <p class="note">{t('watch.tooBig', { path: current })}</p>
+      {@render notShown('watch.tooBig', file.size)}
     {:else if asPage}
       <!-- svg gets no scripts at all; html's run inside the frame only. -->
       <iframe class="page" title={parts.name} sandbox={kind === 'svg' ? '' : 'allow-scripts'} srcdoc={pageDoc}></iframe>
@@ -348,6 +363,11 @@
     margin: var(--space-4);
     font-size: var(--text-sm);
     color: var(--text-muted);
+  }
+  .note p {
+    flex: 1 0 100%;
+    margin: 0;
+    overflow-wrap: anywhere;
   }
   .err {
     color: var(--danger);

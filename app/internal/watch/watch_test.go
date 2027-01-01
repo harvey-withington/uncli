@@ -3,6 +3,7 @@ package watch
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -21,7 +22,7 @@ func write(t *testing.T, root, rel, text string, age time.Duration) {
 }
 
 // A search finds paths containing it, most recently changed first; folders
-// nobody watches and files the tab can't show are left out.
+// nobody looks in are left out.
 func TestList(t *testing.T) {
 	root := t.TempDir()
 	write(t, root, "TODO.md", "old", 3*time.Hour)
@@ -30,7 +31,6 @@ func TestList(t *testing.T) {
 	write(t, root, "README.md", "readme", 2*time.Hour)
 	write(t, root, "node_modules/pkg/TODO.md", "skip", 0)
 	write(t, root, ".git/TODO", "skip", 0)
-	write(t, root, "todo.zip", "PK", 0)
 	write(t, root, "song.MP3", "ID3", 4*time.Hour)
 
 	got, err := List(root, "todo", 10)
@@ -56,6 +56,35 @@ func TestList(t *testing.T) {
 	all, _ := List(root, "", 2)
 	if len(all) != 2 || all[0].Path != "plan/todo.txt" {
 		t.Errorf("all = %+v", all)
+	}
+}
+
+// A file the tab can't show is listed, to download; build output only for a
+// search, after the rest, wherever it's nested.
+func TestListBuilt(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, "app.md", "x", 2*time.Hour)
+	write(t, root, "app.zip", "PK", time.Hour)
+	write(t, root, "android/app/build/outputs/app.apk", "PK", time.Minute)
+	write(t, root, "android/app/build/tmp/bin/app.dex", "x", 0)
+	write(t, root, "android/app/build/node_modules/app.js", "x", 0)
+	paths := func(query string) string {
+		t.Helper()
+		got, err := List(root, query, 10)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := []string{}
+		for _, e := range got {
+			out = append(out, e.Path)
+		}
+		return strings.Join(out, " ")
+	}
+	if got := paths(""); got != "app.zip app.md" {
+		t.Errorf("all = %s", got)
+	}
+	if got, want := paths("APP."), "app.zip app.md android/app/build/tmp/bin/app.dex android/app/build/outputs/app.apk"; got != want {
+		t.Errorf("search = %s, want %s", got, want)
 	}
 }
 

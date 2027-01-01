@@ -124,6 +124,7 @@ func TestFileLinks(t *testing.T) {
 	code := write(filepath.Join(dir, "src", "main.ts"), "let a = '<script>'")
 	write(filepath.Join(dir, "page.html"), "<h1>Hi</h1>")
 	write(filepath.Join(dir, "doc.pdf"), "%PDF-1.7")
+	write(filepath.Join(dir, "app", "build", "app.apk"), "PK\x03\x04")
 	listed := write(filepath.Join(outside, "listed.txt"), "0123456789")
 	secret := write(filepath.Join(outside, "secret.txt"), "no")
 
@@ -175,6 +176,11 @@ func TestFileLinks(t *testing.T) {
 	}
 	if resp, _ := get(link("doc.pdf")); resp.Header.Get("Content-Type") != "application/pdf" || resp.Header.Get("Content-Security-Policy") != "" {
 		t.Errorf("pdf = %v", resp.Header)
+	}
+	// An app for a phone is one the phone can install.
+	if resp, _ := get(link("app/build/app.apk") + "&dl=1"); resp.Header.Get("Content-Type") != "application/vnd.android.package-archive" ||
+		!strings.Contains(resp.Header.Get("Content-Disposition"), "app.apk") {
+		t.Errorf("apk = %v", resp.Header)
 	}
 	// One a page lists, outside the folder; and a part of it.
 	if resp, body := get(link(listed), "Range", "bytes=2-4"); resp.StatusCode != http.StatusPartialContent || body != "234" {

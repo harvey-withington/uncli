@@ -40,14 +40,17 @@ const MaxSize = 1 << 20
 // maxWalk stops a listing of a huge folder.
 const maxWalk = 50000
 
-// skipDirs are folders whose files nobody watches: version control,
-// dependencies, build output, caches.
+// skipDirs are folders whose files nobody looks for: version control,
+// dependencies, caches.
 var skipDirs = map[string]bool{
 	".git": true, ".hg": true, ".svn": true, "node_modules": true, "bower_components": true, "vendor": true,
-	"dist": true, "build": true, "out": true, "bin": true, "obj": true, "target": true, ".next": true, ".svelte-kit": true,
-	".venv": true, "venv": true, "__pycache__": true, ".mypy_cache": true, ".pytest_cache": true, ".cache": true,
-	"coverage": true, ".idea": true, ".vs": true, ".gradle": true,
+	".next": true, ".svelte-kit": true, ".venv": true, "venv": true, "__pycache__": true, ".mypy_cache": true,
+	".pytest_cache": true, ".cache": true, "coverage": true, ".idea": true, ".vs": true, ".gradle": true,
 }
+
+// buildDirs hold build output: mostly in the way, so only a search looks
+// in them.
+var buildDirs = map[string]bool{"dist": true, "build": true, "out": true, "bin": true, "obj": true, "target": true}
 
 // mediaExt are the pictures, sound and video the panel shows (kept in step
 // with mediaKind in the frontend's lib/files.ts).
@@ -59,47 +62,72 @@ var mediaExt = map[string]bool{
 
 func isMedia(name string) bool { return mediaExt[strings.ToLower(filepath.Ext(name))] }
 
-// binaryExt are kinds of file the panel can't show.
-var binaryExt = map[string]bool{
-	".tif": true, ".tiff": true, ".heic": true,
-	".pdf": true, ".zip": true, ".gz": true, ".tgz": true, ".tar": true, ".7z": true, ".rar": true, ".xz": true, ".bz2": true,
-	".exe": true, ".dll": true, ".so": true, ".dylib": true, ".bin": true, ".o": true, ".a": true, ".lib": true, ".obj": true,
-	".class": true, ".jar": true, ".pyc": true, ".wasm": true, ".woff": true, ".woff2": true, ".ttf": true, ".otf": true, ".eot": true,
-	".avi": true, ".mkv": true, ".wmv": true, ".wma": true, ".aiff": true,
-	".db": true, ".sqlite": true, ".db-wal": true, ".db-shm": true, ".psd": true, ".blend": true,
-}
-
-// List finds the folder's text and media files whose path contains query (any case;
-// all of them when it's empty), most recently changed first, at most limit.
+// List finds the folder's files whose path contains query (any case; all of
+// them when it's empty), most recently changed first, at most limit. Files
+// of every kind are listed: one the panel can't show can still be
+// downloaded. A search also looks in build output, after everything else,
+// for what was built (an installer, an app for a phone).
 func List(root, query string, limit int) ([]Entry, error) {
 	q := strings.ToLower(strings.TrimSpace(filepath.ToSlash(query)))
+	w := walk{root: root, query: q, left: maxWalk}
+	out, err := w.files(root)
+	if q != "" {
+		w.left = maxWalk // its own allowance
+		built := []Entry{}
+		for i := 0; i < len(w.built); i++ { // grows as build folders are found within them
+			more, _ := w.files(w.built[i]) // an unreadable one is skipped
+			built = append(built, more...)
+		}
+		newestFirst(built)
+		out = append(out, built...)
+	}
+	if limit > 0 && len(out) > limit {
+		out = out[:limit]
+	}
+	return out, err
+}
+
+// walk is one listing of a folder.
+type walk struct {
+	root, query string
+	left        int      // files and folders still to look at
+	built       []string // build output folders passed by
+}
+
+// files lists the files under dir that match, newest first.
+func (w *walk) files(dir string) ([]Entry, error) {
 	out := []Entry{}
-	seen := 0
-	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
-			if p == root {
+			if p == dir {
 				return err
 			}
 			return nil // an unreadable folder is skipped
 		}
-		if seen++; seen > maxWalk {
+		if w.left--; w.left < 0 {
 			return fs.SkipAll
 		}
 		if d.IsDir() {
-			if p != root && skipDirs[d.Name()] {
+			switch {
+			case p == dir:
+				return nil
+			case skipDirs[d.Name()]:
+				return fs.SkipDir
+			case buildDirs[d.Name()]:
+				w.built = append(w.built, p)
 				return fs.SkipDir
 			}
 			return nil
 		}
-		if !d.Type().IsRegular() || binaryExt[strings.ToLower(filepath.Ext(d.Name()))] {
+		if !d.Type().IsRegular() {
 			return nil
 		}
-		rel, err := filepath.Rel(root, p)
+		rel, err := filepath.Rel(w.root, p)
 		if err != nil {
 			return nil
 		}
 		rel = filepath.ToSlash(rel)
-		if q != "" && !strings.Contains(strings.ToLower(rel), q) {
+		if w.query != "" && !strings.Contains(strings.ToLower(rel), w.query) {
 			return nil
 		}
 		info, err := d.Info()
@@ -109,16 +137,17 @@ func List(root, query string, limit int) ([]Entry, error) {
 		out = append(out, Entry{Path: rel, Size: info.Size(), Modified: info.ModTime().UnixMilli()})
 		return nil
 	})
-	sort.SliceStable(out, func(i, j int) bool {
-		if out[i].Modified != out[j].Modified {
-			return out[i].Modified > out[j].Modified
-		}
-		return out[i].Path < out[j].Path
-	})
-	if limit > 0 && len(out) > limit {
-		out = out[:limit]
-	}
+	newestFirst(out)
 	return out, err
+}
+
+func newestFirst(es []Entry) {
+	sort.SliceStable(es, func(i, j int) bool {
+		if es[i].Modified != es[j].Modified {
+			return es[i].Modified > es[j].Modified
+		}
+		return es[i].Path < es[j].Path
+	})
 }
 
 // ErrOutside is a path that leads out of the folder.

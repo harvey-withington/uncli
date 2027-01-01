@@ -173,6 +173,8 @@ apply changes.
 - **Watch a file** (text, or a picture, sound or video) from the session folder on the side panel's File tab (F):
   a TODO list, a plan or a log, rendered and updated as it changes. Type part
   of a name to find one, latest changed first; star the ones you come back to.
+  Any other file is found there too, build output included, to download to
+  your phone or show in its folder.
   Mermaid blocks in a Markdown file (and in a Markdown artifact) are drawn
   as diagrams, with Code to see their source.
 - A **desktop notification** says when a session you aren't looking at

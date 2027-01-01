@@ -44,6 +44,7 @@ function seed(now: number): Record<string, { text: string; modified: number }> {
     'assets/cover.png': { text: '', modified: now - 6 * 24 * 60 * MIN },
     'assets/theme.wav': { text: '', modified: now - 7 * 24 * 60 * MIN },
     'assets/teaser.mp4': { text: '', modified: now - 8 * 24 * 60 * MIN },
+    'app/build/outputs/app-debug.apk': { text: 'PK\0', modified: now - 5 * MIN },
     'logo.bin': { text: '\0', modified: now - 5 * 24 * 60 * MIN },
   }
 }
@@ -59,7 +60,7 @@ export function mockWatch() {
     async watchFiles(sid: string, query: string): Promise<WatchEntry[]> {
       const q = query.trim().toLowerCase()
       return Object.entries(folder(sid))
-        .filter(([p]) => !p.endsWith('.bin') && p.toLowerCase().includes(q))
+        .filter(([p]) => (q || !p.includes('/build/')) && p.toLowerCase().includes(q))
         .map(([path, f]) => ({ path, size: f.text.length, modified: f.modified }))
         .sort((a, b) => b.modified - a.modified || a.path.localeCompare(b.path))
         .slice(0, 50)
