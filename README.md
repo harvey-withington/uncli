@@ -156,7 +156,8 @@ apply changes.
   shows your subscription usage.
 - **Prompt me** (Always, When unsafe or Never) decides when the agent stops
   to ask before using a tool. A card shows what it wants to do, and "This is
-  safe" teaches UNCLI for next time. The shield opens the safe list.
+  safe" teaches UNCLI for next time. Switching to Never leaves what's already
+  waiting to you, unless you set otherwise. The shield opens the safe list.
 - Each page lists the **files the agent changed**. In Code sessions, Open takes
   you to the line in your editor (Settings → Editor). **Walk through** plays
   the changes as a slide show, one changed place a slide, coloured, numbered

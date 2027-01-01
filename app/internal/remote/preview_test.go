@@ -32,7 +32,7 @@ func TestPWANamedForMachine(t *testing.T) {
 			t.Errorf("machineName(%q) = %q, want %q", host, got, want)
 		}
 	}
-	named, err := namedManifest([]byte(`{"name":"UNCLI","short_name":"UNCLI","scope":"/m/"}`), "deviant")
+	named, err := namedManifest([]byte(`{"name":"UNCLI","short_name":"UNCLI","scope":"/m/"}`), "deviant", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -44,7 +44,7 @@ func TestPWANamedForMachine(t *testing.T) {
 		t.Errorf("named manifest = %v", m)
 	}
 	plain := []byte(`{"name":"UNCLI"}`)
-	if same, _ := namedManifest(plain, ""); string(same) != string(plain) {
+	if same, _ := namedManifest(plain, "", ""); string(same) != string(plain) {
 		t.Errorf("unnamed manifest changed: %s", same)
 	}
 }

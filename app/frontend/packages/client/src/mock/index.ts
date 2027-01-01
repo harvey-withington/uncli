@@ -466,7 +466,7 @@ export function mockBackend(opts: { cli?: Partial<CLIStatus>; signInFailed?: boo
       if (a.marked) return true // waits for Allow once or Deny
       const ask = MOCK_ASKS.find(x => x.tool === a.tool)
       if (!ask) return true
-      const v = judgeAsk(s, ask)
+      const v = judgeAsk(a.heldAt ? { ...s, mode: a.heldAt } : s, ask)
       if (v.action === 'ask' || v.action === 'judge') {
         a.why = v.why
         return true
@@ -711,9 +711,11 @@ export function mockBackend(opts: { cli?: Partial<CLIStatus>; signInFailed?: boo
             changed(s)
             await new Promise(r => setTimeout(r, 600))
             judged.add(ask.tool)
+            const heldAt = s.approvals?.find(a => a.requestId === requestId)?.heldAt
             s.approvals = (s.approvals ?? []).filter(a => a.requestId !== requestId)
-            v = judgeAsk(s, ask)
+            v = judgeAsk(heldAt ? { ...s, mode: heldAt } : s, ask)
             approval.why = v.why
+            approval.heldAt = heldAt
           }
           if (v.action === 'allow') outcome = 'allow'
           else if (v.action === 'deny') outcome = 'deny'
@@ -1006,6 +1008,10 @@ export function mockBackend(opts: { cli?: Partial<CLIStatus>; signInFailed?: boo
     },
     async setMode(sid, mode) {
       const s = find(sid)
+      const was = s.mode || 'unsafe'
+      const hold = mode === 'never' && !prefs.neverAllowsWaiting
+      // Never leaves what's waiting to the user, as the real backend does.
+      if (!hold || was !== 'never') for (const a of s.approvals ?? []) a.heldAt = hold && !a.ask ? was : undefined
       s.mode = mode
       rejudge(s)
       return wire(s)

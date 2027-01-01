@@ -72,6 +72,15 @@
         <option value={m}>{t(`settings.unknown.${m}`)}</option>
       {/each}
     </select>
+    <label class="check">
+      <input
+        type="checkbox"
+        checked={!!prefs.neverAllowsWaiting}
+        aria-describedby="settings-never-hint"
+        onchange={e => savePrefs({ ...prefs, neverAllowsWaiting: e.currentTarget.checked })}
+      />{t('settings.neverAllowsWaiting')}
+    </label>
+    <p class="muted" id="settings-never-hint">{t('settings.neverAllowsWaitingHint')}</p>
   {/if}
 </SettingsSection>
 
@@ -117,6 +126,13 @@
     border-color: var(--accent);
     background: var(--accent-soft);
     color: var(--accent);
+  }
+  .check {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin: var(--space-4) 0 var(--space-1);
+    font-size: var(--text-sm);
   }
   .wide {
     width: 100%;

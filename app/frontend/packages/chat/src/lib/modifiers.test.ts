@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Modifier } from './api'
 import { arrange, choicesOf, chosenIn } from './modifiers'
+import { step } from '../components/CycleButton.svelte'
 
 const m = (id: string, extra: Partial<Modifier> = {}): Modifier => ({ id, label: id, icon: 'x', scope: 'turn', ...extra })
 
@@ -19,8 +20,7 @@ describe('toolbar modifiers', () => {
 })
 
 describe('cycling', () => {
-  it('moves on and back, wrapping round; an unknown value counts as the first', async () => {
-    const { step } = await import('../components/CycleButton.svelte')
+  it('moves on and back, wrapping round; an unknown value counts as the first', () => {
     const cs = [{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }, { id: 'c', label: 'C' }]
     expect(step(cs, 'a', 1)?.id).toBe('b')
     expect(step(cs, 'c', 1)?.id).toBe('a')

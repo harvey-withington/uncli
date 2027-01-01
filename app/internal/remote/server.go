@@ -173,7 +173,7 @@ func (s *Server) routes() *http.ServeMux {
 		mux.HandleFunc("POST /pair/claim", s.servePairClaim)
 	}
 	if s.pwa != nil {
-		mux.Handle("GET /m/", servePWA(s.pwa))
+		mux.Handle("GET /m/", servePWA(s.pwa, func() string { return s.svc.Preferences().IconColour }))
 		mux.Handle("GET /{$}", http.RedirectHandler("/m/", http.StatusFound))
 	}
 	return mux

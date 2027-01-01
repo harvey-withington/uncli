@@ -77,7 +77,7 @@
     <PluginHub />
   {:else if tab === 'remote'}
     {@render device?.()}
-    <RemoteSection />
+    <RemoteSection {savePrefs} />
     <PeersSection />
   {:else if tab === 'containers'}
     <ContainersSection />

@@ -5,6 +5,7 @@ import (
 	"io/fs"
 	"net"
 	"net/http"
+	"net/url"
 	"path"
 	"strings"
 )
@@ -21,8 +22,10 @@ const pwaCSP = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-
 	"img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-src 'self' blob: data:; " +
 	"worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 
-func servePWA(files fs.FS) http.Handler {
+// chosen is the icon's colour in Settings, "" for the PC's own.
+func servePWA(files fs.FS, chosen func() string) http.Handler {
 	fileServer := http.StripPrefix("/m/", http.FileServerFS(files))
+	var icons iconCache
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
 		name := strings.TrimPrefix(r.URL.Path, "/m/")
@@ -42,8 +45,17 @@ func servePWA(files fs.FS) http.Handler {
 			h.Set("Cache-Control", "no-cache")
 			h.Set("Content-Type", "application/manifest+json")
 			if data, err := fs.ReadFile(files, name); err == nil {
-				if named, err := namedManifest(data, machineName(r.Host)); err == nil {
+				if named, err := namedManifest(data, machineName(r.Host), chosen()); err == nil {
 					_, _ = w.Write(named)
+					return
+				}
+			}
+		case strings.HasPrefix(name, "icon-") && path.Ext(name) == ".png":
+			h.Set("Cache-Control", "no-cache")
+			if machine := machineName(r.Host); machine != "" {
+				if data, err := icons.get(files, name, machine, colourFor(machine, chosen())); err == nil {
+					h.Set("Content-Type", "image/png")
+					_, _ = w.Write(data)
 					return
 				}
 			}
@@ -57,7 +69,8 @@ func servePWA(files fs.FS) http.Handler {
 // The app installed from each PC is named for it, so a phone paired with
 // two tells them apart on its home screen, and it reads as UNCLI's beside
 // other apps installed from the same PC (BRUV's, say): "UNCLI - deviant",
-// labelled "UNCLI deviant" under the icon, as BRUV labels its own.
+// labelled "UNCLI deviant" under the icon, as BRUV labels its own. Its icon
+// says which too (icons.go).
 
 // machineName is the PC's name from the host a request was sent to: the
 // first label of a DNS name (deviant.tail1234.ts.net → deviant), or empty
@@ -74,9 +87,9 @@ func machineName(host string) string {
 	return label
 }
 
-// namedManifest is the app's manifest named for machine; unchanged when
-// there's no name.
-func namedManifest(data []byte, machine string) ([]byte, error) {
+// namedManifest is the app's manifest named for machine, with its icons in
+// the colour chosen or its own; unchanged when there's no name.
+func namedManifest(data []byte, machine, chosen string) ([]byte, error) {
 	if machine == "" {
 		return data, nil
 	}
@@ -90,5 +103,15 @@ func namedManifest(data []byte, machine string) ([]byte, error) {
 	}
 	m["name"] = base + " - " + machine
 	m["short_name"] = base + " " + machine
+	// Addresses of their own, so a phone with the app installed sees when
+	// they've changed.
+	icons, _ := m["icons"].([]any)
+	for _, i := range icons {
+		if icon, ok := i.(map[string]any); ok {
+			if src, ok := icon["src"].(string); ok {
+				icon["src"] = src + "?pc=" + url.QueryEscape(machine+"-"+colourFor(machine, chosen))
+			}
+		}
+	}
 	return json.Marshal(m)
 }

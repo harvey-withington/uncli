@@ -32,6 +32,16 @@ describe('Settings → Remote access', () => {
     expect(within(dialog).getByText('On this PC it’s also at http://127.0.0.1:9871.')).toBeInTheDocument()
   })
 
+  it('chooses the colour of the phone app\'s icon', async () => {
+    const backend = mockBackend()
+    const save = vi.spyOn(backend, 'setPreferences')
+    const dialog = await openRemote(backend)
+    const colour = await within(dialog).findByRole('combobox', { name: "This PC's icon on your phone" })
+    expect(colour).toHaveValue('')
+    await fireEvent.change(colour, { target: { value: 'purple' } })
+    await waitFor(() => expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ iconColour: 'purple' })))
+  })
+
   it('refuses a port that cannot be used', async () => {
     const dialog = await openRemote()
     const port = await within(dialog).findByRole('textbox', { name: 'Port' })

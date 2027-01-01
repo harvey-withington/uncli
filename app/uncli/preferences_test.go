@@ -28,7 +28,7 @@ func TestPreferencesFromTheHost(t *testing.T) {
 		QuickTasks:      ModelChoice{Provider: "antigravity", Model: "m"},
 		Decisions:       DecisionService{Endpoint: "http://127.0.0.1:9", Model: "kev", Version: "1", Key: "sk", LocalOnly: true, Threshold: 0.8},
 		UnknownCommands: CommandsAsked, PromptCache: CacheLong, AutoSummary: SummaryAlways,
-		SmartBookmark: SmartBookmark{On: true, Kinds: []string{"code"}}, NoMCPApps: true,
+		SmartBookmark: SmartBookmark{On: true, Kinds: []string{"code"}}, NoMCPApps: true, NeverAllowsWaiting: true,
 	}
 	c := start(t, Options{Preferences: all})
 	if got := c.Preferences(); !reflect.DeepEqual(got, all) {

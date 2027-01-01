@@ -32,7 +32,9 @@
   const names = $derived(chat.namesFor(session.adapter))
   const view = $derived(describeApproval(approval))
   const notes = $derived(cardNotes(approval))
-  const always = $derived(modeOf(session) === 'always')
+  // Left waiting by a switch to Never: judged at the level it was asked at.
+  const always = $derived((approval.heldAt ?? modeOf(session)) === 'always')
+  const held = $derived((session.approvals ?? []).filter(a => a.heldAt && !a.judging))
   const learn = $derived(always ? [] : approval.learn)
   const fixed = $derived(always || learn.length > 0 ? undefined : fixedReason(approval))
   const marked = $derived(!!approval.marked)
@@ -51,6 +53,13 @@
     }
   }
   const answer = (decision: 'allow' | 'deny') => act(() => chat.backend.answerApproval(session.id, approval.requestId, decision))
+  // Everything Never left waiting; one answered meanwhile is passed over.
+  const allowHeld = () =>
+    act(async () => {
+      for (const { requestId } of held) {
+        if (session.approvals?.some(a => a.requestId === requestId)) await chat.backend.answerApproval(session.id, requestId, 'allow')
+      }
+    })
   function toggleSafe() {
     if (!marked) chat.setScope(scope)
     void act(() => chat.backend.markSafe(session.id, approval.requestId, !marked, scope))
@@ -80,6 +89,9 @@
   </div>
   <div class="actions">
     <button class="btn primary small" onclick={() => answer('allow')} disabled={busy}>{t('approval.allowOnce')}</button>
+    {#if approval.heldAt && held.length > 1}
+      <button class="btn small" onclick={allowHeld} disabled={busy}>{t('approval.allowWaiting', { n: held.length })}</button>
+    {/if}
     {#if learn.length > 0}
       <span class="safe">
         <button class="btn small" class:on={marked} aria-pressed={marked} onclick={toggleSafe} disabled={busy}>
@@ -93,6 +105,7 @@
     {/if}
     <button class="btn small deny" onclick={() => answer('deny')} disabled={busy}>{t('approval.deny')}</button>
   </div>
+  {#if approval.heldAt}<p class="remember">{t('approval.held')}</p>{/if}
   {#if learn.length > 0}
     <p class="remember">
       {t(marked ? 'approval.markedSafe' : 'approval.willRemember')}

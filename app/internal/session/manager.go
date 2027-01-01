@@ -83,6 +83,9 @@ type Deps struct {
 	JudgeTools JudgeToolsFunc
 	Unknown    func() string
 	DeciderKey func() string
+	// NeverAllowsWaiting is whether switching to the level Never also allows
+	// what is already waiting for the user; nil: it waits for their answer.
+	NeverAllowsWaiting func() bool
 	// Online fails when the machine is clearly offline, so a turn stops
 	// at once instead of the CLI retrying and then blaming the sign-in;
 	// nil: no check.

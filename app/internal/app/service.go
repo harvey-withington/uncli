@@ -270,8 +270,9 @@ func NewWith(paths Paths, emit Emitter, opts Options) (*Service, error) {
 		Binary: s.binaryOf, Sink: sink, ScratchDir: paths.Scratch, Artifacts: s.artifactStore,
 		Judge: s.judgeCommand, JudgeTools: s.judgeTools, Unknown: func() string { return s.Preferences().UnknownCommands }, DeciderKey: s.deciderKey,
 		Online: netcheck.Online, PromptCache: func() string { return s.Preferences().PromptCacheTTL() },
-		MCPApps:       func() bool { return s.Preferences().MCPApps },
-		SmartBookmark: func() smartmark.Settings { return s.Preferences().SmartBookmark }, HostMCP: opts.HostMCP, HostTool: opts.HostTool, ToolLimits: opts.ToolLimits,
+		MCPApps:            func() bool { return s.Preferences().MCPApps },
+		NeverAllowsWaiting: func() bool { return s.Preferences().NeverAllowsWaiting },
+		SmartBookmark:      func() smartmark.Settings { return s.Preferences().SmartBookmark }, HostMCP: opts.HostMCP, HostTool: opts.HostTool, ToolLimits: opts.ToolLimits,
 		ListedModels: s.listedModels, ReportedModels: s.reportedModels, SignedOut: s.signedOut, FolderProblem: folderProblem,
 	})
 	if err != nil {

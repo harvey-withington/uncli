@@ -7,6 +7,9 @@ publishes a version's section as its release notes, so each heading is
 ## Unreleased
 
 - **Right-click to cut, copy and paste.** Right-click selected text or a text box in the desktop app for a small menu. Before, nothing opened.
+- **Each PC's app has its own icon on your phone.** UNCLI installed from several PCs looked the same on the home screen. Now each has a colour and the PC's initial, and its notifications show them too. Choose the colour in Settings → Remote access. An app already on your phone may need removing and installing again to show it.
+- **Go straight to the prompt level you want.** An arrow beside "Prompt me" lists Always, When unsafe and Never. Clicking the button still moves to the next.
+- **Switching to Never no longer allows what's already waiting.** You could allow a command just by clicking past Never on the way to Always. Now it stays until you answer it, and only the next ones run by themselves. To have it as it was, turn on "Switching to Never also allows what's waiting" in Settings → Safe and unsafe. Apps that embed UNCLI have `Preferences.NeverAllowsWaiting`.
 
 ## 0.32.0-alpha
 

@@ -51,8 +51,13 @@ type Approval struct {
 	MarkedScope string `json:"markedScope,omitempty"`
 	// Host is an embedding host's words for the card, in place of the tool's
 	// name and arguments, when the host asked (Deps.HostTool).
-	Host  *HostPrompt `json:"host,omitempty"`
-	prior []priorEntry
+	Host *HostPrompt `json:"host,omitempty"`
+	// HeldAt is the prompt level this was asked at, when only the switch to
+	// Never since would let it run: it goes on waiting, judged as it was
+	// (holdLocked). Empty otherwise.
+	HeldAt  string `json:"heldAt,omitempty"`
+	askedAs string // the level it goes on being judged at, under Never
+	prior   []priorEntry
 }
 
 // priorEntry is what the safe list held for a class before a card marked
@@ -328,7 +333,7 @@ func (s *Session) rejudgeLocked() {
 			still = append(still, a)
 			continue
 		}
-		v := s.verdictLocked(p, a.Action)
+		v := s.heldVerdictLocked(p, &a)
 		if !s.settleLocked(a.RequestID, a.ToolUseID, a.Action, a.Input, v) {
 			a.update(v)
 			if a.Judging {
@@ -342,6 +347,37 @@ func (s *Session) rejudgeLocked() {
 	if s.waitingForUserLocked() && s.page != nil {
 		s.state = NeedsApproval // a request the model was judging now needs the user
 	}
+}
+
+// holdLocked keeps what's waiting for the user waiting as the level becomes
+// Never, unless they chose otherwise (Deps.NeverAllowsWaiting): a click on
+// the way to another level mustn't run anything. Any other level judges it
+// afresh. Called before the level changes. Caller holds s.mu.
+func (s *Session) holdLocked(next string) {
+	was := modeOf(s.rec.Mode)
+	hold := next == ModeNever && (s.m.d.NeverAllowsWaiting == nil || !s.m.d.NeverAllowsWaiting())
+	if hold && was == ModeNever {
+		return // held already, at the level before
+	}
+	for i := range s.pending {
+		a := &s.pending[i]
+		a.askedAs, a.HeldAt = "", ""
+		if hold {
+			a.askedAs = was
+		}
+	}
+}
+
+// heldVerdictLocked is the verdict on a waiting request: at the level it
+// was asked at when Never alone would let it run (holdLocked).
+func (s *Session) heldVerdictLocked(p policy, a *Approval) verdict {
+	a.HeldAt = ""
+	v := s.verdictLocked(p, a.Action)
+	if a.askedAs == "" || v.action != actionRun || v.by != "never" {
+		return v
+	}
+	a.HeldAt, p.mode = a.askedAs, a.askedAs
+	return s.verdictLocked(p, a.Action)
 }
 
 // MarkSafe toggles "This is safe" on a waiting card. On, each part that
@@ -508,7 +544,8 @@ func (s *Session) SetUnattended(on bool) View {
 }
 
 // SetMode changes when the session prompts (modes.go). It applies to the
-// next tool use the CLI asks about, and to requests already waiting.
+// next tool use the CLI asks about, and to requests already waiting, but
+// for Never, which leaves those to the user (holdLocked).
 // "Always" also needs the CLI to ask about edits it would otherwise make
 // on its own, so the CLI's permission mode follows (cliModeLocked).
 func (s *Session) SetMode(mode string) (View, error) {
@@ -517,6 +554,7 @@ func (s *Session) SetMode(mode string) (View, error) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.holdLocked(mode)
 	s.rec.Mode = mode
 	if err := s.m.d.Store.UpdateSession(&s.rec); err != nil {
 		return View{}, err

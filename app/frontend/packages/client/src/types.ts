@@ -473,6 +473,7 @@ export interface Approval {
   judging?: boolean // the quick-task model is judging it: no card yet
   marked?: boolean // "This is safe" is on: its classes are on the safe list, and it waits for Allow once or Deny
   markedScope?: Scope
+  heldAt?: SessionMode // asked at this level, and left waiting by the switch to Never since
   askedAt: number
   // question: the model asks the user something (QuestionCard); plan: it
   // wants a plan approved (PlanCard). Absent for an ordinary tool use.
@@ -695,10 +696,15 @@ export interface SmartBookmark {
 // Which answers summarise themselves as they finish.
 export type AutoSummary = 'off' | 'long' | 'always'
 
+// The phone app's icon for this PC: one of the server's colours, or '' for
+// one picked from its name.
+export type IconColour = '' | 'blue' | 'red' | 'green' | 'purple' | 'orange' | 'teal' | 'pink' | 'slate'
+
 export interface Preferences {
   quickTaskModel: ModelRef // in a host's UNCLI, no provider: the session's own CLI; no model: its light one
   autoSummary: AutoSummary // which answers summarise themselves as they finish
   unknownCommands?: UnknownCommands // Ask mode and commands UNCLI doesn't recognise (default model)
+  neverAllowsWaiting?: boolean // switching to Never also allows what's already waiting (default off)
   decisionModel?: DecisionModel // answers "is this safe?"; the quick-task model unless set
   notifications?: NotifySetting // desktop notifications (default all)
   editor?: string // opens files in sessions that link to an IDE: a preset id, auto or custom
@@ -708,6 +714,7 @@ export interface Preferences {
   startWithWindows?: boolean // start at sign-in, minimised to the tray (Windows only)
   resumeCutOff?: boolean // carry on, at start, the turns UNCLI's last quit or crash cut off
   updateCheck?: 'auto' | 'off' // look for newer releases by itself (default auto)
+  iconColour?: IconColour // the phone app's icon for this PC (default '')
   smartBookmark?: SmartBookmark // bookmark finished pages of these kinds (off by default)
 }
 

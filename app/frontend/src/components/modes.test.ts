@@ -15,8 +15,8 @@ const card = () => screen.queryByRole('alertdialog')
 const level = (name: string) => screen.getByRole('button', { name: `Prompt me: ${name}` })
 
 describe('Prompt me', () => {
-  it('Never lets a waiting push run, and the next one runs without a card', async () => {
-    const backend = mockBackend()
+  it('with the setting on, Never lets a waiting push run, and the next one runs without a card', async () => {
+    const backend = mockBackend({ prefs: { neverAllowsWaiting: true } })
     const setMode = vi.spyOn(backend, 'setMode')
     render(App, { props: { backend } })
     await ask('push')
@@ -33,6 +33,44 @@ describe('Prompt me', () => {
     expect(await screen.findByText('Page 3', { selector: '.seq' }, { timeout: 3000 })).toBeInTheDocument()
     expect(card()).toBeNull()
   }, 15000)
+
+  it('clicking past Never leaves a waiting push to the user', async () => {
+    render(App, { props: { backend: mockBackend() } })
+    await ask('push')
+    await screen.findByRole('alertdialog', { name: 'Run a command' }, { timeout: 2000 })
+    await fireEvent.click(level('When unsafe'))
+    await waitFor(() => expect(level('Never')).toBeInTheDocument())
+    expect(card()).toHaveTextContent('This was already waiting')
+    expect(screen.queryByRole('button', { name: /^Allow all/ })).toBeNull() // only one: Allow once does it
+    await fireEvent.click(level('Never'))
+    await waitFor(() => expect(level('Always')).toBeInTheDocument())
+    expect(card()).not.toHaveTextContent('This was already waiting')
+    await fireEvent.click(level('Always'), { shiftKey: true })
+    await waitFor(() => expect(card()).toHaveTextContent('This was already waiting'))
+    await fireEvent.click(screen.getByRole('button', { name: 'Allow once' }))
+    await waitFor(() => expect(card()).toBeNull())
+    await ask('push again')
+    expect(await screen.findByText('Page 3', { selector: '.seq' }, { timeout: 4000 })).toBeInTheDocument()
+    expect(card()).toBeNull()
+  }, 15000)
+
+  it('the arrow lists the levels, and goes straight to one', async () => {
+    const backend = mockBackend()
+    const setMode = vi.spyOn(backend, 'setMode')
+    render(App, { props: { backend } })
+    const arrow = await screen.findByRole('button', { name: 'Choose when to be prompted' })
+    await fireEvent.click(arrow)
+    const menu = screen.getByRole('menu', { name: 'Prompt me' })
+    expect(within(menu).getAllByRole('menuitemradio')).toHaveLength(3)
+    const now = within(menu).getByRole('menuitemradio', { name: /When unsafe/ })
+    expect(now).toBeChecked()
+    await waitFor(() => expect(now).toHaveFocus())
+    await fireEvent.click(within(menu).getByRole('menuitemradio', { name: /^Always/ }))
+    await waitFor(() => expect(level('Always')).toBeInTheDocument())
+    expect(setMode.mock.calls).toEqual([['s-code', 'always']])
+    expect(screen.queryByRole('menu')).toBeNull()
+    expect(arrow).toHaveFocus()
+  })
 
   it('one button cycles through the levels, coloured by risk; Shift+click goes back', async () => {
     const backend = mockBackend()
@@ -152,6 +190,10 @@ describe('Prompting only when unsafe', () => {
     await openTab(await screen.findByRole('tab', { name: 'Approvals' }))
     const select = await screen.findByRole('combobox', { name: "When UNCLI can't tell" })
     expect(select).toHaveValue('model')
+    const never = screen.getByRole('checkbox', { name: "Switching to Never also allows what's waiting" })
+    expect(never).not.toBeChecked()
+    await fireEvent.click(never)
+    await waitFor(() => expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ neverAllowsWaiting: true })))
     await fireEvent.change(select, { target: { value: 'ask' } })
     await waitFor(() => expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ unknownCommands: 'ask' })))
   })

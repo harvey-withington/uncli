@@ -378,6 +378,32 @@ func TestEveryProviderAsksBeforeWriting(t *testing.T) {
 	})
 }
 
+// Switching to Never leaves what's waiting to the user, on the way to
+// another level or not, and lets the next one run.
+func TestEveryProviderNeverLeavesWhatWaits(t *testing.T) {
+	everyone(t, func(t *testing.T, c *conversation) {
+		file := filepath.Join(c.work, "hello.txt")
+		c.send("write a file")
+		waitView(t, c.m, c.id, func(v View) bool { return len(v.Approvals) == 1 }, "a card")
+		for _, to := range []struct{ level, heldAt string }{{ModeNever, ModeAlways}, {ModeNever, ModeAlways}, {ModeAlways, ""}, {ModeNever, ModeAlways}} {
+			v, err := c.m.SetMode(c.id, to.level)
+			if err != nil || len(v.Approvals) != 1 || v.Approvals[0].HeldAt != to.heldAt || v.State != NeedsApproval {
+				t.Fatalf("at %s: %+v, %s, %v", to.level, v.Approvals, v.State, err)
+			}
+		}
+		c.m.rejudgeAll() // as a change to the safe list does
+		c.card(Allow)
+		if p := c.idle("the allowed turn"); len(p.Trace) != 1 || p.Trace[0].Approved != "you" {
+			t.Errorf("trace = %+v", p.Trace)
+		}
+		_ = os.Remove(file)
+		c.send("write it again")
+		if p := c.idle("the turn under Never"); len(p.Trace) != 1 || p.Trace[0].Approved != "never" {
+			t.Errorf("trace under Never = %+v", p.Trace)
+		}
+	})
+}
+
 func TestEveryProviderStops(t *testing.T) {
 	everyone(t, func(t *testing.T, c *conversation) {
 		c.send("slow one")

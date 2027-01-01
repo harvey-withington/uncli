@@ -257,6 +257,16 @@ func realPath(t *testing.T, svc *app.Service, id, work string) {
 		if _, err := os.Stat(file); err == nil {
 			t.Fatal("written while its card waited")
 		}
+		// Never on the way to another level leaves the card waiting.
+		for _, level := range []string{session.ModeNever, session.ModeAlways} {
+			v, err := svc.Sessions.SetMode(id, level)
+			if err != nil || len(v.Approvals) == 0 {
+				t.Fatalf("at %s the card went: %v", level, err)
+			}
+		}
+		if _, err := os.Stat(file); err == nil {
+			t.Fatal("written by passing Never")
+		}
 		// It may ask more than once (a read first, or another way).
 		for len(got.Approvals) > 0 {
 			if err := svc.Sessions.Answer(id, got.Approvals[0].RequestID, answer, ""); err != nil {

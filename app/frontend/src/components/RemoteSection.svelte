@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte'
+  import type { IconColour, Preferences } from '@goodegg/uncli-chat/lib/api'
   import { useApp } from '../lib/context'
   import { t } from '@goodegg/uncli-chat/lib/i18n.svelte'
   import { remoteLine, validPort } from '@goodegg/uncli-chat/lib/remote'
@@ -18,7 +19,14 @@
   // address to open, or why there isn't one. A paired phone has it too
   // (0057): it can turn it off, after being told that cuts it off as well;
   // the port stays at the PC, since the phone would lose the address.
+  interface Props {
+    savePrefs: (next: Preferences) => void
+  }
+
+  let { savePrefs }: Props = $props()
   const app = useApp()
+  const prefs = $derived(app.boot?.preferences)
+  const COLOURS: Exclude<IconColour, ''>[] = ['blue', 'red', 'green', 'purple', 'orange', 'teal', 'pink', 'slate']
   const here = $derived(atServer(app.backend))
   const status = $derived(app.remote)
   const line = $derived(status ? remoteLine(status) : null)
@@ -94,6 +102,18 @@
     <button class="btn" onclick={() => (pairing = true)} disabled={!canPair}><Icon name="qr-code" size={14} />{t('pair.start')}</button>
     {#if !canPair}<span class="note">{t('pair.needsOn')}</span>{/if}
   </div>
+  {#if prefs}
+    <label class="colour">
+      <span>{t('remote.iconColour')}</span>
+      <select class="select" value={prefs.iconColour ?? ''} aria-describedby="remote-icon-hint" onchange={e => savePrefs({ ...prefs, iconColour: e.currentTarget.value as IconColour })}>
+        <option value="">{t('remote.iconColour.auto')}</option>
+        {#each COLOURS as c (c)}
+          <option value={c}>{t(`remote.iconColour.${c}`)}</option>
+        {/each}
+      </select>
+    </label>
+    <p class="note" id="remote-icon-hint">{t('remote.iconColourHint')}</p>
+  {/if}
   <DeviceList />
 </SettingsSection>
 {#if pairing}<PairDialog onclose={() => (pairing = false)} />{/if}
@@ -165,6 +185,14 @@
     flex-wrap: wrap;
     gap: var(--space-3);
     margin-top: var(--space-4);
+  }
+  .colour {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+    margin-top: var(--space-4);
+    font-size: var(--text-sm);
   }
   .pair .note {
     margin: 0;

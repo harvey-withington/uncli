@@ -36,6 +36,9 @@ type Preferences struct {
 	// recognise: model (the quick-task model judges it), inside (it runs if
 	// it stays in the session folder) or ask.
 	UnknownCommands string `json:"unknownCommands"`
+	// NeverAllowsWaiting: switching a session to the prompt level Never also
+	// allows what is already waiting for an answer. Off to start with.
+	NeverAllowsWaiting bool `json:"neverAllowsWaiting"`
 	// DecisionModel answers fixed-answer questions such as "is this safe?"
 	// (decide.go); the quick-task model unless set.
 	DecisionModel DecisionModel `json:"decisionModel"`
@@ -66,6 +69,9 @@ type Preferences struct {
 	// SmartBookmark bookmarks finished pages of the kinds ticked
 	// (internal/smartmark): off to start with.
 	SmartBookmark smartmark.Settings `json:"smartBookmark"`
+	// IconColour is the phone app's icon for this PC, one of IconColours, or
+	// "" for one picked from the PC's name.
+	IconColour string `json:"iconColour"`
 }
 
 // Conversation cache lifetimes. Auto leaves it to the CLI: Claude Code
@@ -151,6 +157,9 @@ func (s *Service) Preferences() Preferences {
 		p.PromptCache = CacheAuto
 	}
 	p.SmartBookmark.Kinds = smartmark.Clean(p.SmartBookmark.Kinds)
+	if !validIconColour(p.IconColour) {
+		p.IconColour = ""
+	}
 	return p
 }
 
@@ -212,6 +221,9 @@ func (s *Service) SetPreferences(p Preferences) (Preferences, error) {
 		}
 	}
 	p.SmartBookmark.Kinds = smartmark.Clean(p.SmartBookmark.Kinds)
+	if !validIconColour(p.IconColour) {
+		return s.Preferences(), fmt.Errorf("unknown icon colour %q", p.IconColour)
+	}
 	if p.UpdateCheck == "" {
 		p.UpdateCheck = UpdateAuto
 	}

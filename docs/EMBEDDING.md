@@ -398,6 +398,7 @@ err = core.SetPreferences(p)
 | `QuickTasks` | The CLI and model for small jobs around a chat: summaries, and saying whether a command is safe | The light model of the session's own CLI, or that CLI's default if it has none |
 | `Decisions` | A decision service of its own (SystemOne's API) that says whether a command is safe, with its key | The quick-task model says |
 | `UnknownCommands` | What happens to a command UNCLI doesn't recognise: `CommandsJudged`, `CommandsInside` (runs if it stays in the session's folder) or `CommandsAsked` | `CommandsJudged` |
+| `NeverAllowsWaiting` | Switching a chat to the prompt level Never also allows what's already waiting for an answer | It goes on waiting; only the next ones run |
 | `PromptCache` | How long a conversation stays cached: `CacheAuto`, `CacheShort` or `CacheLong` | `CacheAuto`: the CLI decides |
 | `AutoSummary` | Which answers summarise themselves: `SummaryOff`, `SummaryLong` or `SummaryAlways` | `SummaryOff` |
 | `SmartBookmark` | Whether answers worth keeping bookmark themselves, and which `BookmarkKinds()` | Off |

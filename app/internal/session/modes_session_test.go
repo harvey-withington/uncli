@@ -73,7 +73,8 @@ func TestPromptLevels(t *testing.T) {
 		t.Errorf("UNCLI applies the session type's list itself, and keeps its mode: %s", args)
 	}
 
-	// Run without prompting answers the waiting card and what follows.
+	// With the setting on, Never answers the waiting card, and what follows.
+	h.m.d.NeverAllowsWaiting = func() bool { return true }
 	view, err := h.m.SetMode(v.ID, ModeNever)
 	if err != nil || view.Mode != ModeNever || len(view.Approvals) != 0 {
 		t.Fatalf("view = %+v, %v", view, err)

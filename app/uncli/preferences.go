@@ -24,6 +24,10 @@ type Preferences struct {
 	// what isn't known to be safe, to a command UNCLI doesn't recognise:
 	// CommandsJudged (the default), CommandsInside or CommandsAsked.
 	UnknownCommands string `json:"unknownCommands"`
+	// NeverAllowsWaiting makes switching a chat to the prompt level Never also
+	// allow what is already waiting for an answer. Otherwise that goes on
+	// waiting.
+	NeverAllowsWaiting bool `json:"neverAllowsWaiting"`
 	// PromptCache is how long a conversation stays cached after its last
 	// message, on CLIs that let it be chosen: CacheAuto (the default: the CLI
 	// decides), CacheShort or CacheLong.
@@ -110,14 +114,14 @@ func (p Preferences) toApp(was app.Preferences) app.Preferences {
 	if p.SmartBookmark.Kinds == nil {
 		was.SmartBookmark.Kinds = slices.Clone(smartmark.DefaultKinds)
 	}
-	was.MCPApps = !p.NoMCPApps
+	was.MCPApps, was.NeverAllowsWaiting = !p.NoMCPApps, p.NeverAllowsWaiting
 	return was
 }
 
 func fromApp(a app.Preferences, key string) Preferences {
 	p := Preferences{QuickTasks: ModelChoice{Provider: a.QuickTaskModel.Provider, Model: a.QuickTaskModel.Model},
 		UnknownCommands: a.UnknownCommands, PromptCache: a.PromptCache, AutoSummary: a.AutoSummary,
-		SmartBookmark: SmartBookmark{On: a.SmartBookmark.On, Kinds: slices.Clone(a.SmartBookmark.Kinds)}, NoMCPApps: !a.MCPApps}
+		SmartBookmark: SmartBookmark{On: a.SmartBookmark.On, Kinds: slices.Clone(a.SmartBookmark.Kinds)}, NoMCPApps: !a.MCPApps, NeverAllowsWaiting: a.NeverAllowsWaiting}
 	if d := a.DecisionModel; d.Provider == app.DeciderSystemOne {
 		p.Decisions = DecisionService{Endpoint: d.Endpoint, Model: d.Model, Version: d.Version, Key: key, LocalOnly: d.LocalOnly, Threshold: d.Threshold}
 	}
