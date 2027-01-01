@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"sync"
 	"time"
 
 	_ "modernc.org/sqlite"
@@ -142,6 +143,9 @@ func migrate(db *sql.DB) error {
 
 type Store struct {
 	db *sql.DB
+	// indexMu: one page is put in the search index at a time, from reading
+	// it to writing it, or an older text could land after a newer one.
+	indexMu sync.Mutex
 	// EventCap is the most raw events kept per session; oldest pages go first.
 	EventCap int
 }
@@ -286,6 +290,8 @@ func (s *Store) UpdateSession(x *Session) error {
 		x.Title, x.Workdir, nullStr(x.ProviderSID), nullStr(x.CLIVersion), x.Model, jsonList(x.Modifiers),
 		x.SortOrder, x.Archived, nullStr(x.Mode), sharesCol(x.ShareChoice), x.UpdatedAt, x.ID)
 	if err == nil && old.String != x.Title {
+		s.indexMu.Lock()
+		defer s.indexMu.Unlock()
 		err = retitleSession(s.db, x.ID, x.Title)
 	}
 	return err
@@ -345,6 +351,8 @@ func (s *Store) ListSessions() ([]Session, error) {
 
 // DeleteSession removes a session with its pages and events.
 func (s *Store) DeleteSession(id string) error {
+	s.indexMu.Lock()
+	defer s.indexMu.Unlock()
 	tx, err := s.db.Begin()
 	if err != nil {
 		return err
@@ -550,7 +558,7 @@ func (s *Store) SetPageOutline(pageID string, o *PageOutline) error {
 	if n, _ := res.RowsAffected(); n == 0 {
 		return errors.New("page not found")
 	}
-	return indexPage(s.db, pageID) // summary titles are searchable
+	return s.index(pageID) // summary titles are searchable
 }
 
 // The pages table has no error column; errors ride in the trace JSON so
@@ -587,7 +595,7 @@ func (s *Store) SavePage(p *Page) error {
 	if err != nil {
 		return err
 	}
-	return indexPage(s.db, p.ID)
+	return s.index(p.ID)
 }
 
 func nonNil[T any](v []T) []T {

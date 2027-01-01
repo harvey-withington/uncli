@@ -404,7 +404,18 @@ const (
 // page's answer. blocks are the answer's top-level markdown blocks as the
 // UI numbers them (code blocks described, not quoted), so each section
 // title anchors to a block the UI can scroll to.
+//
+// Every window and device showing the session asks as its answer finishes
+// (automatic summaries): they share one, rather than each paying for its own.
 func (s *Service) SummarisePage(ctx context.Context, sessionID, pageID string, blocks []string) (store.Page, error) {
+	p, err, _ := s.summaries.Do(pageID, func() (any, error) { return s.summarisePage(ctx, sessionID, pageID, blocks) })
+	if err != nil {
+		return store.Page{}, err
+	}
+	return p.(store.Page), nil
+}
+
+func (s *Service) summarisePage(ctx context.Context, sessionID, pageID string, blocks []string) (store.Page, error) {
 	if len(blocks) == 0 {
 		return store.Page{}, errors.New("this answer is empty")
 	}

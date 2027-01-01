@@ -85,6 +85,12 @@ type execer interface {
 	QueryRow(query string, args ...any) *sql.Row
 }
 
+func (s *Store) index(pageID string) error {
+	s.indexMu.Lock()
+	defer s.indexMu.Unlock()
+	return indexPage(s.db, pageID)
+}
+
 // indexPage (re)writes one page's row in the index from what's stored.
 func indexPage(db execer, pageID string) error {
 	var sessionID, question, title string
@@ -117,10 +123,7 @@ func indexPage(db execer, pageID string) error {
 	if err := db.QueryRow(`SELECT id FROM search_rows WHERE page_id=?`, pageID).Scan(&id); err != nil {
 		return err
 	}
-	if _, err := db.Exec(`DELETE FROM search WHERE rowid=?`, id); err != nil {
-		return err
-	}
-	_, err = db.Exec(`INSERT INTO search (rowid, title, question, answer, extra) VALUES (?, ?, ?, ?, ?)`,
+	_, err = db.Exec(`INSERT OR REPLACE INTO search (rowid, title, question, answer, extra) VALUES (?, ?, ?, ?, ?)`,
 		id, title, question, answer.String, strings.Join(extra, "\n"))
 	return err
 }

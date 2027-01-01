@@ -36,6 +36,8 @@ import (
 	"github.com/harvey-withington/uncli/app/internal/smartmark"
 	"github.com/harvey-withington/uncli/app/internal/store"
 	"github.com/harvey-withington/uncli/app/internal/worktree"
+
+	"golang.org/x/sync/singleflight"
 )
 
 // Settings keys.
@@ -144,6 +146,9 @@ type Service struct {
 	// tasks: safety judgements, summaries) stops with it, not after.
 	life    context.Context
 	endLife context.CancelFunc
+
+	// summaries are the page summaries being made, by page.
+	summaries singleflight.Group
 
 	Paths     Paths
 	Store     *store.Store
