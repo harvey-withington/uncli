@@ -285,7 +285,7 @@ const MOCK_PLUGINS: Provider[] = [
   },
 ]
 
-export function mockBackend(opts: { cli?: Partial<CLIStatus>; signInFailed?: boolean; inContainer?: boolean; commandsLate?: boolean; empty?: boolean; unattended?: boolean; mode?: SessionMode; mcpSlow?: boolean; lastNew?: Partial<NewSessionChoices>; prefs?: Partial<Preferences>; server?: string } = {}): Backend {
+export function mockBackend(opts: { cli?: Partial<CLIStatus>; signInFailed?: boolean; inContainer?: boolean; commandsLate?: boolean; empty?: boolean; unattended?: boolean; mode?: SessionMode; mcpSlow?: boolean; mcpPasteBack?: boolean; lastNew?: Partial<NewSessionChoices>; prefs?: Partial<Preferences>; server?: string } = {}): Backend {
   // A paired server (peers.ts) has sessions of its own.
   const sessions: SessionView[] = opts.server ? [
     session('r-build', 'code', 'Nightly build keeps timing out', 'idle', { workdir: 'D:\\builds\\uncli', sortOrder: 2 }),
@@ -852,18 +852,18 @@ export function mockBackend(opts: { cli?: Partial<CLIStatus>; signInFailed?: boo
         }, opts.mcpSlow ? 60_000 : 1500)
         return { url: 'https://example.com/settings/connectors', connector: true, done: false }
       }
-      Object.assign(sv, { signing: true, error: undefined })
+      Object.assign(sv, { signing: true, pasteBack: opts.mcpPasteBack, error: undefined })
       changed(s)
       setTimeout(() => {
         if (!sv.signing) return
-        Object.assign(sv, { signing: false, status: 'connected', tools: 12 })
+        Object.assign(sv, { signing: false, pasteBack: undefined, status: 'connected', tools: 12 })
         changed(s)
-      }, opts.mcpSlow ? 60_000 : 1500)
+      }, opts.mcpSlow || opts.mcpPasteBack ? 60_000 : 1500)
       return { url: 'https://auth.example.com/authorize?client_id=uncli', connector: false, done: false }
     },
     async mcpCallback(sid, server) {
       const sv = (find(sid).mcp ?? []).find(x => x.name === server)
-      if (sv) Object.assign(sv, { signing: false, status: 'connected', tools: 12 })
+      if (sv) Object.assign(sv, { signing: false, pasteBack: undefined, status: 'connected', tools: 12 })
       changed(find(sid))
     },
     async mcpReconnect(sid, server) {

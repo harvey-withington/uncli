@@ -48,6 +48,9 @@ func TestCatchError(t *testing.T) {
 	defer c.Close()
 	r, _ := http.Get(c.URL + "?error=access_denied&error_description=No+thanks&state=s")
 	page, _ := io.ReadAll(r.Body)
+	if r.Header.Get("Cache-Control") != "no-store" {
+		t.Error("the page's address has the code: it shouldn't be kept")
+	}
 	if !strings.Contains(string(page), "Sign-in failed") || !strings.Contains(string(page), "access_denied No thanks") {
 		t.Errorf("page = %s", page)
 	}

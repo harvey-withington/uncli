@@ -99,6 +99,7 @@ export interface MCPServer {
   tools: number
   signing?: boolean // a sign-in is waiting for the browser
   site?: boolean // a sign-in on the provider's own site is awaited; reconnected meanwhile
+  pasteBack?: boolean // started on another device, whose browser can't come back to UNCLI: the address has to be pasted (decision 0064)
   error?: string // the last sign-in, reconnect or sign-out failed
   off?: boolean // the user turned it off, in every chat (saved by UNCLI; the CLI follows)
   replaced?: boolean // the user's own, left out of this session: the embedding app's server replaces it

@@ -10,6 +10,7 @@ import (
 
 	"github.com/harvey-withington/uncli/app/internal/app"
 	"github.com/harvey-withington/uncli/app/internal/push"
+	"github.com/harvey-withington/uncli/app/internal/session"
 	"github.com/harvey-withington/uncli/app/internal/store"
 	"github.com/harvey-withington/uncli/app/internal/worktree"
 )
@@ -24,7 +25,8 @@ type client struct {
 	svc    *app.Service
 	server *Server
 	device Device
-	host   string // the name and port the device reached this server at
+	host   string          // the name and port the device reached this server at
+	from   session.MCPFrom // where its browser is, for an MCP sign-in
 }
 
 // rpcMethods is everything a paired device may call. It covers what the

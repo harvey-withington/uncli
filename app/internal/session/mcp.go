@@ -21,6 +21,7 @@ import (
 // takes the browser's return on a port of its own and finishes by itself.
 // A CLI elsewhere (WSL, a container) is asked to send the browser back to
 // UNCLI instead (oauthcatch), which hands the address on and reconnects.
+// So is any CLI when the browser is on another device (mcpreturn.go).
 // The user can always paste the address their browser ended up on.
 //
 // A connector of the provider's own (claude.ai's) is signed in on the
@@ -31,10 +32,13 @@ import (
 // MCPServerView is a server as the UI shows it.
 type MCPServerView struct {
 	core.MCPServer
-	Signing bool   `json:"signing,omitempty"` // a sign-in is waiting for the browser
-	Site    bool   `json:"site,omitempty"`    // a sign-in on the provider's site is awaited (reconnected meanwhile)
-	Error   string `json:"error,omitempty"`   // the last sign-in, reconnect or sign-out failed
-	Off     bool   `json:"off,omitempty"`     // the user turned it off (saved, mcpoff.go); the CLI follows
+	Signing bool `json:"signing,omitempty"` // a sign-in is waiting for the browser
+	Site    bool `json:"site,omitempty"`    // a sign-in on the provider's site is awaited (reconnected meanwhile)
+	// PasteBack: the sign-in was started on another device and its browser
+	// can't come back to UNCLI, so the user has to paste the address.
+	PasteBack bool   `json:"pasteBack,omitempty"`
+	Error     string `json:"error,omitempty"` // the last sign-in, reconnect or sign-out failed
+	Off       bool   `json:"off,omitempty"`   // the user turned it off (saved, mcpoff.go); the CLI follows
 	// Replaced: one of the user's own, left out of this session because the
 	// embedding host's server replaces it (hostmcp.go); Reason says why, in
 	// the host's words ("" for UNCLI's own).
@@ -77,6 +81,11 @@ func (m *Manager) mcpSession(id string) (*Session, error) {
 // MCPSignIn starts signing in to a server: the link comes back to open in
 // the browser. The session's CLI is started if it isn't running.
 func (m *Manager) MCPSignIn(ctx context.Context, id, server string) (MCPSignIn, error) {
+	return m.MCPSignInFrom(ctx, id, server, MCPFrom{})
+}
+
+// MCPSignInFrom is MCPSignIn for a browser that may be on another device.
+func (m *Manager) MCPSignInFrom(ctx context.Context, id, server string, from MCPFrom) (MCPSignIn, error) {
 	s, err := m.mcpSession(id)
 	if err != nil {
 		return MCPSignIn{}, err
@@ -88,16 +97,14 @@ func (m *Manager) MCPSignIn(ctx context.Context, id, server string) (MCPSignIn, 
 		return MCPSignIn{}, err
 	}
 	if s.ownAuth() {
-		return m.ownSignIn(ctx, s, server)
+		return m.ownSignIn(ctx, s, server, from)
 	}
 	var catcher *oauthcatch.Catcher
-	if !m.local(s) {
+	redirect := from.Back
+	if redirect == "" && !m.local(s) {
 		if catcher, err = oauthcatch.Start(); err != nil {
 			return MCPSignIn{}, fmt.Errorf("couldn't wait for the browser: %w", err)
 		}
-	}
-	redirect := ""
-	if catcher != nil {
 		redirect = catcher.URL
 	}
 	ans, err := s.mcpAsk(core.Control{Kind: core.CtlMCPSignIn, Server: server, URL: redirect})
@@ -119,17 +126,12 @@ func (m *Manager) MCPSignIn(ctx context.Context, id, server string) (MCPSignIn, 
 	if ans.URL != "" {
 		if ans.Callback {
 			s.mcpSigning[server] = true
+			s.awaitReturnLocked(server, ans.URL, from, from.Back != "" && ans.Custom, catcher)
 		} else {
 			s.mcpSite[server] = true
 		}
 		s.mcpErrors[server] = ""
 		s.watchLocked(server, mcpSignInWait)
-	}
-	if catcher != nil {
-		if old := s.mcpCatch[server]; old != nil {
-			old.Close()
-		}
-		s.mcpCatch[server] = catcher
 	}
 	s.changed()
 	s.mu.Unlock()
@@ -321,6 +323,8 @@ func (s *Session) stopSigningLocked(server string) {
 	delete(s.mcpSigning, server)
 	delete(s.mcpFlows, server)
 	delete(s.mcpSite, server)
+	delete(s.mcpReturn, server)
+	delete(s.mcpPasteBack, server)
 	if c := s.mcpCatch[server]; c != nil {
 		c.Close()
 		delete(s.mcpCatch, server)
@@ -438,7 +442,7 @@ func (s *Session) mcpAuthLocked(a core.MCPAuth) {
 func (s *Session) mcpViewLocked() []MCPServerView {
 	out := []MCPServerView{}
 	for _, sv := range s.mcp {
-		v := MCPServerView{MCPServer: sv, Signing: s.mcpSigning[sv.Name], Site: s.mcpSite[sv.Name], Error: s.mcpErrors[sv.Name], Off: s.shownOffLocked(sv.Name)}
+		v := MCPServerView{MCPServer: sv, Signing: s.mcpSigning[sv.Name], Site: s.mcpSite[sv.Name], PasteBack: s.mcpPasteBack[sv.Name], Error: s.mcpErrors[sv.Name], Off: s.shownOffLocked(sv.Name)}
 		s.hostViewLocked(&v)
 		out = append(out, v)
 	}

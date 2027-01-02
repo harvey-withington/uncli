@@ -16,6 +16,7 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -272,13 +273,18 @@ func fakeCLI() {
 			"message": map[string]any{"model": "claude-haiku-4-5", "role": "assistant", "content": content}}
 	}
 	push := map[string]any{"command": "git push origin main"}
+	mcpStatus := "needs-auth" // its MCP server "board"
 	sc := bufio.NewScanner(os.Stdin)
 	sc.Buffer(make([]byte, 1<<20), 64<<20)
 	for sc.Scan() {
 		var in struct {
 			Type      string `json:"type"`
 			RequestID string `json:"request_id"`
-			Response  struct {
+			Request   struct {
+				Subtype     string `json:"subtype"`
+				RedirectURI string `json:"redirectUri"`
+			} `json:"request"`
+			Response struct {
 				RequestID string `json:"request_id"`
 				Response  struct {
 					Behavior string `json:"behavior"`
@@ -290,7 +296,22 @@ func fakeCLI() {
 		}
 		switch in.Type {
 		case "control_request":
-			emit(map[string]any{"type": "control_response", "response": map[string]any{"subtype": "success", "request_id": in.RequestID, "response": map[string]any{}}})
+			// MCP sign-in as the mcp-auth-* recordings have it.
+			res := map[string]any{}
+			switch in.Request.Subtype {
+			case "mcp_status":
+				res["mcpServers"] = []any{map[string]any{"name": "board", "status": mcpStatus}}
+			case "mcp_authenticate":
+				to, scheme := in.Request.RedirectURI, "custom"
+				if to == "" || os.Getenv("UNCLI_FAKE_REFUSES") == "1" {
+					to, scheme = "http://localhost:4567/callback", "localhost"
+				}
+				res = map[string]any{"authUrl": "https://auth.example/authorize?state=st-1&redirect_uri=" + url.QueryEscape(to),
+					"requiresUserAction": true, "callbackExpected": true, "redirectScheme": scheme, "state": "st-1"}
+			case "mcp_oauth_callback_url":
+				mcpStatus = "connected"
+			}
+			emit(map[string]any{"type": "control_response", "response": map[string]any{"subtype": "success", "request_id": in.RequestID, "response": res}})
 		case "user":
 			emit(map[string]any{"type": "system", "subtype": "init", "session_id": "fake-1", "model": "claude-haiku-4-5", "tools": []string{"Bash"}})
 			emit(assistant(map[string]any{"type": "tool_use", "id": "toolu_1", "name": "Bash", "input": push}))

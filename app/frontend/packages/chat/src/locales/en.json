@@ -1115,6 +1115,7 @@
   "mcp.turnOnHint": "Turn {name} on again in every chat",
   "mcp.openAgain": "Open the page again",
   "mcp.paste": "Paste the address",
+  "mcp.pasteBack": "UNCLI is on another device, so after you sign in the page will probably fail to load. That's expected: copy its address and paste it here straight away, as it only works for a minute or so.",
   "mcp.pastePlaceholder": "The address your browser ended up on (…/callback?code=…)",
   "mcp.pasteLabel": "The address your browser ended up on after signing in to {name}",
   "mcp.pasteUse": "Use it",

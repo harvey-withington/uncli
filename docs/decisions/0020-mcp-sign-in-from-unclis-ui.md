@@ -52,7 +52,8 @@ Other CLIs will have their own ways, or none.
 - **Where the browser comes back to.** A local CLI takes it on its own
   port. A CLI elsewhere (WSL, a container) is asked to send it to UNCLI
   (`internal/oauthcatch`, on 127.0.0.1), which hands the address on and
-  reconnects. If the server refuses that redirect, the CLI falls back to
+  reconnects. (A browser on another device than UNCLI can reach neither:
+  decision 0064.) If the server refuses that redirect, the CLI falls back to
   its own listener, which WSL's localhost forwarding usually reaches. The
   user can always paste the address their browser ended up on.
 - **Connectors of the provider's own** (claude.ai's) answer with a link

@@ -26,6 +26,8 @@ type Server struct {
 	refresh   map[string]bool
 	n         int
 	LastScope string
+	// LoopbackOnly refuses to register any redirect but a loopback one.
+	LoopbackOnly bool
 }
 
 type codeGrant struct {
@@ -67,6 +69,12 @@ func New(t testing.TB) *Server {
 		}
 		_ = json.NewDecoder(r.Body).Decode(&in)
 		f.mu.Lock()
+		if f.LoopbackOnly && !strings.HasPrefix(in.Redirects[0], "http://127.0.0.1:") {
+			f.mu.Unlock()
+			w.WriteHeader(http.StatusBadRequest)
+			_ = json.NewEncoder(w).Encode(map[string]string{"error": "invalid_redirect_uri"})
+			return
+		}
 		f.n++
 		id := "client-" + string(rune('0'+f.n))
 		f.clients[id] = in.Redirects[0]

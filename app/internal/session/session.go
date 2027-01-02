@@ -75,12 +75,16 @@ type Session struct {
 	mcpTicking bool
 	mcpCatch   map[string]*oauthcatch.Catcher
 	mcpQuiet   map[string]bool
-	mcpOffSent map[string]core.Proc     // servers kept off (mcpoff.go), by the run of the CLI told
-	mcpFlows   map[string]*mcpauth.Flow // UNCLI's own sign-ins waiting for the browser (ownauth.go)
-	mcpURLs    map[string]string        // the servers UNCLI asks itself, by name: their addresses (ownauth.go)
-	procSpec   core.LaunchSpec          // what the running CLI was started with
-	procAd     core.Adapter             // its adapter: its container's own there (guest.go)
-	ownListed  time.Time                // when UNCLI last asked the servers itself (ownauth.go)
+	// Sign-ins started on another device (mcpreturn.go): the OAuth state its
+	// browser comes back with, or that the user must paste the address.
+	mcpReturn    map[string]string
+	mcpPasteBack map[string]bool
+	mcpOffSent   map[string]core.Proc     // servers kept off (mcpoff.go), by the run of the CLI told
+	mcpFlows     map[string]*mcpauth.Flow // UNCLI's own sign-ins waiting for the browser (ownauth.go)
+	mcpURLs      map[string]string        // the servers UNCLI asks itself, by name: their addresses (ownauth.go)
+	procSpec     core.LaunchSpec          // what the running CLI was started with
+	procAd       core.Adapter             // its adapter: its container's own there (guest.go)
+	ownListed    time.Time                // when UNCLI last asked the servers itself (ownauth.go)
 
 	queued    *Queued // a message waiting for the answer to end (queue.go)
 	queueHeld bool    // the last turn didn't finish: it waits for the user
@@ -153,7 +157,8 @@ func (s *Session) ad() core.Adapter { return s.m.adapterOf(s.rec) }
 func newSession(m *Manager, rec store.Session) *Session {
 	s := &Session{m: m, rec: rec, state: Idle,
 		mcpSigning: map[string]bool{}, mcpSite: map[string]bool{}, mcpErrors: map[string]string{}, mcpAnswers: map[string]chan core.MCPAuth{},
-		mcpWatch: map[string]time.Time{}, mcpCatch: map[string]*oauthcatch.Catcher{}, mcpQuiet: map[string]bool{}, mcpOffSent: map[string]core.Proc{}, mcpFlows: map[string]*mcpauth.Flow{}}
+		mcpWatch: map[string]time.Time{}, mcpCatch: map[string]*oauthcatch.Catcher{}, mcpQuiet: map[string]bool{}, mcpOffSent: map[string]core.Proc{}, mcpFlows: map[string]*mcpauth.Flow{},
+		mcpReturn: map[string]string{}, mcpPasteBack: map[string]bool{}}
 	s.toldLocked()
 	if pages, err := m.d.Store.ListPages(rec.ID); err == nil && len(pages) > 0 {
 		last := pages[len(pages)-1]

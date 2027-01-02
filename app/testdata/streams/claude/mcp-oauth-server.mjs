@@ -1,11 +1,21 @@
 // A fake MCP server behind OAuth (streamable HTTP), for the sign-in spike.
 // Discovery, dynamic client registration, authorize (auto-approves with a
 // 302 to the redirect URI), token, and /mcp which needs the bearer token.
+// A client may only be sent back where it registered (a loopback redirect on
+// any port, as RFC 8252 asks), as real servers have it. With "loopback-only"
+// after the port, no other redirect can be registered.
 import http from 'node:http'
 
 const port = Number(process.argv[2] ?? 47011)
 const base = `http://127.0.0.1:${port}`
 const TOKEN = 'tok-123'
+const loopbackOnly = process.argv[3] === 'loopback-only'
+const clients = new Map() // client id → its redirect URIs
+const isLoopback = u => u.protocol === 'http:' && ['127.0.0.1', 'localhost', '[::1]'].includes(u.hostname)
+const sameRedirect = (registered, given) => {
+  const [a, b] = [new URL(registered), new URL(given)]
+  return registered === given || (isLoopback(a) && isLoopback(b) && a.hostname === b.hostname && a.pathname === b.pathname)
+}
 const log = (...a) => console.error('[server]', ...a)
 
 const json = (res, code, body, headers = {}) => {
@@ -31,10 +41,19 @@ http.createServer(async (req, res) => {
   if (url.pathname === '/register') {
     const r = JSON.parse(body || '{}')
     log('register redirect_uris', r.redirect_uris)
-    return json(res, 201, { client_id: 'spike-client', redirect_uris: r.redirect_uris, token_endpoint_auth_method: 'none', grant_types: ['authorization_code', 'refresh_token'], response_types: ['code'] })
+    if (loopbackOnly && !r.redirect_uris?.every(u => isLoopback(new URL(u)))) {
+      return json(res, 400, { error: 'invalid_redirect_uri', error_description: 'only loopback redirects' })
+    }
+    const id = clients.size ? `spike-client-${clients.size + 1}` : 'spike-client'
+    clients.set(id, r.redirect_uris ?? [])
+    return json(res, 201, { client_id: id, redirect_uris: r.redirect_uris, token_endpoint_auth_method: 'none', grant_types: ['authorization_code', 'refresh_token'], response_types: ['code'] })
   }
   if (url.pathname === '/authorize') {
-    const to = new URL(url.searchParams.get('redirect_uri'))
+    const back = url.searchParams.get('redirect_uri')
+    if (!(clients.get(url.searchParams.get('client_id')) ?? []).some(u => sameRedirect(u, back))) {
+      return json(res, 400, { error: 'invalid_request', error_description: 'that redirect_uri is not registered' })
+    }
+    const to = new URL(back)
     to.searchParams.set('code', 'code-abc')
     to.searchParams.set('state', url.searchParams.get('state') ?? '')
     res.writeHead(302, { location: to.toString() })

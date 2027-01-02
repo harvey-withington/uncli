@@ -11,7 +11,9 @@
   // and its popover: every server of the session's CLI with its status and
   // what can be done with it (decision 0020). A sign-in waiting for the
   // browser can open its page again or take the address the browser ended
-  // up on, for when the browser can't reach the CLI. Turn off stops a
+  // up on, for when the browser can't reach the CLI. When it's known that it
+  // can't (`pasteBack`, decision 0064), the box is there from the start with
+  // what to do, and the list opens if the sign-in was started here. Turn off stops a
   // server the user won't sign in to from asking (and from the header's
   // attention dot), in every chat and after a restart, until it's turned
   // on again (saved by UNCLI, session/mcpoff.go). Only for a CLI that can sign
@@ -31,6 +33,13 @@
   const link = (sv: MCPServer) => chat.mcpLinks[`${session.id}:${sv.name}`] ?? ''
   let pasting = $state('') // the server whose address is being pasted
   let pasted = $state('')
+  const showsPaste = (sv: MCPServer) => !!sv.signing && (!!sv.pasteBack || pasting === sv.name)
+
+  // Opened once per sign-in, so closing it sticks.
+  const toPaste = $derived(servers.filter(sv => sv.signing && sv.pasteBack).map(link).filter(Boolean).join(' '))
+  $effect(() => {
+    if (toPaste) open = true
+  })
 
   async function usePasted(server: string) {
     if (await chat.mcpPaste(session.id, server, pasted)) {
@@ -101,15 +110,16 @@
                   {#if link(sv)}
                     <button class="btn ghost small" onclick={() => chat.backend.openURL(link(sv))}>{t('mcp.openAgain')}</button>
                   {/if}
-                  {#if sv.signing}
+                  {#if sv.signing && !sv.pasteBack}
                     <button class="btn ghost small" onclick={() => (pasting = pasting === sv.name ? '' : sv.name)} aria-expanded={pasting === sv.name}>{t('mcp.paste')}</button>
                   {/if}
                 </span>
               {/if}
-              {#if pasting === sv.name && sv.signing}
+              {#if sv.signing && sv.pasteBack}<p class="how">{t('mcp.pasteBack')}</p>{/if}
+              {#if showsPaste(sv)}
                 <form class="paste" onsubmit={e => { e.preventDefault(); void usePasted(sv.name) }}>
                   <!-- svelte-ignore a11y_autofocus -->
-                  <input bind:value={pasted} autofocus placeholder={t('mcp.pastePlaceholder')} aria-label={t('mcp.pasteLabel', { name: sv.name })} spellcheck="false" autocomplete="off" />
+                  <input bind:value={pasted} autofocus={!sv.pasteBack} placeholder={t('mcp.pastePlaceholder')} aria-label={t('mcp.pasteLabel', { name: sv.name })} spellcheck="false" autocomplete="off" />
                   <button class="btn small primary" disabled={!pasted.trim()}>{t('mcp.pasteUse')}</button>
                 </form>
               {/if}
@@ -241,6 +251,12 @@
     background: var(--surface);
     color: var(--text);
     font: inherit;
+    font-size: var(--text-xs);
+  }
+  .how {
+    grid-column: 2 / -1;
+    margin: 0;
+    color: var(--text);
     font-size: var(--text-xs);
   }
   .err {

@@ -5,7 +5,8 @@
 // server, whose metadata (RFC 8414) gives the endpoints; UNCLI registers
 // itself there (RFC 7591), sends the browser to sign in with PKCE (S256)
 // and the server's address as the resource (RFC 8707), and takes the code
-// from the redirect to a loopback address of its own (oauthcatch).
+// from the redirect to an address of its own: loopback (oauthcatch), or for
+// a browser on another device the one it reached UNCLI on (decision 0064).
 package mcpauth
 
 import (
@@ -120,7 +121,7 @@ type Flow struct {
 }
 
 // Begin finds where to sign in to a server and registers UNCLI there,
-// with the redirect given (a loopback address UNCLI listens on).
+// with the redirect given (an address UNCLI listens on).
 func (c *Client) Begin(ctx context.Context, server, redirect string) (*Flow, error) {
 	meta, scope, err := c.resourceMetadata(ctx, server)
 	if err != nil {

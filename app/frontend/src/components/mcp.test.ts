@@ -84,6 +84,35 @@ describe('MCP sign-in', () => {
     expect(pasted).toHaveBeenCalledWith('s-code', 'BRUV', 'http://localhost:4567/callback?code=c&state=s')
   })
 
+  it('says what to do when the browser can’t come back to UNCLI, with the box ready', async () => {
+    const s = await code({ mcpPasteBack: true })
+    const pasted = vi.spyOn(s.backend, 'mcpCallback')
+    const { rerender } = render(SessionPane, { props: { session: s.current! }, context: ctx(s) })
+    // Started from the palette: the list opens by itself.
+    await s.mcpSignIn('s-code', 'BRUV')
+    await rerender({ session: s.current! })
+    const pop = await screen.findByRole('dialog', { name: 'MCP servers' })
+    const row = within(pop).getByText('BRUV').closest('li') as HTMLElement
+    expect(within(row).getByText(/the page will probably fail to load.*copy its address and paste it here/)).toBeInTheDocument()
+    expect(within(row).queryByRole('button', { name: 'Paste the address' })).toBeNull()
+    await fireEvent.input(within(row).getByRole('textbox'), { target: { value: 'http://localhost:4567/callback?code=c&state=s' } })
+    await fireEvent.click(within(row).getByRole('button', { name: 'Use it' }))
+    expect(pasted).toHaveBeenCalledWith('s-code', 'BRUV', 'http://localhost:4567/callback?code=c&state=s')
+    await rerender({ session: s.current! })
+    expect(within(row).queryByText(/fail to load/)).toBeNull()
+  })
+
+  it('closed, the list stays closed while the address is awaited', async () => {
+    const s = await code({ mcpPasteBack: true })
+    const { rerender } = render(SessionPane, { props: { session: s.current! }, context: ctx(s) })
+    await s.mcpSignIn('s-code', 'BRUV')
+    await rerender({ session: s.current! })
+    await screen.findByRole('dialog', { name: 'MCP servers' })
+    await fireEvent.keyDown(window, { key: 'Escape' })
+    await rerender({ session: { ...s.current! } })
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'MCP servers' })).toBeNull())
+  })
+
   it('signs in to a connector on the provider’s site, and it connects by itself', async () => {
     const s = await code()
     const opened = vi.spyOn(s.backend, 'openURL')

@@ -144,7 +144,7 @@ func New(c Config) *Server {
 // answers to). Requests for any other host are refused, so a web page
 // can't reach UNCLI through a DNS name it controls.
 func (s *Server) Handler(hosts func() []string) http.Handler {
-	return guard(hosts, s.routes())
+	return guard(hosts, s.routes(true))
 }
 
 // EmbeddedHandler is the routes of a host's own UNCLI (decision 0027),
@@ -153,14 +153,15 @@ func (s *Server) Handler(hosts func() []string) http.Handler {
 // host's origins may send requests, so another site can't drive UNCLI
 // through the user's cookies for the host.
 func (s *Server) EmbeddedHandler(allowed func(origin string, r *http.Request) bool) http.Handler {
-	return embeddedGuard(allowed, s.routes())
+	return embeddedGuard(allowed, s.routes(false))
 }
 
-func (s *Server) routes() *http.ServeMux {
+// routes is the server's routes: own on UNCLI's own listener, not a host's.
+func (s *Server) routes(own bool) *http.ServeMux {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /version", serveVersion)
 	mux.Handle("POST /rpc", s.authed(func(w http.ResponseWriter, r *http.Request, d Device) {
-		serveRPC(w, r, &client{API: s.api, svc: s.svc, server: s, device: d, host: r.Host}, s.names)
+		serveRPC(w, r, &client{API: s.api, svc: s.svc, server: s, device: d, host: r.Host, from: signInFrom(r, own)}, s.names)
 	}))
 	mux.Handle("GET /events", s.authed(s.serveEvents))
 	mux.Handle("POST /upload", s.authed(s.serveUploadPost))
@@ -168,6 +169,9 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("GET /l/upload", s.serveUpload)
 	mux.HandleFunc("GET /l/file", s.serveSessionFile)
 	mux.HandleFunc("GET /l/view-frame", serveViewFrame)
+	if own {
+		mux.HandleFunc("GET "+mcpReturnPath, s.serveMCPReturn)
+	}
 	if s.pair != nil {
 		mux.HandleFunc("POST /pair/request", s.servePairRequest)
 		mux.HandleFunc("POST /pair/claim", s.servePairClaim)

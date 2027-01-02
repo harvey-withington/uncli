@@ -1,7 +1,7 @@
 // The window's backend: the Wails binding the desktop app runs on, or, in a
 // plain browser (vite dev, screenshots), the mock. ?mock=setup,
-// ?mock=signin, ?mock=empty, ?mock=unattended, ?mock=always or
-// ?mock=never pick a starting scenario for the mock (?peers=on pairs it
+// ?mock=signin, ?mock=empty, ?mock=unattended, ?mock=pasteback (an
+// MCP sign-in whose address must be pasted), ?mock=always or ?mock=never pick a starting scenario for the mock (?peers=on pairs it
 // with two servers). Either way the window shows this PC's sessions and
 // its paired servers' (decision 0031).
 import { combinedBackend } from '@goodegg/uncli-client'
@@ -20,6 +20,7 @@ function baseBackend(): Backend {
   if (scenario === 'signin') return mockBackend({ cli: { loggedIn: false } })
   if (scenario === 'empty') return mockBackend({ empty: true })
   if (scenario === 'unattended') return mockBackend({ unattended: true })
+  if (scenario === 'pasteback') return mockBackend({ mcpPasteBack: true })
   if (scenario === 'always' || scenario === 'never') return mockBackend({ mode: scenario })
   return mockBackend()
 }

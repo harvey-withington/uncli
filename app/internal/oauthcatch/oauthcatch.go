@@ -41,13 +41,24 @@ func Start() (*Catcher, error) {
 			return
 		}
 		c.once.Do(func() { c.got <- "http://" + r.Host + r.URL.RequestURI() })
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		fmt.Fprintf(w, `<!doctype html><meta charset="utf-8"><title>%[1]s</title><body style="font:16px system-ui;margin:15vh auto;max-width:28em;text-align:center"><h1 style="font-size:22px">%[1]s</h1><p>%[2]s</p>`,
-			html.EscapeString(title), html.EscapeString(body))
+		WritePage(w, http.StatusOK, title, body)
 	})
 	c.srv = &http.Server{Handler: mux, ReadHeaderTimeout: 10 * time.Second}
 	go func() { _ = c.srv.Serve(l) }()
 	return c, nil
+}
+
+// WritePage is the page the browser lands on after a sign-in, here or at
+// UNCLI's own address (remote).
+func WritePage(w http.ResponseWriter, status int, title, body string) {
+	h := w.Header()
+	h.Set("Content-Type", "text/html; charset=utf-8")
+	h.Set("Cache-Control", "no-store")
+	h.Set("Referrer-Policy", "no-referrer") // the address has the code
+	h.Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'")
+	w.WriteHeader(status)
+	fmt.Fprintf(w, `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>%[1]s</title><body style="font:16px system-ui;margin:15vh auto;padding:0 1em;max-width:28em;text-align:center"><h1 style="font-size:22px">%[1]s</h1><p>%[2]s</p>`,
+		html.EscapeString(title), html.EscapeString(body))
 }
 
 // ErrClosed: the catcher was closed before the browser came back.

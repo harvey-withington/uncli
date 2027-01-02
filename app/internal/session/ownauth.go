@@ -300,46 +300,53 @@ func (m *Manager) relistOwnElsewhere(from *Session, server string) {
 }
 
 // ownSignIn starts a sign-in: the link to open in the browser, which
-// comes back to UNCLI.
-func (m *Manager) ownSignIn(ctx context.Context, s *Session, server string) (MCPSignIn, error) {
+// comes back to UNCLI: at from.Back when there is one and the server takes
+// it, else on loopback.
+func (m *Manager) ownSignIn(ctx context.Context, s *Session, server string, from MCPFrom) (MCPSignIn, error) {
 	s.mu.Lock()
 	addr := s.mcpURLs[server]
 	s.mu.Unlock()
 	if addr == "" {
 		return MCPSignIn{}, fmt.Errorf("%s isn't a server UNCLI can sign in to", server)
 	}
-	catcher, err := oauthcatch.Start()
-	if err != nil {
-		return MCPSignIn{}, fmt.Errorf("couldn't wait for the browser: %w", err)
-	}
 	bctx, cancel := context.WithTimeout(ctx, 2*mcpProbeWait)
 	defer cancel()
-	flow, err := m.own.client.Begin(bctx, addr, catcher.URL)
-	if err != nil {
-		catcher.Close()
-		s.mcpFailed(server, err.Error())
-		return MCPSignIn{}, err
+	var flow *mcpauth.Flow
+	if from.Back != "" {
+		flow, _ = m.own.client.Begin(bctx, addr, from.Back) // refused: loopback, below
+	}
+	took := flow != nil
+	var catcher *oauthcatch.Catcher
+	if !took {
+		var err error
+		if catcher, err = oauthcatch.Start(); err != nil {
+			return MCPSignIn{}, fmt.Errorf("couldn't wait for the browser: %w", err)
+		}
+		if flow, err = m.own.client.Begin(bctx, addr, catcher.URL); err != nil {
+			catcher.Close()
+			s.mcpFailed(server, err.Error())
+			return MCPSignIn{}, err
+		}
 	}
 	s.mu.Lock()
-	if old := s.mcpCatch[server]; old != nil {
-		old.Close()
-	}
-	s.mcpCatch[server] = catcher
+	s.awaitReturnLocked(server, flow.URL, from, took, catcher)
 	s.mcpFlows[server] = flow
 	s.mcpSigning[server] = true
 	s.mcpErrors[server] = ""
 	s.watchOwnLocked(server)
 	s.changed()
 	s.mu.Unlock()
-	go func() {
-		wctx, cancel := context.WithTimeout(context.Background(), mcpSignInWait)
-		defer cancel()
-		u, err := catcher.Wait(wctx)
-		catcher.Close()
-		if err == nil {
-			_ = m.ownCallback(s, server, u)
-		}
-	}()
+	if catcher != nil {
+		go func() {
+			wctx, cancel := context.WithTimeout(context.Background(), mcpSignInWait)
+			defer cancel()
+			u, err := catcher.Wait(wctx)
+			catcher.Close()
+			if err == nil {
+				_ = m.ownCallback(s, server, u)
+			}
+		}()
+	}
 	return MCPSignIn{URL: flow.URL}, nil
 }
 

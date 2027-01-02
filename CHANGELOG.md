@@ -4,6 +4,10 @@ What changed in each release of UNCLI, newest first. The release workflow
 publishes a version's section as its release notes, so each heading is
 `## <version>` exactly as tagged, without the v.
 
+## Unreleased
+
+- **Sign in to an MCP server from your phone or tablet.** The browser used to end on a page that couldn't load, and the server stayed signed out. Now it comes back to UNCLI on your PC, which finishes the sign-in and says so. Where a server doesn't allow that, the MCP servers list tells you to copy the page's address and has the box to paste it ready.
+
 ## 0.34.0-alpha
 
 All your PCs in one Android app.
