@@ -204,6 +204,8 @@ func (s *Session) listOwn(spec core.LaunchSpec) {
 	var wg sync.WaitGroup
 	for i, sv := range listed {
 		out[i] = core.MCPServer{Name: sv.Name, Status: core.MCPConnected, Tools: sv.Tools, Uncounted: sv.Tools == 0}
+		_, signedIn := s.m.token(sv.URL)
+		out[i].NoSignIn = !signedIn
 		switch {
 		case sv.Disabled:
 			out[i].Status = core.MCPDisabled

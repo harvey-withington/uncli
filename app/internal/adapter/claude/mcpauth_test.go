@@ -185,3 +185,21 @@ func mustFeed(t *testing.T, p core.Parser, line []byte) []core.Event {
 	}
 	return evs
 }
+
+// A command, or a server with an Authorization header in the config, has no
+// sign-in to sign out of; any other header doesn't say so.
+func TestMCPNoSignIn(t *testing.T) {
+	var in []mcpServer
+	if err := json.Unmarshal([]byte(`[
+		{"name":"command","status":"connected","config":{"type":"stdio","command":"node"}},
+		{"name":"keyed","status":"connected","config":{"type":"http","url":"http://x","headers":{"authorization":"Bearer k"}}},
+		{"name":"other","status":"connected","config":{"type":"http","url":"http://x","headers":{"X-Team":"a"}}},
+		{"name":"plain","status":"connected","config":{"type":"http","url":"http://x"}}]`), &in); err != nil {
+		t.Fatal(err)
+	}
+	for i, want := range []bool{true, true, false, false} {
+		if got := mcpServers(in).List[i]; got.NoSignIn != want {
+			t.Errorf("%s: NoSignIn = %v", got.Name, got.NoSignIn)
+		}
+	}
+}

@@ -19,7 +19,7 @@
   // on again (saved by UNCLI, session/mcpoff.go). Only for a CLI that can sign
   // its servers in, once it has reported them. A connector of the provider's
   // own account is signed out on its site, so its Sign out is shown disabled,
-  // saying so.
+  // saying so; so is that of a server with no sign-in (`noSignIn`).
   interface Props {
     session: SessionView
   }
@@ -33,6 +33,9 @@
   const link = (sv: MCPServer) => chat.mcpLinks[`${session.id}:${sv.name}`] ?? ''
   let pasting = $state('') // the server whose address is being pasted
   let pasted = $state('')
+  // Why a server can't be signed out of here, if it can't.
+  const noSignOut = (sv: MCPServer) =>
+    sv.connector ? t('mcp.signOutConnector', { name: sv.name, ...names }) : sv.noSignIn ? t('mcp.signOutNone', { name: sv.name, ...names }) : undefined
   const showsPaste = (sv: MCPServer) => !!sv.signing && (!!sv.pasteBack || pasting === sv.name)
 
   // Opened once per sign-in, so closing it sticks.
@@ -101,7 +104,7 @@
                   {@render off(sv.name)}
                 {:else if sv.status === 'connected'}
                   <button class="btn ghost small" onclick={() => chat.mcpReconnect(session.id, sv.name)}>{t('mcp.reconnect')}</button>
-                  <button class="btn ghost small" onclick={() => chat.mcpSignOut(session.id, sv.name)} disabled={sv.connector} title={sv.connector ? t('mcp.signOutConnector', { name: sv.name, ...names }) : undefined}>{t('mcp.signOut')}</button>
+                  <button class="btn ghost small" onclick={() => chat.mcpSignOut(session.id, sv.name)} disabled={sv.connector || sv.noSignIn} title={noSignOut(sv)}>{t('mcp.signOut')}</button>
                   {@render off(sv.name)}
                 {/if}
               </span>

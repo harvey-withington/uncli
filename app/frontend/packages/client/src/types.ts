@@ -107,6 +107,7 @@ export interface MCPServer {
   host?: boolean // the embedding app's own: only the app manages it
   reconnect?: boolean // a host server the app lets the user reconnect
   uncounted?: boolean // connected, but how many tools it has isn't known yet (decision 0048)
+  noSignIn?: boolean // reached without a sign-in (a command, or a fixed key in the CLI's config): nothing to sign out of
   connector?: boolean // a connector of the provider's own account, signed out on its site, not by the CLI
 }
 

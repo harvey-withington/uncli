@@ -199,6 +199,7 @@ function mockMCP(): MCPServer[] {
   return [
     { name: 'BRUV', status: 'needs-auth', tools: 0 },
     { name: 'notes', status: 'connected', tools: 3 },
+    { name: 'files', status: 'connected', tools: 6, noSignIn: true },
     { name: 'Google Drive', status: 'needs-auth', tools: 0, connector: true },
     { name: 'bruv', status: 'connected', tools: 42, host: true },
     { name: 'bruv-home', status: 'disabled', tools: 0, replaced: true, reason: 'Left out: BRUV gives this chat its own board tools' },

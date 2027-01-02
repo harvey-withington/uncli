@@ -1108,6 +1108,7 @@
   "mcp.reconnect": "Reconnect",
   "mcp.signOut": "Sign out",
   "mcp.signOutConnector": "{name} is a connector of your {account} account: disconnect it in your {account} account's settings, or turn it off here",
+  "mcp.signOutNone": "{name} has no sign-in to sign out of: it's a program on the PC, or uses a key in {cli}'s settings. Turn it off to stop using it.",
   "mcp.connectorHint": "Connectors from your {account} account are signed in and out in its settings, not here.",
   "mcp.turnOff": "Turn off",
   "mcp.turnOn": "Turn on",

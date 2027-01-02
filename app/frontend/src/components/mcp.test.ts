@@ -149,6 +149,16 @@ describe('MCP sign-in', () => {
     const ids = commands(s).map(c => c.id)
     expect(ids).toEqual(expect.arrayContaining(['mcp.signIn.BRUV', 'mcp.reconnect.notes', 'mcp.signOut.notes', 'mcp.signIn.Google Drive']))
   })
+  it('shows Sign out disabled, saying why, for a server with no sign-in', async () => {
+    const s = await code()
+    render(SessionPane, { props: { session: s.current! }, context: ctx(s) })
+    const { row } = await popover()
+    const out = within(row('files')).getByRole('button', { name: 'Sign out' })
+    expect(out).toBeDisabled()
+    expect(out).toHaveAttribute('title', expect.stringMatching(/no sign-in to sign out of/))
+    expect(commands(s).map(c => c.id)).not.toContain('mcp.signOut.files')
+  })
+
   it('says UNCLI keeps the sign-ins for a CLI it signs in for, and a server not yet counted is just connected', async () => {
     const s = await code()
     const agy = { ...s.current!, adapter: 'antigravity', mcp: [sv({ name: 'board', status: 'connected', uncounted: true }), sv({ name: 'notes', status: 'needs-auth' })] }

@@ -465,7 +465,8 @@ type mcpServer struct {
 		Version string `json:"version"`
 	} `json:"serverInfo"`
 	Config struct {
-		Type string `json:"type"` // stdio, http, sse…, or claudeai-proxy for a claude.ai connector
+		Type    string                     `json:"type"` // stdio, http, sse…, or claudeai-proxy for a claude.ai connector
+		Headers map[string]json.RawMessage `json:"headers"`
 	} `json:"config"`
 	Tools []struct {
 		Name        string `json:"name"`
@@ -492,6 +493,21 @@ type mcpServer struct {
 // clear auth for server type \"claudeai-proxy\"".
 const claudeAIProxy = "claudeai-proxy"
 
+// noSignIn: a command, or a server given an Authorization header of its own.
+// The CLI answers mcp_clear_auth with success for either, and changes
+// nothing (tried on 2.1.358).
+func (s mcpServer) noSignIn() bool {
+	if s.Config.Type == "stdio" {
+		return true
+	}
+	for name := range s.Config.Headers {
+		if strings.EqualFold(name, "Authorization") {
+			return true
+		}
+	}
+	return false
+}
+
 // mcpServers is each server's status, in the CLI's words where they're
 // UNCLI's own (core.MCPConnected…); anything else counts as failed.
 func mcpServers(servers []mcpServer) core.MCPServers {
@@ -503,7 +519,7 @@ func mcpServers(servers []mcpServer) core.MCPServers {
 		default:
 			status = core.MCPFailed
 		}
-		out.List = append(out.List, core.MCPServer{Name: s.Name, Status: status, Tools: len(s.Tools), Connector: s.Config.Type == claudeAIProxy})
+		out.List = append(out.List, core.MCPServer{Name: s.Name, Status: status, Tools: len(s.Tools), Connector: s.Config.Type == claudeAIProxy, NoSignIn: s.noSignIn()})
 	}
 	return out
 }

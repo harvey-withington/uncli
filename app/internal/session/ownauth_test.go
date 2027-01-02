@@ -75,6 +75,11 @@ func TestUNCLISignsInForTheCLI(t *testing.T) {
 	}
 	resp.Body.Close()
 	waitFor("board", core.MCPConnected)
+	for _, sv := range s.View().MCP {
+		if sv.NoSignIn != (sv.Name == "local") {
+			t.Errorf("%s: NoSignIn = %v", sv.Name, sv.NoSignIn)
+		}
+	}
 
 	tok, ok := h.m.token(srv.MCP())
 	if !ok || tok.Access == "" || tok.Refresh == "" {

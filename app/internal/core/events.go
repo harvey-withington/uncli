@@ -392,6 +392,9 @@ type MCPServer struct {
 	// Connector: a connector of the provider's own account (claude.ai's),
 	// signed in and out on its site, so the CLI can't sign out of it.
 	Connector bool `json:"connector,omitempty"`
+	// NoSignIn: reached without a sign-in (a command, or a fixed key in the
+	// CLI's config), so there's nothing to sign out of.
+	NoSignIn bool `json:"noSignIn,omitempty"`
 	// Host: one of the embedding host's own servers (decision 0047), the
 	// host's to manage: the user can't turn it off or sign out of it.
 	Host bool `json:"host,omitempty"`
