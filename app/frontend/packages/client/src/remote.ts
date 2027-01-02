@@ -228,6 +228,7 @@ export function remoteBackend(tr: Transport): Backend {
     answerPairing: (id, allow) => call('AnswerPairing', id, allow),
     pairedDevices: () => call('PairedDevices'),
     revokeDevice: (id, approved) => call('RevokeDevice', id, !!approved),
+    unpair: () => call('Unpair'),
     // The servers the PC is paired with, whose sessions are its window's to
     // show (decisions 0031, 0058).
     remoteServers: () => call('RemoteServers'),

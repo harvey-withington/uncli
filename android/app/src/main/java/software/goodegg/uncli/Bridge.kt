@@ -87,11 +87,14 @@ class Bridge(private val activity: MainActivity) {
         return pc
     }
 
-    /** Forgets a PC here at once; it is told when it can be reached. */
+    /** Forgets a PC here at once. It's told too, if it can be reached now; an older one only ends its notifications. */
     private fun remove(pc: Pc) {
         store.remove(pc.key)
         ScreenLock.forget(pc)
-        UncliApp.io.execute { runCatching { PushLink.turnOff(activity, pc) } }
+        UncliApp.io.execute {
+            runCatching { PushLink.turnOff(activity, pc) }
+            runCatching { PcApi.unpair(pc) }
+        }
     }
 
     private fun pc(ask: JSONObject): Pc = store.byKey(ask.getString("pc")) ?: throw IOException("no such PC")

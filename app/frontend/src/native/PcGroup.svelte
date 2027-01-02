@@ -42,7 +42,10 @@
       <p class="note">{t('peers.noSessions')}</p>
     {:else if link.failed}
       <p class="note" role="status">{`${status} (${link.failed})`}</p>
-      <button class="btn small" onclick={() => link.retry()}><Icon name="rotate-ccw" size={14} />{t('mobile.tryAgain')}</button>
+      <div class="row">
+        <button class="btn small" onclick={() => link.retry()}><Icon name="rotate-ccw" size={14} />{t('mobile.tryAgain')}</button>
+        <button class="btn small" onclick={onforget} aria-label={t('pcs.unpair', { name: link.name })}>{t('mobile.forget')}</button>
+      </div>
     {:else}
       <p class="note" role="status"><Icon name="loader" spin size={13} /> {t('peers.connecting')}</p>
     {/if}
@@ -57,6 +60,10 @@
 <style>
   .btn {
     min-height: 40px;
+  }
+  .row {
+    display: flex;
+    gap: var(--space-2);
   }
   .btn.icon {
     flex: none;

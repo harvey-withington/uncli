@@ -1309,6 +1309,7 @@ export interface Backend {
   pairedDevices(): Promise<PairedDevice[]>
   // approved: the devices it let in too.
   revokeDevice(id: string, approved?: boolean): Promise<void>
+  unpair?(): Promise<void> // a remote client leaves the server's list; it's shut out at once
   // Remote servers (decision 0031): other UNCLIs the PC is paired with,
   // whose sessions its window shows. Pairing waits for Allow on the server.
   remoteServers(): Promise<PeerState[]>

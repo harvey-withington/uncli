@@ -18,8 +18,8 @@ android {
         applicationId = "software.goodegg.uncli"
         minSdk = 29
         targetSdk = 35
-        versionCode = 5
-        versionName = "0.3.0"
+        versionCode = 6
+        versionName = "0.3.1"
     }
     if (signing.exists()) {
         val key = Properties().apply { signing.inputStream().use { load(it) } }

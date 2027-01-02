@@ -19,8 +19,8 @@
   // (Appearance), its notifications (Application, from the slot, above the
   // PC's) and, first on Remote access, this device and the server it's
   // paired with: its nickname, shown instead of its address everywhere but
-  // here, and Forget this device, which drops its token here; the server
-  // keeps it listed until it's revoked there.
+  // here, and Forget this device, which drops its token here and takes it
+  // off the server's list.
 
   interface Props {
     title?: string // names the PC, where there are several
@@ -74,7 +74,7 @@
   }
 
   async function forget() {
-    const ok = await shell.confirm({ title: t('mobile.forgetTitle'), message: t('mobile.forgetBody', { server: nickname || server }), confirmLabel: t('mobile.forget'), danger: true })
+    const ok = await shell.confirm({ title: t('mobile.forgetTitle', { server: nickname || server }), message: t('mobile.forgetBody', { server: nickname || server }), confirmLabel: t('mobile.forget'), danger: true })
     if (ok) onforget()
   }
 </script>

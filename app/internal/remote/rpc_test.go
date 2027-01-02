@@ -38,7 +38,7 @@ var pinnedMethods = []string{
 	"StartContainerAccountSignIn", "StartContainerSignIn", "StartPairing", "StartSignIn", "StartSignInTerminal",
 	"StopContainers", "StopSignIn", "SubmitLoginCode", "SuggestedContainers", "SummarisePage", "Teach",
 	"TestDecisionModel", "TestNotification", "TestPush", "ThisPCName", "ToggleModifier", "Transcripts",
-	"TurnOffRemoteAccess", "UnlockFinish", "UnlockStart", "Unqueue", "UpdateStatus", "UploadLink", "Usage",
+	"TurnOffRemoteAccess", "UnlockFinish", "UnlockStart", "Unpair", "Unqueue", "UpdateStatus", "UploadLink", "Usage",
 	"UsageReport", "WatchFiles", "WatchRead", "WriteSignInTerminal",
 }
 
@@ -84,7 +84,7 @@ func TestEmbeddedMethods(t *testing.T) {
 		"BuildContainer", "SaveContainer", "RemoveContainer", "RemoveContainerConfig", "StopContainers", "SuggestedContainers", "ImportContainer",
 		"StartContainerSignIn", "FinishContainerAccountSignIn", "SignOutContainerAccount", "SignOutGuests",
 		"SetCLIVersion", "SetProviderVersion", "EnablePlugin", "DisablePlugin", "ReloadPlugins", "PluginHub", "InstallHubPlugin", "RemovePlugin",
-		"RemoteStatus", "PairedDevices", "StartPairing", "CancelPairing", "AnswerPairing", "RevokeDevice", "TurnOffRemoteAccess", "UnlockStart", "UnlockFinish"} {
+		"RemoteStatus", "PairedDevices", "StartPairing", "CancelPairing", "AnswerPairing", "RevokeDevice", "TurnOffRemoteAccess", "UnlockStart", "Unpair", "UnlockFinish"} {
 		if slices.Contains(got, m) {
 			t.Errorf("%s must not be offered to a host's page", m)
 		}

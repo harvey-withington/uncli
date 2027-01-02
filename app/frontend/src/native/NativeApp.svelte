@@ -14,6 +14,7 @@
   import type { PushSwitch } from '../mobile/push'
   import AddPc from './AddPc.svelte'
   import type { NativeHost, PhonePC } from './host'
+  import PcList from './PcList.svelte'
   import PcGroup from './PcGroup.svelte'
   import { PcLink } from './pclink.svelte'
   import PcScope from './PcScope.svelte'
@@ -148,12 +149,18 @@
     link.destroy()
   }
 
+  async function unpair(link: PcLink) {
+    const ok = link.state === 'unpaired' ||
+      (await shell.confirm({ title: t('mobile.forgetTitle', { server: link.name }), message: t('mobile.forgetBody', { server: link.name }), confirmLabel: t('mobile.forget'), danger: true }))
+    if (ok) await forget(link)
+  }
+
   const pushFor = (link: PcLink): PushSwitch => ({
     on: async () => ((await host.pushOn(link.pc.key)) ? 'on' : 'refused'),
     off: () => host.pushOff(link.pc.key),
   })
 
-  // Back closes Add a PC.
+  // Back closes Your PCs.
   $effect(() => {
     if (adding) return hold(() => (adding = false))
   })
@@ -188,12 +195,12 @@
           <img src="./icon-192.png" alt="" width="28" height="28" />
           <strong>UNCLI</strong>
           {#if links.length}
-            <button class="btn ghost icon" onclick={() => (adding = true)} aria-label={t('pcs.add')} title={t('pcs.add')}><Icon name="plus" /></button>
+            <button class="btn ghost pcs" onclick={() => (adding = true)} title={t('pcs.yours')}><Icon name="monitor" size={16} />{t('pcs.label')}</button>
           {/if}
         </header>
         <main aria-label={t('pcs.label')}>
           {#each links as link (link)}
-            <PcGroup {link} onforget={() => forget(link)} />
+            <PcGroup {link} onforget={() => unpair(link)} />
           {/each}
           {#if loaded && !links.length}
             <h1>{t('pcs.addFirst')}</h1>
@@ -214,7 +221,11 @@
   <PcScope {link} deviceName={link.pc.device || loadDeviceName()} push={pushFor(link)} onpick={picked} onrename={n => rename(link, n)} onforget={() => forget(link)} />
 {/each}
 {#if adding}
-  <Modal title={t('pcs.add')} width={440} onclose={() => (adding = false)}><AddPc {host} onadded={added} /></Modal>
+  <Modal title={t('pcs.yours')} width={440} onclose={() => (adding = false)}>
+    <PcList {links} onunpair={unpair} />
+    <h3>{t('pcs.add')}</h3>
+    <AddPc {host} onadded={added} />
+  </Modal>
 {/if}
 <ConfirmDialog />
 <Toasts />
@@ -259,6 +270,10 @@
   .bar .btn {
     min-width: 44px;
     min-height: 44px;
+  }
+  h3 {
+    margin: var(--space-4) 0 var(--space-2);
+    font-size: var(--text-md);
   }
   main {
     padding: var(--space-3) var(--space-3) var(--space-6);

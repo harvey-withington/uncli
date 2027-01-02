@@ -51,6 +51,11 @@ object PcApi {
         rpc(pc, "PushUnsubscribe")
     }
 
+    /** This phone leaves the PC's list of devices. */
+    fun unpair(pc: Pc) {
+        rpc(pc, "Unpair")
+    }
+
     private fun rpc(pc: Pc, method: String, vararg params: Any): Any? {
         val req = JSONObject().put("jsonrpc", "2.0").put("id", 1).put("method", method).put("params", JSONArray(params.toList()))
         val (code, res) = post("${pc.base}/rpc", req, pc.token)
