@@ -102,7 +102,7 @@ jobs:
           printf 'storeFile=uncli-android.p12\npassword=%s\n' "$PASSWORD" > "$UNCLI_ANDROID_SIGNING/android.properties"
           npm --prefix app/frontend ci
           npm --prefix app/frontend run build:android
-          (cd android && ./gradlew --no-daemon assembleRelease testReleaseUnitTest)
+          (cd android && ./gradlew --no-daemon checkNotices assembleRelease testReleaseUnitTest)
           cp android/app/build/outputs/apk/release/app-release.apk "uncli-android-$UNCLI_VERSION.apk"
 
       - name: Add it to the release

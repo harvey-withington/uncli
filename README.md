@@ -240,6 +240,12 @@ UNCLI can serve its sessions to your phone, or another PC, over
 3. On the phone, add the page to the home screen and turn on notifications
    in its Settings (all, approvals only, or off, per phone).
 
+With several PCs, the Android app holds them all in one list: download
+`uncli-android-<version>.apk` from the
+[releases](https://github.com/harvey-withington/uncli/releases) on your phone,
+open it, and scan each PC's code. It's an early version, from outside the
+Play Store, and needs Android 10 or newer with Google Play services.
+
 The phone sees the PC's sessions live, sends messages and photos, answers
 approvals (the trace says it was answered there), and starts sessions in a
 folder it browses on the PC. UNCLI listens only on this PC and its

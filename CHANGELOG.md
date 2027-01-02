@@ -4,9 +4,13 @@ What changed in each release of UNCLI, newest first. The release workflow
 publishes a version's section as its release notes, so each heading is
 `## <version>` exactly as tagged, without the v.
 
-## Unreleased
+## 0.34.0-alpha
 
-- **An Android app for all your PCs.** Pair it with each PC and every session is in one list, with notifications that open the right one. It's an early version: download `uncli-android-<version>.apk` from the release on your phone and open it. It says when there's a newer one. The web apps stay as they were.
+All your PCs in one Android app.
+
+- **An Android app for all your PCs.** Pair it with each PC and every session is in one list, with notifications that open the right one. Pairing a device or enabling a plugin asks for the phone's fingerprint, face or PIN. It says when there's a newer version. The web apps stay as they were.
+  - **To install it,** open this page on your phone, download `uncli-android-0.34.0-alpha.apk` and open it. It needs Android 10 or newer (11 for changes that ask for the phone's unlock), with Google Play services.
+  - **It's an early version**, and not from the Play Store, so Google Play Protect may offer to scan it first.
 - **Session names and dates are readable on a phone.** Rename, Archive and Delete covered them in the list. They're now behind a ⋯ on each session.
 - **Unpairing a phone takes it off the PC's list too.** The PC used to keep listing it until you revoked it there.
 

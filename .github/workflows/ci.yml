@@ -84,4 +84,4 @@ jobs:
 
       - name: Build and test
         working-directory: android
-        run: ./gradlew --no-daemon assembleDebug testDebugUnitTest lintDebug
+        run: ./gradlew --no-daemon assembleDebug testDebugUnitTest lintDebug checkNotices

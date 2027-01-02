@@ -58,3 +58,23 @@ dependencies {
     implementation("androidx.webkit:webkit:1.12.1")
     testImplementation("junit:junit:4.13.2")
 }
+
+// Every library in the app is in THIRD-PARTY-NOTICES.md, through
+// notices/libraries.json: one that's missing there, or gone from here, fails.
+tasks.register("checkNotices") {
+    val listed = rootProject.file("notices/libraries.json")
+    val used = configurations.named("releaseRuntimeClasspath").flatMap { it.incoming.resolutionResult.rootComponent }
+    doLast {
+        val names = mutableSetOf<String>()
+        fun walk(c: org.gradle.api.artifacts.result.ResolvedComponentResult) {
+            for (d in c.dependencies.filterIsInstance<org.gradle.api.artifacts.result.ResolvedDependencyResult>()) {
+                val id = d.selected.moduleVersion ?: continue
+                if (names.add("${id.group}:${id.name}")) walk(d.selected)
+            }
+        }
+        walk(used.get())
+        val known = Regex("\"([\\w.-]+:[\\w.-]+)\"").findAll(listed.readText()).map { it.groupValues[1] }.toSet()
+        val wrong = (names - known).map { "$it isn't listed" } + (known - names).map { "$it isn't used" }
+        check(wrong.isEmpty()) { "android/notices/libraries.json: " + wrong.joinToString("; ") + ". Then run npm run notices." }
+    }
+}

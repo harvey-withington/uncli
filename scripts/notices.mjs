@@ -9,6 +9,9 @@
 // which is a superset of what Vite bundles. Licence texts are read from the
 // module cache and node_modules, so run `npm ci` in app/frontend first.
 //
+// Android: the app's libraries, by licence, from android/notices (its own
+// check, ./gradlew checkNotices, fails for one that isn't listed there).
+//
 // --check exits 1 if the file is out of date, without writing it.
 
 import { execFileSync, execSync } from 'node:child_process'
@@ -84,6 +87,14 @@ function section(p) {
   return `${head}\n\n${body}`
 }
 
+function androidLibraries() {
+  const dir = join(root, 'android', 'notices')
+  return JSON.parse(readFileSync(join(dir, 'libraries.json'), 'utf8')).map(l => {
+    const terms = l.text ? '```text\n' + readFileSync(join(dir, l.text), 'utf8').replace(/\r\n/g, '\n').trim() + '\n```' : `Its terms: ${l.url}`
+    return `### ${l.licence}\n\n${l.libraries.map(n => `- ${n}`).join('\n')}\n\n${terms}`
+  })
+}
+
 const goList = goModules()
 const npmList = npmPackages()
 
@@ -106,6 +117,12 @@ ${goList.map(section).join('\n\n')}
 ## Frontend packages (${npmList.length})
 
 ${npmList.map(section).join('\n\n')}
+
+## The Android app's libraries
+
+The Android app also has the frontend packages above.
+
+${androidLibraries().join('\n\n')}
 `
 
 if (process.argv.includes('--check')) {

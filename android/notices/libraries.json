@@ -1,0 +1,88 @@
+[
+  {
+    "licence": "Apache License 2.0",
+    "text": "apache-2.0.txt",
+    "libraries": [
+      "androidx.activity:activity",
+      "androidx.annotation:annotation",
+      "androidx.annotation:annotation-experimental",
+      "androidx.annotation:annotation-jvm",
+      "androidx.arch.core:core-common",
+      "androidx.arch.core:core-runtime",
+      "androidx.asynclayoutinflater:asynclayoutinflater",
+      "androidx.collection:collection",
+      "androidx.coordinatorlayout:coordinatorlayout",
+      "androidx.core:core",
+      "androidx.cursoradapter:cursoradapter",
+      "androidx.customview:customview",
+      "androidx.documentfile:documentfile",
+      "androidx.drawerlayout:drawerlayout",
+      "androidx.exifinterface:exifinterface",
+      "androidx.fragment:fragment",
+      "androidx.interpolator:interpolator",
+      "androidx.legacy:legacy-support-core-ui",
+      "androidx.legacy:legacy-support-core-utils",
+      "androidx.lifecycle:lifecycle-common",
+      "androidx.lifecycle:lifecycle-livedata",
+      "androidx.lifecycle:lifecycle-livedata-core",
+      "androidx.lifecycle:lifecycle-runtime",
+      "androidx.lifecycle:lifecycle-viewmodel",
+      "androidx.lifecycle:lifecycle-viewmodel-savedstate",
+      "androidx.loader:loader",
+      "androidx.localbroadcastmanager:localbroadcastmanager",
+      "androidx.print:print",
+      "androidx.savedstate:savedstate",
+      "androidx.slidingpanelayout:slidingpanelayout",
+      "androidx.swiperefreshlayout:swiperefreshlayout",
+      "androidx.tracing:tracing",
+      "androidx.versionedparcelable:versionedparcelable",
+      "androidx.viewpager:viewpager",
+      "androidx.webkit:webkit",
+      "com.google.android.datatransport:transport-api",
+      "com.google.android.datatransport:transport-backend-cct",
+      "com.google.android.datatransport:transport-runtime",
+      "com.google.code.findbugs:jsr305",
+      "com.google.code.gson:gson",
+      "com.google.crypto.tink:tink",
+      "com.google.errorprone:error_prone_annotations",
+      "com.google.firebase:firebase-annotations",
+      "com.google.firebase:firebase-components",
+      "com.google.firebase:firebase-encoders",
+      "com.google.firebase:firebase-encoders-json",
+      "javax.inject:javax.inject",
+      "org.jetbrains.kotlin:kotlin-stdlib",
+      "org.jetbrains.kotlinx:kotlinx-coroutines-bom",
+      "org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm",
+      "org.jetbrains:annotations",
+      "org.unifiedpush.android:connector",
+      "org.unifiedpush.android:embedded-fcm-distributor"
+    ]
+  },
+  {
+    "licence": "BSD 3-Clause",
+    "text": "protobuf.txt",
+    "libraries": [
+      "com.google.protobuf:protobuf-java"
+    ]
+  },
+  {
+    "licence": "Android Software Development Kit License",
+    "url": "https://developer.android.com/studio/terms.html",
+    "libraries": [
+      "com.google.android.gms:play-services-base",
+      "com.google.android.gms:play-services-basement",
+      "com.google.android.gms:play-services-tasks",
+      "com.google.android.odml:image"
+    ]
+  },
+  {
+    "licence": "ML Kit Terms of Service",
+    "url": "https://developers.google.com/ml-kit/terms",
+    "libraries": [
+      "com.google.android.gms:play-services-code-scanner",
+      "com.google.mlkit:barcode-scanning-common",
+      "com.google.mlkit:common",
+      "com.google.mlkit:vision-common"
+    ]
+  }
+]
