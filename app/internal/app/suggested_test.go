@@ -85,14 +85,14 @@ func TestImportFromADevice(t *testing.T) {
 	ctx := context.Background()
 	root := suggestingRepo(t, "containers.yaml", teamDev)
 	p := suggested(t, svc, root).Containers[0].Profile
-	if err := svc.ImportContainerFrom(ctx, p, root, "team-dev", "DEVIANT"); err != nil {
+	if err := svc.ImportContainerFrom(ctx, p, root, "team-dev", "DESKTOP"); err != nil {
 		t.Fatal(err)
 	}
 	got, _ := find(svc.Containers(ctx), "team-dev")
-	if got.From == nil || got.From.Device != "DEVIANT" {
+	if got.From == nil || got.From.Device != "DESKTOP" {
 		t.Fatalf("from = %+v", got.From)
 	}
-	if len(n.shown) != 1 || !strings.Contains(n.shown[0].Body, `DEVIANT imported the container "Team dev"`) {
+	if len(n.shown) != 1 || !strings.Contains(n.shown[0].Body, `DESKTOP imported the container "Team dev"`) {
 		t.Errorf("notes = %+v", n.shown)
 	}
 	// Synced at this PC: no longer the device's, and no note.
@@ -110,8 +110,8 @@ func TestSignedInFromADevice(t *testing.T) {
 	svc := editService(t)
 	n := &notes{}
 	svc.notifier = n
-	svc.SignedInFrom("TROPIX", CLIStatus{Provider: "claude", LoggedIn: true, Email: "you@example.com"})
-	if len(n.shown) != 1 || n.shown[0].Body != "TROPIX signed Claude Code in on this PC, as you@example.com." {
+	svc.SignedInFrom("LAPTOP", CLIStatus{Provider: "claude", LoggedIn: true, Email: "you@example.com"})
+	if len(n.shown) != 1 || n.shown[0].Body != "LAPTOP signed Claude Code in on this PC, as you@example.com." {
 		t.Errorf("notes = %+v", n.shown)
 	}
 }
@@ -269,9 +269,9 @@ func TestSetUpFromADevice(t *testing.T) {
 	svc := editService(t)
 	n := &notes{}
 	svc.notifier = n
-	svc.SetUpFrom("TROPIX", "codex", "installed Codex 2.14.0")
+	svc.SetUpFrom("LAPTOP", "codex", "installed Codex 2.14.0")
 	svc.SetUpFrom("", "codex", "installed Codex 2.14.0")
-	if len(n.shown) != 1 || n.shown[0].Body != "TROPIX installed Codex 2.14.0 on this PC." {
+	if len(n.shown) != 1 || n.shown[0].Body != "LAPTOP installed Codex 2.14.0 on this PC." {
 		t.Errorf("notes = %+v", n.shown)
 	}
 }

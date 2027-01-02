@@ -21,8 +21,8 @@ import (
 // reached it by; an address or localhost keeps the plain name.
 func TestPWANamedForMachine(t *testing.T) {
 	for host, want := range map[string]string{
-		"deviant.tail1234.ts.net:9871": "deviant",
-		"deviant.tail1234.ts.net":      "deviant",
+		"desktop.tail1234.ts.net:9871": "desktop",
+		"desktop.tail1234.ts.net":      "desktop",
 		"100.101.102.103:9871":         "",
 		"[fd7a:115c::1]:9871":          "",
 		"127.0.0.1:9871":               "",
@@ -32,7 +32,7 @@ func TestPWANamedForMachine(t *testing.T) {
 			t.Errorf("machineName(%q) = %q, want %q", host, got, want)
 		}
 	}
-	named, err := namedManifest([]byte(`{"name":"UNCLI","short_name":"UNCLI","scope":"/m/"}`), "deviant", "")
+	named, err := namedManifest([]byte(`{"name":"UNCLI","short_name":"UNCLI","scope":"/m/"}`), "desktop", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -40,7 +40,7 @@ func TestPWANamedForMachine(t *testing.T) {
 	if err := json.Unmarshal(named, &m); err != nil {
 		t.Fatal(err)
 	}
-	if m["name"] != "UNCLI - deviant" || m["short_name"] != "UNCLI deviant" || m["scope"] != "/m/" {
+	if m["name"] != "UNCLI - desktop" || m["short_name"] != "UNCLI desktop" || m["scope"] != "/m/" {
 		t.Errorf("named manifest = %v", m)
 	}
 	plain := []byte(`{"name":"UNCLI"}`)

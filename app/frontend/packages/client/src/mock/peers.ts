@@ -11,8 +11,8 @@ export function mockPeers(changed: (l: PeerState[]) => void, server: (key: strin
   const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString()
   let list: PeerState[] = params.get('peers') === 'on'
     ? [
-      { key: 'workshop.tail2ebd58.ts.net:9871', url: 'https://workshop.tail2ebd58.ts.net:9871', name: 'workshop', device: 'd7', state: 'online', lastOnline: ago(0), app: '0.4.0', protocol: 1 },
-      { key: 'studio.tail2ebd58.ts.net:9871', url: 'https://studio.tail2ebd58.ts.net:9871', name: 'studio', device: 'd2', state: 'offline', error: "can't reach studio: connection timed out", lastOnline: ago(180), app: '0.4.0', protocol: 1 },
+      { key: 'workshop.tail1234.ts.net:9871', url: 'https://workshop.tail1234.ts.net:9871', name: 'workshop', device: 'd7', state: 'online', lastOnline: ago(0), app: '0.4.0', protocol: 1 },
+      { key: 'studio.tail1234.ts.net:9871', url: 'https://studio.tail1234.ts.net:9871', name: 'studio', device: 'd2', state: 'offline', error: "can't reach studio: connection timed out", lastOnline: ago(180), app: '0.4.0', protocol: 1 },
     ]
     : []
   const backends: Record<string, Backend> = {}
@@ -44,7 +44,7 @@ export function mockPeers(changed: (l: PeerState[]) => void, server: (key: strin
       list = list.filter(s => s.key !== key)
       tell()
     },
-    async thisPCName() { return 'DEVIANT' },
+    async thisPCName() { return 'DESKTOP' },
     peer(key: string): Backend {
       return (backends[key] ??= withServer({ ...server(key), kind: 'http' }, key))
     },

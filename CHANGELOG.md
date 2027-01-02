@@ -336,7 +336,7 @@ session is on.
   branch), so you can see which branch an agent is working on without
   opening an editor.
 - **The phone app is named for UNCLI and its PC.** It installs as "UNCLI -
-  deviant", say, so it can't be mistaken for another app installed from
+  desktop", say, so it can't be mistaken for another app installed from
   the same PC. Remove the old one and add it to the home screen again to
   get the new name.
 - What a session can use of yours (your MCP servers and connectors, your

@@ -157,12 +157,12 @@ func TestReplacedMCPServers(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(dir, "config"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	user := `{"mcpServers":{"bruv-home":{"serverUrl":"https://ripped.example/repos/r1/mcp"},"mine":{"command":"node","args":["mine.mjs"]}}}`
+	user := `{"mcpServers":{"bruv-home":{"serverUrl":"https://homeserver.example/repos/r1/mcp"},"mine":{"command":"node","args":["mine.mjs"]}}}`
 	if err := os.WriteFile(filepath.Join(dir, "config", mcpConfigFile), []byte(user), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	shared := a.SharedMCP(core.LaunchSpec{})
-	if len(shared) != 2 || shared[0].Name != "bruv-home" || shared[0].URL != "https://ripped.example/repos/r1/mcp" || shared[1].Command != "node" {
+	if len(shared) != 2 || shared[0].Name != "bruv-home" || shared[0].URL != "https://homeserver.example/repos/r1/mcp" || shared[1].Command != "node" {
 		t.Errorf("shared = %+v", shared)
 	}
 	if a.SharedMCP(core.LaunchSpec{Isolated: true}) != nil {

@@ -9,7 +9,7 @@ describe('pairing links', () => {
     expect(pairCodeFromHash('#x=1&pair=AB12CD34EF')).toBe('AB12CD34EF')
     expect(pairCodeFromHash('#pair=<script>')).toBe('')
     expect(pairCodeFromHash('')).toBe('')
-    expect(sessionFromHash('#s=deviant.ts.net%3A9871~abc')).toBe('deviant.ts.net:9871~abc')
+    expect(sessionFromHash('#s=desktop.ts.net%3A9871~abc')).toBe('desktop.ts.net:9871~abc')
   })
 
   it('takes a typed code however it was written', () => {

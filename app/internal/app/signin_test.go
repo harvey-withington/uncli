@@ -73,7 +73,7 @@ func TestSignInWithACodeFromADevice(t *testing.T) {
 	svc, _, n := signInService(t)
 	ctx := context.Background()
 
-	start, err := svc.StartSignIn(ctx, "antigravity", "TROPIX")
+	start, err := svc.StartSignIn(ctx, "antigravity", "LAPTOP")
 	if err != nil || start.Approve || start.URL != "https://accounts.google.com/o/oauth2/auth?client_id=test" {
 		t.Fatalf("start = %+v, %v", start, err)
 	}
@@ -84,13 +84,13 @@ func TestSignInWithACodeFromADevice(t *testing.T) {
 		t.Errorf("said %q for a sign-in that failed", got)
 	}
 
-	if _, err := svc.StartSignIn(ctx, "antigravity", "TROPIX"); err != nil {
+	if _, err := svc.StartSignIn(ctx, "antigravity", "LAPTOP"); err != nil {
 		t.Fatal(err)
 	}
 	if st, err := svc.FinishSignIn(ctx, "antigravity", " good\n"); err != nil || !st.LoggedIn || len(st.Models) != 1 {
 		t.Fatalf("a good code: %+v, %v", st, err)
 	}
-	if got := n.first(); len(got) != 1 || !strings.HasPrefix(got[0], "TROPIX signed Antigravity CLI in on this PC") {
+	if got := n.first(); len(got) != 1 || !strings.HasPrefix(got[0], "LAPTOP signed Antigravity CLI in on this PC") {
 		t.Errorf("notes = %q", got)
 	}
 }
@@ -124,7 +124,7 @@ func TestSignInApprovedFromADevice(t *testing.T) {
 		}
 	}
 
-	start, err := svc.StartSignIn(ctx, "grok", "TROPIX")
+	start, err := svc.StartSignIn(ctx, "grok", "LAPTOP")
 	if err != nil || !start.Approve || start.Code != "ABCD-1234" || start.URL != "https://accounts.x.ai/device" {
 		t.Fatalf("start = %+v, %v", start, err)
 	}
@@ -139,14 +139,14 @@ func TestSignInApprovedFromADevice(t *testing.T) {
 	if err := os.Remove(filepath.Join(dir, "answer")); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := svc.StartSignIn(ctx, "grok", "TROPIX"); err != nil {
+	if _, err := svc.StartSignIn(ctx, "grok", "LAPTOP"); err != nil {
 		t.Fatal(err)
 	}
 	answer("approve")
 	if st := ended(t, svc, "grok"); st.Error != "" || !st.Status.LoggedIn {
 		t.Errorf("approved: %+v", st)
 	}
-	if got := n.first(); len(got) != 1 || !strings.HasPrefix(got[0], "TROPIX signed Grok") {
+	if got := n.first(); len(got) != 1 || !strings.HasPrefix(got[0], "LAPTOP signed Grok") {
 		t.Errorf("notes = %q", got)
 	}
 }
@@ -193,7 +193,7 @@ func TestSignInAgainThatFails(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if start, err := svc.StartSignIn(context.Background(), "grok", "TROPIX"); err == nil {
+	if start, err := svc.StartSignIn(context.Background(), "grok", "LAPTOP"); err == nil {
 		t.Errorf("start = %+v", start)
 	}
 	if got := n.bodies(); len(got) != 0 {
@@ -207,7 +207,7 @@ func TestStartSignInNeedsALink(t *testing.T) {
 	for i := range svc.providers {
 		svc.providers[i].SignIn = "elsewhere"
 	}
-	if _, err := svc.StartSignIn(context.Background(), "antigravity", "TROPIX"); err == nil || !strings.Contains(err.Error(), "terminal") {
+	if _, err := svc.StartSignIn(context.Background(), "antigravity", "LAPTOP"); err == nil || !strings.Contains(err.Error(), "terminal") {
 		t.Errorf("err = %v", err)
 	}
 }

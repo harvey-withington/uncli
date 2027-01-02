@@ -36,7 +36,7 @@ describe('recent folders in New session', () => {
     // Its sessions come once it's connected, as on the sidebar.
     expect(await screen.findByText('Nightly build keeps timing out', {}, { timeout: 5000 })).toBeInTheDocument()
     const dialog = await openOnCode()
-    await fireEvent.change(dialog.getByRole('combobox', { name: 'Where' }), { target: { value: 'workshop.tail2ebd58.ts.net:9871' } })
+    await fireEvent.change(dialog.getByRole('combobox', { name: 'Where' }), { target: { value: 'workshop.tail1234.ts.net:9871' } })
     await fireEvent.click(await dialog.findByRole('radio', { name: /^Code/ }))
     await waitFor(() => expect(within(dialog.getByRole('group', { name: 'Recent folders' })).getByRole('button', { name: 'uncli' })).toHaveAttribute('title', 'D:\\builds\\uncli'))
     expect(within(dialog.getByRole('group', { name: 'Recent folders' })).queryByRole('button', { name: 'cowork' })).toBeNull()

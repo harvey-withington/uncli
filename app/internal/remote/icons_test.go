@@ -21,7 +21,7 @@ func TestPCIcons(t *testing.T) {
 	dir := os.Getenv("UNCLI_TEST_ICONS")
 	for _, name := range []string{"icon-192.png", "icon-512.png", maskableIcon} {
 		seen := map[string]string{}
-		for _, machine := range []string{"deviant", "tropix", "ripped"} {
+		for _, machine := range []string{"desktop", "laptop", "homeserver"} {
 			b, err := pcIcon(files, name, machine, colourFor(machine, ""))
 			if err != nil {
 				t.Fatal(err)
@@ -46,7 +46,7 @@ func TestPCIcons(t *testing.T) {
 			}
 		}
 	}
-	if colourFor("Deviant", "") != colourFor("deviant", "") || colourFor("deviant", "pink") != "pink" {
+	if colourFor("Desktop", "") != colourFor("desktop", "") || colourFor("desktop", "pink") != "pink" {
 		t.Error("a PC's colour is the chosen one, else its name's, however that's written")
 	}
 	for _, c := range app.IconColours {

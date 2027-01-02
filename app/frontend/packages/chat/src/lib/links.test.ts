@@ -9,8 +9,8 @@ describe('answer links', () => {
   })
 
   it('opens file links as the Antigravity CLI writes them', () => {
-    expect(linkTarget('file:///S:/Local/Code/Projects/dummy-project/dummy-project-1.0/app/README.md', work))
-      .toEqual({ kind: 'file', path: 'S:/Local/Code/Projects/dummy-project/dummy-project-1.0/app/README.md', line: 0 })
+    expect(linkTarget('file:///D:/Work/Code/Projects/dummy-project/dummy-project-1.0/app/README.md', work))
+      .toEqual({ kind: 'file', path: 'D:/Work/Code/Projects/dummy-project/dummy-project-1.0/app/README.md', line: 0 })
     expect(linkTarget('file:///C:/My%20Project/main.go#L12-L20', work)).toEqual({ kind: 'file', path: 'C:/My Project/main.go', line: 12 })
     expect(linkTarget('file:///home/you/x.ts', work)).toEqual({ kind: 'file', path: '/home/you/x.ts', line: 0 })
   })

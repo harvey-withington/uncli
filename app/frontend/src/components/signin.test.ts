@@ -69,7 +69,7 @@ describe('A turn whose sign-in failed on a paired UNCLI', () => {
       // The window as the app runs it: this PC's backend, with its paired servers'.
       const base = mockBackend()
       const here = vi.spyOn(base, 'signIn')
-      const workshop = base.peer('workshop.tail2ebd58.ts.net:9871')
+      const workshop = base.peer('workshop.tail1234.ts.net:9871')
       const there = vi.spyOn(workshop, 'signIn')
       render(App, { props: { backend: combinedBackend(base) } })
       await fireEvent.click(await screen.findByText('Draft the 0.4 release notes', {}, { timeout: 6000 }))
