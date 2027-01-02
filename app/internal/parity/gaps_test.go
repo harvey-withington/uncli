@@ -40,10 +40,10 @@ func but(all []string, less ...string) []string {
 // wrote without asking until its plugin told it to ask (2026-12-25).
 var seenToAsk = map[string]string{
 	"claude":      "TestEveryRealProvider, 2.1.358",
-	"antigravity": "TestEveryRealProvider, 1.6.4",
-	"copilot":     "TestEveryRealProvider, 1.0.125",
+	"antigravity": "TestEveryRealProvider, 1.6.7",
+	"copilot":     "TestEveryRealProvider, 1.0.129",
 	"grok":        "testdata/streams/grok/1.0.50/tools-allow and tools-deny",
-	"opencode":    "TestEveryRealProvider, 2.5.1",
+	"opencode":    "TestEveryRealProvider, 2.7.0",
 }
 
 // gaps is what doesn't work yet, on which providers. It is for closing:

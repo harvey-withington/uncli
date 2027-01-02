@@ -8,6 +8,8 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+
+	"github.com/harvey-withington/uncli/app/internal/adapter/statefile"
 )
 
 // prepareState writes what the manifest puts in the state folder before the
@@ -62,7 +64,7 @@ func mergeSettings(path string, values map[string]any) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
-	return writeIfChanged(path, out.Bytes(), mode)
+	return statefile.Write(path, out.Bytes(), mode)
 }
 
 // setValues sets values in dst, going into objects both have, and says

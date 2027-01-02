@@ -21,12 +21,13 @@ import (
 	"sync"
 
 	plugin "github.com/harvey-withington/uncli/app/internal/adapter/manifest"
+	"github.com/harvey-withington/uncli/app/internal/adapter/statefile"
 	"github.com/harvey-withington/uncli/app/internal/attach"
 	"github.com/harvey-withington/uncli/app/internal/core"
 )
 
 // PinnedVersion is the Antigravity CLI release this build of UNCLI is tested with.
-const PinnedVersion = "1.6.4"
+const PinnedVersion = "1.6.7"
 
 //go:embed acp.yaml
 var acpYAML []byte
@@ -175,7 +176,7 @@ func (a *Adapter) writeSettings() error {
 	if err != nil {
 		return err
 	}
-	return writeIfChanged(path, b, 0o644)
+	return statefile.Write(path, b, 0o644)
 }
 
 // NewDriver speaks ACP with one CLI process. Its MCP servers are in its
@@ -267,18 +268,4 @@ func (a *Adapter) NewParser() core.Parser                      { return a.acp.Ne
 func (a *Adapter) LostConversation(stderr string) bool {
 	s := strings.ToLower(stderr)
 	return strings.Contains(s, "conversation") && (strings.Contains(s, "not found") || strings.Contains(s, "no such"))
-}
-
-func writeIfChanged(path string, b []byte, mode os.FileMode) error {
-	if old, err := os.ReadFile(path); err == nil && bytes.Equal(old, b) {
-		return nil
-	}
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, b, mode); err != nil {
-		return err
-	}
-	if err := os.Rename(tmp, path); err != nil {
-		return fmt.Errorf("writing %s: %w", path, err)
-	}
-	return nil
 }
