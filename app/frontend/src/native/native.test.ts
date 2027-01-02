@@ -198,6 +198,43 @@ describe('the link to Android', () => {
     expect(unpaired).toHaveBeenCalled()
   })
 
+  it('unlocks with the phone’s own lock, then makes the change', async () => {
+    const host = androidHost(port)
+    const off = host.backend(pc, () => {}).revokeDevice('d2')
+    // reply answers the nth message, a call to the PC, and says which it was.
+    const reply = async (n: number, result: object) => {
+      await waitFor(() => expect(sent).toHaveLength(n))
+      const ask = sent[n - 1]!
+      say({ id: ask.id, head: { status: 200, headers: { 'content-type': 'application/json' } } })
+      say({ id: ask.id, chunk: bytes(JSON.stringify({ jsonrpc: '2.0', id: 1, ...result })), end: true })
+      return (JSON.parse(atob(String(ask.body))) as { method: string; params: unknown[] })
+    }
+    expect((await reply(1, { error: { code: -32001, message: 'locked' } })).method).toBe('RevokeDevice')
+    expect((await reply(2, { result: { challenge: 'Y2g', host: 'desktop.example.ts.net', credential: '', device: 'd1', name: 'Pixel' } })).method).toBe('UnlockStart')
+    await waitFor(() => expect(sent).toHaveLength(3))
+    expect(sent[2]).toMatchObject({ op: 'unlock', pc: DESKTOP, challenge: 'Y2g', host: 'desktop.example.ts.net', credential: '' })
+    const answer = { credential: 'a', clientData: 'b', authData: 'c', key: 'd' }
+    say({ id: sent[2]!.id, ok: answer })
+    expect(await reply(4, { result: null })).toMatchObject({ method: 'UnlockFinish', params: [answer] })
+    expect((await reply(5, { result: null })).method).toBe('RevokeDevice')
+    await off
+  })
+
+  it('makes no change when the phone isn’t unlocked', async () => {
+    const host = androidHost(port)
+    const off = host.backend(pc, () => {}).revokeDevice('d2')
+    off.catch(() => {})
+    for (const [n, result] of [[1, { error: { code: -32001, message: 'locked' } }], [2, { result: { challenge: 'Y2g', host: 'h', credential: 'a', device: 'd1', name: 'Pixel' } }]] as const) {
+      await waitFor(() => expect(sent).toHaveLength(n))
+      say({ id: sent[n - 1]!.id, head: { status: 200, headers: { 'content-type': 'application/json' } } })
+      say({ id: sent[n - 1]!.id, chunk: bytes(JSON.stringify({ jsonrpc: '2.0', id: 1, ...result })), end: true })
+    }
+    await waitFor(() => expect(sent).toHaveLength(3))
+    say({ id: sent[2]!.id, error: 'Not unlocked, so nothing was changed.' })
+    await expect(off).rejects.toThrow('Not unlocked')
+    expect(sent).toHaveLength(3)
+  })
+
   it('follows a PC’s events, and stops the request with the subscription', async () => {
     const host = androidHost(port)
     const changed = vi.fn()

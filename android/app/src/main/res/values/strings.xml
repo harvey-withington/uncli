@@ -10,5 +10,12 @@
     <string name="unreadable_title">A session needs you</string>
     <string name="unreadable_body">The notification couldn\'t be read. Open UNCLI to see it.</string>
     <string name="old_webview">Update Android System WebView in the Play Store, then open UNCLI again.</string>
+    <string name="unlock_title">Unlock to go on</string>
+    <string name="unlock_body">This changes who can reach %1$s, or what runs on it.</string>
+    <string name="unlock_first">The first time also sets this phone\'s lock up with %1$s, which tells you there and on your other devices.</string>
+    <string name="unlock_refused">Not unlocked, so nothing was changed.</string>
+    <string name="unlock_none">This change needs a screen lock. Set a PIN or fingerprint in the phone\'s settings, then try again.</string>
+    <string name="unlock_old">This change needs Android 11 or newer. Make it at the PC, or in its web app.</string>
+    <string name="unlock_lost">This phone\'s lock no longer matches the one the PC knows. Forget this pairing and pair again.</string>
     <string name="download">download</string>
 </resources>

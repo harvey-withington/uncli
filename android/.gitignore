@@ -3,4 +3,7 @@
 build/
 local.properties
 *.apk
+*.p12
+*.jks
+android.properties
 app/src/main/assets/www/

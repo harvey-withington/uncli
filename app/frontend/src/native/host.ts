@@ -2,8 +2,7 @@
 // keeps the paired PCs and each one's token, makes every request to them,
 // scans pairing codes and gets notifications. The pages never see a token
 // and can't name an address: a request says which PC, and a path.
-import { httpBackend, type Backend } from '@goodegg/uncli-chat/lib/api'
-import { t } from '@goodegg/uncli-chat/lib/i18n.svelte'
+import { httpBackend, type Backend, type UnlockAnswer } from '@goodegg/uncli-chat/lib/api'
 import { fetchVersion, type ServerVersion } from '../mobile/version'
 
 // PhonePC is a PC this phone is paired with. key names it in session ids
@@ -165,8 +164,12 @@ export function androidHost(port: Port): NativeHost {
     backend: (pc, unauthorized) => ({
       ...httpBackend({
         base: pc.base, token: () => null, unauthorized, setup: true, fetch: fetchFrom(pc),
-        // The phone's unlock is tied to the PC's own web page (decision 0063).
-        unlock: () => Promise.reject(new Error(t('pcs.needsWebApp', { name: pc.name }))),
+        // Android asks for the fingerprint, face or PIN, and signs for it
+        // (decision 0063).
+        unlock: async u => {
+          const { challenge, host, credential } = await u.start()
+          await u.finish(await ask<UnlockAnswer>('unlock', { pc: pc.key, challenge, host, credential }))
+        },
       }),
       openURL: url => ask('openURL', { url }),
     }),

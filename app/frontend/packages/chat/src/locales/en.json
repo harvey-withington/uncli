@@ -791,7 +791,6 @@
   "pcs.cliNotReady": "The AI CLI on {name} isn’t set up or signed in. Set it up in its Settings.",
   "pcs.unpaired": "This PC no longer accepts this phone. Forget it, then add it again.",
   "pcs.noSession": "That session is no longer there, or its PC can’t be reached.",
-  "pcs.needsWebApp": "This change needs your phone unlocked, which this app can’t do yet. Make it in {name}’s web app, or on {name}.",
   "pcs.pushFailed": "Couldn’t turn on notifications from {name}: {error}",
   "mobile.pickSession": "Choose a session from the list, or start a new one.",
   "settings.startupWindowsOnly": "Only on Windows for now.",

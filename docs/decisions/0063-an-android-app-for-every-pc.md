@@ -38,10 +38,15 @@ web app can't hold them all: a server only answers its own pages (decision
   on different versions; the protocol check (`/version`) says when they
   don't match.
 - Notifications need Google Play services on the phone.
+- Releases are signed with one permanent key, kept out of the repo
+  (`android/app/build.gradle.kts` says where it's read from). Losing it
+  would mean every phone reinstalling and pairing again.
 - A change that needs the phone unlocked (decision 0057) uses WebAuthn,
   which is tied to the PC's own address and doesn't work from the app's
-  pages. Until the app answers it natively, those changes are made in the
-  PC's web app.
+  pages. Android's side answers instead (`ScreenLock.kt`): a key for each
+  pairing in Android's keystore, which signs once per fingerprint, face or
+  PIN, for that PC's address only. The server checks it as it does a
+  browser's. It needs Android 11.
 
 ## Alternatives
 

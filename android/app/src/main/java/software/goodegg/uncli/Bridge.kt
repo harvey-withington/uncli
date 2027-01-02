@@ -18,6 +18,7 @@ class Bridge(private val activity: MainActivity) {
     private val main = Handler(Looper.getMainLooper())
     private val store = PcStore.get(activity)
     private val requests = PageRequests(store, ::send)
+    private val lock = ScreenLock(activity)
     private val pairing = AtomicInteger() // a newer one, or Cancel, ends the one waiting
     private var page: JavaScriptReplyProxy? = null
 
@@ -32,6 +33,15 @@ class Bridge(private val activity: MainActivity) {
             "scan" -> activity.scan { text, error -> if (error == null) answer(id, text) else fail(id, error) }
             "pushOn" -> activity.allowNotifications { allowed ->
                 if (allowed) work(id) { PushLink.turnOn(activity, pc(ask)); true } else answer(id, false)
+            }
+            "unlock" -> UncliApp.io.execute {
+                try {
+                    lock.answer(pc(ask), ask.getString("challenge"), ask.getString("host"), ask.getString("credential")) { it, error ->
+                        if (error == null) answer(id, it) else fail(id, error)
+                    }
+                } catch (e: Exception) {
+                    fail(id, e.message ?: e.toString())
+                }
             }
             "openURL" -> { activity.openOutside(ask.getString("url")); answer(id, null) }
             "asked" -> answer(id, activity.takeAsked())
@@ -73,12 +83,14 @@ class Bridge(private val activity: MainActivity) {
         val old = store.byKey(link.key)
         val pc = Pc(UUID.randomUUID().toString(), link.key, old?.name ?: link.name, link.base, device, token)
         store.put(pc)
+        old?.let(ScreenLock::forget)
         return pc
     }
 
     /** Forgets a PC here at once; it is told when it can be reached. */
     private fun remove(pc: Pc) {
         store.remove(pc.key)
+        ScreenLock.forget(pc)
         UncliApp.io.execute { runCatching { PushLink.turnOff(activity, pc) } }
     }
 

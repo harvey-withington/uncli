@@ -21,7 +21,8 @@ friendly UI: sessions, pages, approvals, artifacts.
   recorded CLI streams in `app/testdata/streams/`.
 - `android/`: the Android app (Kotlin, decision 0063). Its screens are
   `app/frontend/src/native`; `npm run build:android` in `app/frontend`
-  builds them into it, then `./gradlew assembleDebug` in `android/`.
+  builds them into it, then `./gradlew assembleDebug` in `android/`
+  (`assembleRelease` where the release key is set up).
 - `docs/`: `BRIEF.md` (the frozen design handover), `decisions/`
   (architecture decision records, extending the brief),
   `UI-CONVENTIONS.md` (the frontend contract), `PLUGINS.md` (the provider
