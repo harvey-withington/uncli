@@ -33,6 +33,12 @@ export function mockHost(names = ['DESKTOP', 'LAPTOP', 'SERVER'], off = ['SERVER
       return () => opens.delete(fn)
     },
     version: async () => ({ app: '0.32.0-alpha', protocol: 1, capabilities: [] }),
+    appVersion: async () => '0.34.0-alpha',
+    // ?mock&appupdate: a newer version of the app is out.
+    releases: async () => (new URLSearchParams(location.search).has('appupdate')
+      ? [{ tag: 'v0.35.0-alpha', files: [{ name: 'uncli-android-0.35.0-alpha.apk', url: 'https://github.com/harvey-withington/uncli/releases/download/v0.35.0-alpha/uncli-android-0.35.0-alpha.apk' }] }]
+      : []),
+    openURL: async () => {},
     backend(p) {
       const b: Backend = { ...mockBackend(), kind: 'http' }
       if (off.includes(p.name)) b.bootstrap = () => Promise.reject(new Error('no answer'))

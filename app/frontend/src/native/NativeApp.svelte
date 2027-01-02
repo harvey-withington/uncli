@@ -13,6 +13,8 @@
   import { phoneNav } from '../mobile/phonenav'
   import type { PushSwitch } from '../mobile/push'
   import AddPc from './AddPc.svelte'
+  import { isPutOff, newerApp, putOff, type AppUpdate } from './appupdate'
+  import AppUpdateNotice from './AppUpdateNotice.svelte'
   import type { NativeHost, PhonePC } from './host'
   import PcList from './PcList.svelte'
   import PcGroup from './PcGroup.svelte'
@@ -160,6 +162,32 @@
     off: () => host.pushOff(link.pc.key),
   })
 
+  // A newer version of this app, looked for as it opens and, left open, as
+  // it's come back to hours later. It's only an offer, so a check that
+  // fails (offline) says nothing.
+  const CHECK_MS = 6 * 3_600_000
+  let appVersion = $state('')
+  let update = $state.raw<AppUpdate | null>(null)
+  let checked = 0
+  async function checkApp() {
+    if (document.visibilityState !== 'visible' || Date.now() - checked < CHECK_MS) return
+    checked = Date.now()
+    try {
+      appVersion ||= await host.appVersion()
+      const found = newerApp(appVersion, await host.releases())
+      update = found && !isPutOff(found.version) ? found : null
+    } catch {
+      checked = 0
+    }
+  }
+  function later() {
+    if (update) putOff(update.version)
+    update = null
+  }
+  function download() {
+    if (update) host.openURL(update.url).catch(failure)
+  }
+
   // Back closes Your PCs.
   $effect(() => {
     if (adding) return hold(() => (adding = false))
@@ -168,6 +196,8 @@
   const offOpen = untrack(() => host).onOpen(id => void show(id))
   onMount(async () => {
     document.addEventListener('visibilitychange', tell)
+    document.addEventListener('visibilitychange', checkApp)
+    void checkApp()
     try {
       for (const pc of await host.pcs()) add(pc)
       const id = (await host.asked()) || nav.linked()
@@ -181,6 +211,7 @@
   onDestroy(() => {
     clearTimeout(giveUp)
     document.removeEventListener('visibilitychange', tell)
+    document.removeEventListener('visibilitychange', checkApp)
     offOpen()
     nav.destroy()
     links.forEach(l => l.destroy())
@@ -199,6 +230,7 @@
           {/if}
         </header>
         <main aria-label={t('pcs.label')}>
+          {#if update}<AppUpdateNotice {update} ondownload={download} onlater={later} />{/if}
           {#each links as link (link)}
             <PcGroup {link} onforget={() => unpair(link)} />
           {/each}
@@ -225,6 +257,7 @@
     <PcList {links} onunpair={unpair} />
     <h3>{t('pcs.add')}</h3>
     <AddPc {host} onadded={added} />
+    {#if appVersion}<p class="muted version">{t('pcs.appVersion', { version: appVersion })}</p>{/if}
   </Modal>
 {/if}
 <ConfirmDialog />
@@ -285,6 +318,10 @@
   .muted {
     margin: 0 0 var(--space-4);
     color: var(--text-muted);
+  }
+  .version {
+    margin: var(--space-4) 0 0;
+    font-size: var(--text-sm);
   }
   .pane {
     flex: 1;

@@ -6,7 +6,7 @@ publishes a version's section as its release notes, so each heading is
 
 ## Unreleased
 
-- **An Android app for all your PCs.** Pair it with each PC and every session is in one list, with notifications that open the right one. It's an early version, built from source (`android/`). The web apps stay as they were.
+- **An Android app for all your PCs.** Pair it with each PC and every session is in one list, with notifications that open the right one. It's an early version: download `uncli-android-<version>.apk` from the release on your phone and open it. It says when there's a newer one. The web apps stay as they were.
 - **Session names and dates are readable on a phone.** Rename, Archive and Delete covered them in the list. They're now behind a ⋯ on each session.
 - **Unpairing a phone takes it off the PC's list too.** The PC used to keep listing it until you revoked it there.
 

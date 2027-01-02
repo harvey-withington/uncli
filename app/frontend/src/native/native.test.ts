@@ -156,6 +156,25 @@ describe('the Android app', () => {
   })
 })
 
+describe('a newer version of the app', () => {
+  it('is offered once, and downloaded in the browser', async () => {
+    const host = mockHost(['LAPTOP'], [])
+    const url = 'https://github.com/harvey-withington/uncli/releases/download/v0.35.0-alpha/uncli-android-0.35.0-alpha.apk'
+    host.releases = async () => [{ tag: 'v0.35.0-alpha', files: [{ name: 'uncli-android-0.35.0-alpha.apk', url }] }]
+    const openURL = vi.spyOn(host, 'openURL')
+    const first = render(NativeApp, { props: { host } })
+    await screen.findByText('Version 0.35.0-alpha of this app is out.')
+    await fireEvent.click(screen.getByRole('button', { name: 'Download' }))
+    expect(openURL).toHaveBeenCalledWith(url)
+    await fireEvent.click(screen.getByRole('button', { name: 'Later' }))
+    expect(screen.queryByText(/of this app is out/)).toBeNull()
+    first.unmount()
+    render(NativeApp, { props: { host } })
+    await within(await group('LAPTOP')).findByText('Fix the flaky parser test')
+    expect(screen.queryByText(/of this app is out/)).toBeNull()
+  })
+})
+
 describe('unpairing a PC', () => {
   it('works from Your PCs, for one that’s off too, and asks first', async () => {
     const host = mockHost()

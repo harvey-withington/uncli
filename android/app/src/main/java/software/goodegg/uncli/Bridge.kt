@@ -63,6 +63,8 @@ class Bridge(private val activity: MainActivity) {
     private fun run(op: String, ask: JSONObject): Any? = when (op) {
         "pcs" -> JSONArray(store.all().map(::told))
         "deviceName" -> Build.MODEL
+        "appVersion" -> activity.packageManager.getPackageInfo(activity.packageName, 0).versionName
+        "releases" -> Releases.list()
         "pair" -> told(pair(ask.getString("link"), ask.getString("device")))
         "rename" -> { store.change(pc(ask).key) { it.copy(name = ask.getString("name")) }; null }
         "remove" -> { remove(pc(ask)); null }

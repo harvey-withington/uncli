@@ -11,6 +11,15 @@ plugins {
 // UNCLI_ANDROID_SIGNING names. Without it a release build is unsigned.
 val signing = File(System.getenv("UNCLI_ANDROID_SIGNING") ?: "${System.getProperty("user.home")}/.uncli-signing", "android.properties")
 
+// A release carries UNCLI's own version (UNCLI_VERSION, 0.34.0-alpha), and
+// a code Android can order: a pre-release below its release.
+val release = System.getenv("UNCLI_VERSION")?.removePrefix("v")?.ifEmpty { null }
+fun codeOf(version: String): Int {
+    val (major, minor, patch) = version.substringBefore('-').split('.').map(String::toInt)
+    val stage = when (version.substringAfter('-', "").takeWhile(Char::isLetter)) { "" -> 9; "alpha" -> 1; "beta" -> 2; else -> 3 }
+    return ((major * 1000 + minor) * 1000 + patch) * 10 + stage
+}
+
 android {
     namespace = "software.goodegg.uncli"
     compileSdk = 35
@@ -18,8 +27,8 @@ android {
         applicationId = "software.goodegg.uncli"
         minSdk = 29
         targetSdk = 35
-        versionCode = 6
-        versionName = "0.3.1"
+        versionCode = release?.let(::codeOf) ?: 7
+        versionName = release ?: "0.3.2"
     }
     if (signing.exists()) {
         val key = Properties().apply { signing.inputStream().use { load(it) } }

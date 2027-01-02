@@ -38,6 +38,9 @@ web app can't hold them all: a server only answers its own pages (decision
   on different versions; the protocol check (`/version`) says when they
   don't match.
 - Notifications need Google Play services on the phone.
+- The app carries UNCLI's version and comes with its releases, as
+  `uncli-android-<version>.apk`. It looks there for a newer one and offers
+  it; the phone's browser downloads it and Android installs it.
 - Releases are signed with one permanent key, kept out of the repo
   (`android/app/build.gradle.kts` says where it's read from). Losing it
   would mean every phone reinstalling and pairing again.

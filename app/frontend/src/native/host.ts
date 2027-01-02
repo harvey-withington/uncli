@@ -3,6 +3,7 @@
 // scans pairing codes and gets notifications. The pages never see a token
 // and can't name an address: a request says which PC, and a path.
 import { httpBackend, type Backend, type UnlockAnswer } from '@goodegg/uncli-chat/lib/api'
+import type { AppRelease } from './appupdate'
 import { fetchVersion, type ServerVersion } from '../mobile/version'
 
 // PhonePC is a PC this phone is paired with. key names it in session ids
@@ -34,6 +35,9 @@ export interface NativeHost {
   asked(): Promise<string>
   onOpen(fn: (session: string) => void): () => void
   version(pc: PhonePC): Promise<ServerVersion | null>
+  appVersion(): Promise<string> // this app's own
+  releases(): Promise<AppRelease[]> // UNCLI's on GitHub, to find a newer app
+  openURL(url: string): Promise<void> // in the phone's browser
   backend(pc: PhonePC, unauthorized: () => void): Backend
 }
 
@@ -161,6 +165,9 @@ export function androidHost(port: Port): NativeHost {
       return () => opens.delete(fn)
     },
     version: pc => fetchVersion(fetchFrom(pc), pc.base),
+    appVersion: () => ask('appVersion'),
+    releases: () => ask('releases'),
+    openURL: url => ask('openURL', { url }),
     backend: (pc, unauthorized) => ({
       ...httpBackend({
         base: pc.base, token: () => null, unauthorized, setup: true, fetch: fetchFrom(pc),

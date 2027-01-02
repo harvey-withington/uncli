@@ -407,6 +407,7 @@ a token or send a request themselves.
 |---|---|---|
 | `NativeApp` | `host` | The list of PCs, a group each, with Add a PC in the bar; the open session over it, or beside it on a tablet. With no PC, pairing is the screen. Opens a tapped notification's session on the PC it came from. One `Shell` for all: one set of toasts and confirm dialogs |
 | `PcGroup` | `link`, `onforget` | A PC's `SessionGroup` with its connection's dot, New session and its Settings (disabled, with why, while it can't be reached). Off, it keeps its sessions and offers Try again and Unpair; no longer paired, it says so and offers Unpair |
+| `AppUpdateNotice` | `update`, `ondownload`, `onlater` | Above the PCs: a newer version of the Android app (`appupdate.ts`). Download opens it in the browser; Later puts that version off for good |
 | `PcList` | `links`, `onunpair` | The paired PCs in Your PCs (the heading's PCs button, above `AddPc`): each one's dot, name, state and Unpair, whether or not it can be reached. Unpairing asks first |
 | `PcScope` | `link`, `deviceName`, `push`, `onpick`, `onrename`, `onforget` | A PC's dialogs, always there: New session, import, `MobileSettings` titled with its name, and a device asking to pair with it |
 | `PcSession` | `link`, `onback` | The open session (`MobileSession`) under that PC's `ConnectionBanner` |
