@@ -19,7 +19,7 @@ import (
 
 // Tailnet is this machine on the tailnet.
 type Tailnet struct {
-	Name string       // e.g. deviant.tail2ebd58.ts.net
+	Name string       // e.g. desktop.tail1234.ts.net
 	IPs  []netip.Addr // its 100.x and fd7a: addresses
 }
 

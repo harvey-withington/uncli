@@ -516,9 +516,9 @@ func TestHostServersReplace(t *testing.T) {
 		reason string
 		ok     bool
 	}{
-		{core.UserMCPServer{Name: "bruv-home", Transport: "http", URL: "http://ripped.example:9870/repos/r1/mcp"}, "Left out: BRUV gives this chat its own board tools", true},
+		{core.UserMCPServer{Name: "bruv-home", Transport: "http", URL: "http://homeserver.example:9870/repos/r1/mcp"}, "Left out: BRUV gives this chat its own board tools", true},
 		{core.UserMCPServer{Name: "anything", Transport: "http", URL: "http://127.0.0.1:9870/files/"}, "", true}, // its own URL
-		{core.UserMCPServer{Name: "bruv", Transport: "http", URL: "http://ripped.example:9870/repos/r2/mcp"}, "", false},
+		{core.UserMCPServer{Name: "bruv", Transport: "http", URL: "http://homeserver.example:9870/repos/r2/mcp"}, "", false},
 		{core.UserMCPServer{Name: "notes", Transport: "stdio", Command: "node"}, "", false},
 	} {
 		reason, ok := h.Replace(c.u)

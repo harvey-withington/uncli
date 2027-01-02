@@ -68,12 +68,12 @@ func servePWA(files fs.FS, chosen func() string) http.Handler {
 
 // The app installed from each PC is named for it, so a phone paired with
 // two tells them apart on its home screen, and it reads as UNCLI's beside
-// other apps installed from the same PC (BRUV's, say): "UNCLI - deviant",
-// labelled "UNCLI deviant" under the icon, as BRUV labels its own. Its icon
+// other apps installed from the same PC (BRUV's, say): "UNCLI - desktop",
+// labelled "UNCLI desktop" under the icon, as BRUV labels its own. Its icon
 // says which too (icons.go).
 
 // machineName is the PC's name from the host a request was sent to: the
-// first label of a DNS name (deviant.tail1234.ts.net → deviant), or empty
+// first label of a DNS name (desktop.tail1234.ts.net → desktop), or empty
 // for an IP address or localhost.
 func machineName(host string) string {
 	if h, _, err := net.SplitHostPort(host); err == nil {

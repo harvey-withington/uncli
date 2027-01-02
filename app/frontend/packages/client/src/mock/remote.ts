@@ -24,7 +24,7 @@ export function mockRemote(on: RemoteEvents) {
     if (!enabled) return { enabled: false, port, state: 'off' }
     const loopback = `http://127.0.0.1:${port}`
     if (scenario === 'stopped') return { enabled: true, port, state: 'loopback', loopback, reason: 'stopped', detail: 'Stopped' }
-    return { enabled: true, port, state: 'on', loopback, url: `https://deviant.tail2ebd58.ts.net:${port}`, certExpires: '2027-01-04T09:14:26Z' }
+    return { enabled: true, port, state: 'on', loopback, url: `https://desktop.tail1234.ts.net:${port}`, certExpires: '2027-01-04T09:14:26Z' }
   }
   let status = at(scenario === 'on' || scenario === 'stopped', 9871)
   const hour = 3600_000

@@ -28,7 +28,7 @@ describe('Settings → Remote access', () => {
     await fireEvent.click(within(dialog).getByRole('checkbox', { name: 'Serve sessions to paired devices' }))
     await waitFor(() => expect(set).toHaveBeenCalledWith(true, 9871))
     expect(await within(dialog).findByText('On. Open this address on a paired device:')).toBeInTheDocument()
-    expect(within(dialog).getByText('https://deviant.tail2ebd58.ts.net:9871')).toBeInTheDocument()
+    expect(within(dialog).getByText('https://desktop.tail1234.ts.net:9871')).toBeInTheDocument()
     expect(within(dialog).getByText('On this PC it’s also at http://127.0.0.1:9871.')).toBeInTheDocument()
   })
 
@@ -80,7 +80,7 @@ describe('Settings → Remote access', () => {
     await waitFor(() => expect(pair).toBeEnabled())
     await fireEvent.click(pair)
     const pd = await screen.findByRole('dialog', { name: 'Pair a device' })
-    expect(await within(pd).findByText('https://deviant.tail2ebd58.ts.net:9871/m/#pair=K7QWM3XRP2')).toBeInTheDocument()
+    expect(await within(pd).findByText('https://desktop.tail1234.ts.net:9871/m/#pair=K7QWM3XRP2')).toBeInTheDocument()
     expect(within(pd).getByRole('img', { name: 'QR code of the pairing link' })).toBeInTheDocument()
     expect(within(pd).getByText(/The code expires in [45]:\d\d\./)).toBeInTheDocument()
 

@@ -3,7 +3,7 @@ import { LOCAL, SESSION_FIRST, parseRef, qualify, serverKey, withServer } from '
 import { mockBackend } from './mock/index.js'
 import type { Handlers, Page, SessionEventMsg, SessionView } from './types.js'
 
-const SERVER = 'deviant.tail2ebd58.ts.net:9871'
+const SERVER = 'desktop.tail1234.ts.net:9871'
 
 // Every method that doesn't take a session id first. A new Backend method
 // must be added here or to SESSION_FIRST, so none slips through unmapped.
@@ -30,7 +30,7 @@ describe('session identity', () => {
     expect(qualify(SERVER, 'abc')).toBe(`${SERVER}~abc`)
     expect(parseRef(`${SERVER}~abc`)).toEqual({ server: SERVER, id: 'abc' })
     expect(parseRef('abc')).toEqual({ server: LOCAL, id: 'abc' })
-    expect(serverKey('https://deviant.tail2ebd58.ts.net:9871')).toBe(SERVER)
+    expect(serverKey('https://desktop.tail1234.ts.net:9871')).toBe(SERVER)
   })
 
   it('classifies every backend method', () => {

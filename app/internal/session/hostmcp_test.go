@@ -24,7 +24,7 @@ func (a sharing) SharedMCP(core.LaunchSpec) []core.UserMCPServer { return a.user
 func hostHarness(t *testing.T) (*harness, *Session) {
 	h := newHarness(t, "single-turn")
 	h.m.d.Adapter = sharing{claude.New(nil), []core.UserMCPServer{
-		{Name: "bruv-home", Transport: "http", URL: "http://ripped.example:9870/repos/r1/mcp"},
+		{Name: "bruv-home", Transport: "http", URL: "http://homeserver.example:9870/repos/r1/mcp"},
 		{Name: "notes", Transport: "stdio", Command: "node", Args: []string{"notes.mjs"}},
 	}}
 	h.m.d.HostMCP = func(string) HostServers {

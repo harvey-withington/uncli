@@ -367,7 +367,7 @@ describe('Containers', () => {
     history.replaceState(null, '', '/?peers=on')
     const backend = mockBackend()
     const here = vi.spyOn(backend, 'importContainer')
-    const workshop = backend.peer('workshop.tail2ebd58.ts.net:9871')
+    const workshop = backend.peer('workshop.tail1234.ts.net:9871')
     const there = vi.spyOn(workshop, 'importContainer')
     const listed = vi.spyOn(workshop, 'listFolder')
     render(App, { props: { backend } })
@@ -377,7 +377,7 @@ describe('Containers', () => {
     expect(dialog.getByText('No project chosen yet')).toBeInTheDocument()
 
     // Where first; then that PC's folders, browsed.
-    await fireEvent.change(dialog.getByRole('combobox', { name: 'Where' }), { target: { value: 'workshop.tail2ebd58.ts.net:9871' } })
+    await fireEvent.change(dialog.getByRole('combobox', { name: 'Where' }), { target: { value: 'workshop.tail1234.ts.net:9871' } })
     await waitFor(() => expect(dialog.getByRole('button', { name: 'Choose…' })).toBeEnabled())
     await fireEvent.click(dialog.getByRole('button', { name: 'Choose…' }))
     const browser = within(await screen.findByRole('dialog', { name: 'Choose the project to import a container from' }))

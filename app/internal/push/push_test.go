@@ -241,7 +241,7 @@ func TestKeysAndEndpoints(t *testing.T) {
 		"https://web.push.apple.com/abc":                    true,
 		"http://fcm.googleapis.com/fcm/send/abc":            false,
 		"https://127.0.0.1/x":                               false,
-		"https://ripped.tail2ebd58.ts.net/x":                false,
+		"https://homeserver.tail1234.ts.net/x":              false,
 		"https://fcm.googleapis.com.evil.example/x":         false,
 	} {
 		u, _ := url.Parse(raw)
@@ -252,7 +252,7 @@ func TestKeysAndEndpoints(t *testing.T) {
 	if err := p1.Subscribe("d", Subscription{Endpoint: "https://127.0.0.1:8080/x"}); err == nil {
 		t.Error("a local endpoint was accepted")
 	}
-	if topicOf("deviant.ts.net:9871~a1b2-c3") != "devianttsnet9871a1b2-c3" {
-		t.Errorf("topic = %q", topicOf("deviant.ts.net:9871~a1b2-c3"))
+	if topicOf("desktop.ts.net:9871~a1b2-c3") != "desktoptsnet9871a1b2-c3" {
+		t.Errorf("topic = %q", topicOf("desktop.ts.net:9871~a1b2-c3"))
 	}
 }

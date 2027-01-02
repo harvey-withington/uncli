@@ -47,7 +47,7 @@ describe('Remote servers (decision 0031)', () => {
     await fireEvent.click(within(list).getAllByRole('button', { name: 'Remove' })[1]!)
     const ask = await screen.findByRole('dialog', { name: 'Remove studio?' })
     await fireEvent.click(within(ask).getByRole('button', { name: 'Remove' }))
-    await waitFor(() => expect(remove).toHaveBeenCalledWith('studio.tail2ebd58.ts.net:9871'))
+    await waitFor(() => expect(remove).toHaveBeenCalledWith('studio.tail1234.ts.net:9871'))
   })
 
   it('folds each group, keeps each group’s archived sessions under it, and hides them when asked', async () => {
@@ -72,7 +72,7 @@ describe('Remote servers (decision 0031)', () => {
     const head = within(workshop).getByRole('button', { name: /workshop/i, expanded: true })
     await fireEvent.click(head)
     expect(within(workshop).queryByText('Nightly build keeps timing out')).toBeNull()
-    expect(JSON.parse(localStorage.getItem('uncli-sidebar-groups') ?? '{}')['workshop.tail2ebd58.ts.net:9871']).toMatchObject({ collapsed: true })
+    expect(JSON.parse(localStorage.getItem('uncli-sidebar-groups') ?? '{}')['workshop.tail1234.ts.net:9871']).toMatchObject({ collapsed: true })
     localStorage.removeItem('uncli-sidebar-groups')
   })
 })

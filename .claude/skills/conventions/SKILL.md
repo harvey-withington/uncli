@@ -112,6 +112,10 @@ npm test
   usage, so say when you run them.
 - Pure logic gets a unit test. Components get a smoke test that renders real
   data and asserts the text a user relies on.
+- **Made-up names only.** This repo is public: tests, mocks, fixtures and
+  examples never use a real computer, tailnet, server, folder or email from
+  anyone's setup. Use `desktop`, `laptop`, `homeserver`, `tail1234.ts.net`,
+  `D:\Work` and `you@example.com`.
 
 ## Commit messages
 

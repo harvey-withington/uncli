@@ -95,18 +95,18 @@ func TestGuestRunsTheSharedCopy(t *testing.T) {
 }
 
 func TestMountPointsAndPathsBack(t *testing.T) {
-	a := MountPoint(`S:\Local\Code\My Project`)
+	a := MountPoint(`D:\Work\Code\My Project`)
 	b := MountPoint(`D:\Other\My Project`)
 	if !strings.HasPrefix(a, "/workspace/my-project-") || a == b {
 		t.Errorf("mount points %s, %s", a, b)
 	}
-	if MountPoint(`s:\local\code\my project\`) != a {
+	if MountPoint(`d:\work\code\my project\`) != a {
 		t.Error("the same folder gets one place whatever its case or trailing slash")
 	}
-	if p, ok := HostPath(`S:\Local\Code\My Project`, a+"/src/main.go"); !ok || p != filepath.Join(`S:\Local\Code\My Project`, "src", "main.go") {
+	if p, ok := HostPath(`D:\Work\Code\My Project`, a+"/src/main.go"); !ok || p != filepath.Join(`D:\Work\Code\My Project`, "src", "main.go") {
 		t.Errorf("host path = %q %v", p, ok)
 	}
-	if _, ok := HostPath(`S:\Local\Code\My Project`, "/etc/passwd"); ok {
+	if _, ok := HostPath(`D:\Work\Code\My Project`, "/etc/passwd"); ok {
 		t.Error("a path outside the folder has no Windows path")
 	}
 	if !strings.HasPrefix(MountPoint(`C:\`), "/workspace/folder-") {

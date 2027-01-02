@@ -11,8 +11,8 @@ import (
 
 func TestProjectDir(t *testing.T) {
 	for in, want := range map[string]string{
-		`s:\Local\Code\Projects\UNCLI\UNCLI-1.0`: "s--Local-Code-Projects-UNCLI-UNCLI-1-0", // as found in ~/.claude/projects
-		"/workspace/uncli-1.0-ab12cd34":          "-workspace-uncli-1-0-ab12cd34",
+		`d:\Work\Code\Projects\UNCLI\UNCLI-1.0`: "d--Work-Code-Projects-UNCLI-UNCLI-1-0", // as found in ~/.claude/projects
+		"/workspace/uncli-1.0-ab12cd34":         "-workspace-uncli-1-0-ab12cd34",
 	} {
 		if got := ProjectDir(in); got != want {
 			t.Errorf("%s: %s, want %s", in, got, want)
