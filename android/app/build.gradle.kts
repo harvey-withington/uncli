@@ -6,15 +6,14 @@ plugins {
 }
 
 android {
-    namespace = "software.goodegg.uncli.trial"
+    namespace = "software.goodegg.uncli"
     compileSdk = 35
     defaultConfig {
-        // Its own id, so the trial never stands in the way of the real app.
-        applicationId = "software.goodegg.uncli.trial"
+        applicationId = "software.goodegg.uncli"
         minSdk = 29
         targetSdk = 35
-        versionCode = 1
-        versionName = "trial-1"
+        versionCode = 3
+        versionName = "0.1.2"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -31,5 +30,6 @@ dependencies {
     implementation("org.unifiedpush.android:embedded-fcm-distributor:3.1.0")
     // Scans a pairing QR code without the camera permission.
     implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
+    implementation("androidx.webkit:webkit:1.12.1")
     testImplementation("junit:junit:4.13.2")
 }

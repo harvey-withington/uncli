@@ -23,6 +23,7 @@
   // keeps it listed until it's revoked there.
 
   interface Props {
+    title?: string // names the PC, where there are several
     server: string
     nickname: string
     onrename: (nickname: string) => void
@@ -33,7 +34,7 @@
     notifications?: Snippet
   }
 
-  let { server, nickname, onrename, deviceName, version, onforget, onclose, notifications }: Props = $props()
+  let { title = t('mobile.settings'), server, nickname, onrename, deviceName, version, onforget, onclose, notifications }: Props = $props()
 
   const tabs = $derived(tabsFor(app.boot?.platform))
   const fold = new SettingsFold()
@@ -78,7 +79,7 @@
   }
 </script>
 
-<Modal title={t('mobile.settings')} width={480} {onclose}>
+<Modal {title} width={480} {onclose}>
   <div class="tabs" role="tablist" aria-label={t('settings.tabs')} tabindex="-1" {onkeydown}>
     {#each tabs as k (k)}
       <button

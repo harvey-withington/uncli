@@ -1,9 +1,15 @@
-package software.goodegg.uncli.trial
+package software.goodegg.uncli
 
 import java.net.URI
 
 /** A PC's pairing link, https://host:port/m/#pair=CODE. */
 data class PairLink(val base: String, val host: String, val code: String) {
+    /** How its sessions' ids name it: host and port (serverKey in the frontend). */
+    val key: String get() = base.removePrefix("https://").removeSuffix(":443").lowercase()
+
+    /** What to call it until it's renamed: the first part of its address. */
+    val name: String get() = host.substringBefore('.').uppercase()
+
     companion object {
         private val CODE = Regex("(?:^|&)pair=([A-Za-z0-9]{4,20})(?:&|$)")
 

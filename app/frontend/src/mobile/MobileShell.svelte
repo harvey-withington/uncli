@@ -8,7 +8,6 @@
   import Toasts from '@goodegg/uncli-chat/components/Toasts.svelte'
   import type { Backend } from '@goodegg/uncli-chat/lib/api'
   import { LOCAL, parseRef, qualify } from '@goodegg/uncli-chat/lib/api'
-  import { take, watch } from '@goodegg/uncli-chat/lib/backguard'
   import { provideApp } from '../lib/context'
   import { t } from '@goodegg/uncli-chat/lib/i18n.svelte'
   import { AppStore } from '../stores/app.svelte'
@@ -17,7 +16,8 @@
   import MobileSession from '@goodegg/uncli-chat/mobile/MobileSession.svelte'
   import MobileSettings from './MobileSettings.svelte'
   import PushSection from './PushSection.svelte'
-  import { loadNickname, saveNickname, sessionFromHash } from './pairing'
+  import { loadNickname, saveNickname } from './pairing'
+  import { phoneNav } from './phonenav'
   import { fetchVersion, mismatched, type ServerVersion } from './version'
   import { wide } from '@goodegg/uncli-chat/mobile/wide.svelte'
 
@@ -75,22 +75,18 @@
       if (!app.sessions.some(s => s.id === id)) return
     }
     void app.select(id)
-    if (!open) history.pushState({ session: id }, '', `#s=${encodeURIComponent(id)}`)
+    if (!open) nav.opened(id)
     open = true
-  }
-
-  function back() {
-    if (take()) return
-    if (history.state?.session) history.back()
-    else close()
   }
 
   function close() {
     open = false
     app.currentId = null
     void showing()
-    if (location.hash) history.replaceState(null, '', location.pathname)
+    nav.closed()
   }
+
+  const nav = phoneNav({ show: id => void show(id), close })
 
   // showing tells the server which session the phone shows, if any: a turn
   // ending there is read, not Unread. None while the app is in the
@@ -116,66 +112,14 @@
   $effect(() => {
     const id = app.currentId
     if (id && id !== shown && !open) void show(id)
-    else if (id && id !== shown && open) history.replaceState({ session: id }, '', `#s=${encodeURIComponent(id)}`)
+    else if (id && id !== shown && open) nav.switched(id)
     shown = id ?? ''
   })
 
-  // While an edit is open (a rename), Back cancels it and the page stays
-  // (lib/backguard.ts): a history entry of its own gives the back gesture
-  // something to undo, and goes when the edit ends some other way.
-  // history.back() lands later: an edit starting before it has must wait
-  // for it (wantEntry), or the late pop would take the new edit's entry.
-  let editEntry = false
-  let wantEntry = false
-  let skipPops = 0
-  function pushEditEntry() {
-    history.pushState({ ...history.state, edit: true }, '', location.href)
-    editEntry = true
-  }
-  const stopWatching = watch(held => {
-    if (held) {
-      if (skipPops > 0) wantEntry = true
-      else if (!editEntry) pushEditEntry()
-      return
-    }
-    wantEntry = false
-    if (editEntry) {
-      editEntry = false
-      skipPops++
-      history.back()
-    }
-  })
-
-  const onpop = () => {
-    if (skipPops > 0) {
-      skipPops--
-      if (skipPops === 0 && wantEntry) {
-        wantEntry = false
-        pushEditEntry()
-      }
-      return
-    }
-    if (editEntry) {
-      // The back gesture took the edit's entry: cancel the edit, stay here.
-      editEntry = false
-      take()
-      return
-    }
-    const id = sessionFromHash(location.hash)
-    if (id) void show(id)
-    else close()
-  }
-
-  // A session a notification's link asked for, read as the page opens and
-  // shown once the list is in (by then the hash may be one a tap set).
-  let linked = sessionFromHash(location.hash)
+  // A session a notification's link asked for, shown once the list is in.
   function opened() {
-    const id = linked
-    linked = ''
-    if (id) {
-      history.replaceState(null, '', location.pathname)
-      void show(id)
-    }
+    const id = nav.linked()
+    if (id) void show(id)
   }
   const failure = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
@@ -210,12 +154,10 @@
       .catch(e => (failed = failure(e)))
       .finally(() => (loading = false))
     void readVersion()
-    addEventListener('popstate', onpop)
     document.addEventListener('visibilitychange', onvisible)
   })
   onDestroy(() => {
-    removeEventListener('popstate', onpop)
-    stopWatching()
+    nav.destroy()
     document.removeEventListener('visibilitychange', onvisible)
     app.destroy()
   })
@@ -244,7 +186,7 @@
         <div class="home" class:list={wide.on}><MobileHome server={label} onsettings={() => (app.settingsOpen = true)} /></div>
       {/if}
       {#if open && app.current}
-        <div class="pane"><MobileSession session={app.current} onback={back} /></div>
+        <div class="pane"><MobileSession session={app.current} onback={nav.back} /></div>
       {:else if wide.on}
         <div class="pane"><p class="pick">{t('mobile.pickSession')}</p></div>
       {/if}

@@ -29,7 +29,8 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
-    max-width: 420px;
+    /* On a phone, the same margin on both sides. */
+    max-width: min(420px, calc(100vw - 2 * var(--space-5)));
   }
   .toast {
     display: flex;

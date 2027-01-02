@@ -1,32 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">UNCLI trial</string>
-    <string name="intro">Checks that notifications arrive from several PCs while this app is closed. On each PC, open Settings → Remote access and add a device, then scan its code here.</string>
-    <string name="scan">Scan a PC\'s code</string>
-    <string name="link_hint">…or paste its pairing link</string>
-    <string name="pair">Pair</string>
-    <string name="pairing">Asking %1$s…</string>
-    <string name="waiting">Press Allow on %1$s</string>
-    <string name="bad_link">That isn\'t an UNCLI pairing link</string>
-    <string name="failed">%1$s: %2$s</string>
-    <string name="pcs">PCs</string>
-    <string name="no_pcs">None yet</string>
-    <string name="state_registering">waiting for Google\'s push service</string>
-    <string name="state_sending">telling the PC</string>
-    <string name="state_on">notifications on</string>
-    <string name="test">Send a test</string>
-    <string name="remove">Remove</string>
-    <string name="remove_note">Removed here. Revoke the device in that PC\'s Settings too.</string>
-    <string name="arrivals">Arrived</string>
-    <string name="no_arrivals">Nothing yet</string>
-    <string name="clear">Clear the list</string>
-    <string name="arrival">%1$s  %2$s: %3$s (%4$s)</string>
-    <string name="asleep">phone in deep sleep</string>
-    <string name="screen_off">screen off</string>
-    <string name="screen_on">screen on</string>
-    <string name="undecryptable">A message that couldn\'t be read</string>
-    <string name="no_service">No push service on this phone (it needs Google Play services)</string>
-    <string name="notes_off">Notifications are blocked for this app in Android\'s settings</string>
+    <string name="app_name">UNCLI</string>
     <string name="channel">Sessions</string>
-    <string name="device_name">%1$s (app trial)</string>
+    <string name="bad_link">That isn\'t an UNCLI pairing link</string>
+    <string name="not_allowed">The PC said no</string>
+    <string name="cancelled">Cancelled</string>
+    <string name="no_service">This phone has no push service. It needs Google Play services.</string>
+    <string name="push_slow">Google\'s push service didn\'t answer</string>
+    <string name="unreadable_title">A session needs you</string>
+    <string name="unreadable_body">The notification couldn\'t be read. Open UNCLI to see it.</string>
+    <string name="old_webview">Update Android System WebView in the Play Store, then open UNCLI again.</string>
+    <string name="download">download</string>
 </resources>

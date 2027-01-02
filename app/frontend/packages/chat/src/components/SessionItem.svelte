@@ -10,7 +10,7 @@
   import MessageStamp from './MessageStamp.svelte'
   import { useShell } from '../lib/shell.svelte'
   import { confirmDelete } from '../lib/deletesession'
-  import { rootOf } from '../lib/actions'
+  import { clickOutside, rootOf } from '../lib/actions'
   import { onServer } from '../lib/servers'
 
   const shell = useShell()
@@ -29,12 +29,15 @@
   const profile = $derived(app.boot?.profiles.find(p => p.id === session.profileId))
   let editing = $state(false)
   let draft = $state('')
-  // While the box is open, Back cancels it (lib/backguard.ts).
+  let open = $state(false) // the actions, folded behind "More" on a touch screen
+  // While the box or the actions are open, Back closes them (lib/backguard.ts).
   $effect(() => {
     if (editing) return hold(() => (editing = false))
+    if (open) return hold(() => (open = false))
   })
 
   function startRename() {
+    open = false
     draft = session.title
     editing = true
   }
@@ -64,6 +67,7 @@
 
   async function archive(e: MouseEvent, on: boolean) {
     e.stopPropagation()
+    open = false
     try {
       await app.archive(session.id, on)
       shell.toast(t(on ? 'archive.done' : 'archive.restored', { title: session.title || t('session.untitled') }), 'success')
@@ -74,6 +78,7 @@
 
   async function remove(e: MouseEvent) {
     e.stopPropagation()
+    open = false
     const opts = await confirmDelete(shell, session)
     if (!opts) return
     try {
@@ -84,7 +89,7 @@
   }
 </script>
 
-<li class="item" class:active part="item{active ? ' item-current' : ''}" data-id={session.id} style={tintStyle(profile?.hue)}>
+<li class="item" class:active class:open part="item{active ? ' item-current' : ''}" data-id={session.id} style={tintStyle(profile?.hue)}>
   {#if editing}
     <div class="row">
       <span class="mode"><Icon name={profile?.icon ?? 'message-circle'} /></span>
@@ -122,7 +127,8 @@
         </span>
       </span>
     </button>
-    <span class="actions" data-no-drag>
+    <span class="actions" data-no-drag use:clickOutside={() => (open = false)}>
+      <button class="btn ghost small icon more" onclick={() => (open = true)} aria-expanded={open} aria-label={t('session.more')} title={t('session.more')}><Icon name="ellipsis" size={16} /></button>
       <button class="btn ghost small icon" onclick={startRename} aria-label={t('session.rename')} title={t('session.rename')}><Icon name="pencil" size={13} /></button>
       {#if session.archived}
         <button class="btn ghost small icon" onclick={e => archive(e, false)} aria-label={t('archive.restore')} title={t('archive.restore')}><Icon name="archive-restore" size={13} /></button>
@@ -196,9 +202,14 @@
   }
   /* The last message's time, at the row's right. */
   .end {
+    flex: none;
     margin-left: auto;
   }
   .model {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     font-size: var(--text-xs);
     color: var(--text-faint);
   }
@@ -213,18 +224,42 @@
     opacity: 0;
     transition: opacity var(--fast) var(--ease);
   }
-  /* Touch screens can't hover: the actions are always there. */
-  @media (hover: none) {
-    .actions {
-      opacity: 1;
-    }
-  }
   .item.active .actions {
     background: linear-gradient(to right, transparent, var(--surface) 12px);
   }
   .item:hover .actions,
   .item:focus-within .actions {
     opacity: 1;
+  }
+  .actions .more {
+    display: none;
+  }
+  /* Touch screens can't hover: "More" is always there, beside the text
+     rather than over it, and opens the actions in its place. */
+  @media (hover: none) {
+    .item {
+      display: flex;
+      align-items: center;
+    }
+    .main {
+      flex: 1;
+      width: auto;
+      min-width: 0;
+    }
+    .item .actions,
+    .item.active .actions {
+      position: static;
+      flex: none;
+      padding-left: 0;
+      background: none;
+      opacity: 1;
+    }
+    .item:not(.open) .actions .btn:not(.more) {
+      display: none;
+    }
+    .item:not(.open) .actions .more {
+      display: inline-flex;
+    }
   }
   .rename {
     flex: 1;

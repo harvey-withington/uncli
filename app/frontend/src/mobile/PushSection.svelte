@@ -4,7 +4,7 @@
   import type { NotifySetting, PushState } from '@goodegg/uncli-chat/lib/api'
   import { useApp } from '../lib/context'
   import { t } from '@goodegg/uncli-chat/lib/i18n.svelte'
-  import { disablePush, enablePush, pushEnv, pushSupport, type PushEnv } from './push'
+  import { disablePush, enablePush, pushEnv, pushSupport, type PushEnv, type PushSwitch } from './push'
   import { useShell } from '@goodegg/uncli-chat/lib/shell.svelte'
   import SettingsSection from '../components/SettingsSection.svelte'
 
@@ -17,12 +17,13 @@
 
   interface Props {
     env?: PushEnv // the browser's abilities (tests pass their own)
+    native?: PushSwitch // the Android app's own way, in place of the browser's
   }
 
-  let { env = pushEnv() }: Props = $props()
+  let { env = pushEnv(), native }: Props = $props()
   const app = useApp()
   let noService = $state(false) // found when turning on failed
-  const support = $derived(noService ? 'noService' : pushSupport(env))
+  const support = $derived(noService ? 'noService' : native ? 'ok' : pushSupport(env))
   const settings: NotifySetting[] = ['all', 'approvals', 'off']
   let info = $state<PushState | null>(null)
   let busy = $state(false)
@@ -49,8 +50,8 @@
   }
 
   const turnOn = () => run(async () => {
-    const result = await enablePush(app.backend)
-    if (result === 'refused') shell.toast(t('push.refused'), 'info')
+    const result = await (native ? native.on() : enablePush(app.backend))
+    if (result === 'refused') shell.toast(t(native ? 'push.refusedApp' : 'push.refused'), 'info')
     noService = result === 'noService'
   })
   // Folded, what it says.
@@ -81,7 +82,7 @@
     {#if info.lastFail}<p class="note danger" role="status">{t('push.lastFail', { error: info.lastFail })}</p>{/if}
     <div class="row">
       <button class="btn" onclick={() => run(() => app.backend.testPush())} disabled={busy || info.setting === 'off'}><Icon name="bell" size={14} />{t('settings.notifyTest')}</button>
-      <button class="btn ghost" onclick={() => run(() => disablePush(app.backend))} disabled={busy}>{t('push.turnOff')}</button>
+      <button class="btn ghost" onclick={() => run(() => (native ? native.off() : disablePush(app.backend)))} disabled={busy}>{t('push.turnOff')}</button>
     </div>
   {/if}
 </SettingsSection>

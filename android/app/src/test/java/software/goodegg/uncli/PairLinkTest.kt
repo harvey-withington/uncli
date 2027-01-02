@@ -1,4 +1,4 @@
-package software.goodegg.uncli.trial
+package software.goodegg.uncli
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull

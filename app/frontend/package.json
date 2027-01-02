@@ -12,6 +12,7 @@
     "dev": "vite",
     "prebuild": "npm run generate-icons",
     "build": "vite build && vite build --config vite.mobile.config.ts",
+    "build:android": "vite build --config vite.android.config.ts",
     "preview": "vite preview",
     "check": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
     "test": "vitest",

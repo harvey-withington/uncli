@@ -1,4 +1,4 @@
-package software.goodegg.uncli.trial
+package software.goodegg.uncli
 
 import android.app.Application
 import android.app.NotificationChannel
@@ -6,7 +6,7 @@ import android.app.NotificationManager
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
-class TrialApp : Application() {
+class UncliApp : Application() {
     override fun onCreate() {
         super.onCreate()
         getSystemService(NotificationManager::class.java).createNotificationChannel(
@@ -17,7 +17,7 @@ class TrialApp : Application() {
     companion object {
         const val CHANNEL = "sessions"
 
-        /** Network calls; they outlive the screen that started them. */
+        /** Everything that waits on the network; each PC's event stream holds a thread. */
         val io: ExecutorService = Executors.newCachedThreadPool()
     }
 }

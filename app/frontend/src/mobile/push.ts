@@ -51,6 +51,13 @@ export function noPushService(e: unknown): boolean {
 
 export type EnableResult = 'on' | 'refused' | 'noService'
 
+// PushSwitch turns notifications on and off where the browser isn't what
+// gets them (the Android app).
+export interface PushSwitch {
+  on(): Promise<EnableResult>
+  off(): Promise<void>
+}
+
 // enablePush asks for permission, subscribes this browser with the
 // server's key (replacing a subscription made with another), and tells
 // the server.
