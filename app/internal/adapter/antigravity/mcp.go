@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/harvey-withington/uncli/app/internal/adapter/mcpconfig"
+	"github.com/harvey-withington/uncli/app/internal/adapter/statefile"
 	"github.com/harvey-withington/uncli/app/internal/core"
 )
 
@@ -57,7 +58,7 @@ func (a *Adapter) stateFor(s core.LaunchSpec) (string, error) {
 		return "", err
 	}
 	// It may hold a host's token, or one UNCLI signed in with.
-	if err := writeIfChanged(filepath.Join(dir, "config", mcpConfigFile), b, 0o600); err != nil {
+	if err := statefile.Write(filepath.Join(dir, "config", mcpConfigFile), b, 0o600); err != nil {
 		return "", err
 	}
 	return dir, nil
@@ -254,7 +255,7 @@ func (a *Adapter) linkShared(dir string) error {
 		if e.IsDir() {
 			err = link(from, to)
 		} else if b, rerr := os.ReadFile(from); rerr == nil {
-			err = writeIfChanged(to, b, 0o644)
+			err = statefile.Write(to, b, 0o644)
 		}
 		if err != nil {
 			return err

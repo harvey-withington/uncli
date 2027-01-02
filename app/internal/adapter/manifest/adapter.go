@@ -1,7 +1,6 @@
 package manifest
 
 import (
-	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -12,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/harvey-withington/uncli/app/internal/adapter/mcpconfig"
+	"github.com/harvey-withington/uncli/app/internal/adapter/statefile"
 	"github.com/harvey-withington/uncli/app/internal/attach"
 	"github.com/harvey-withington/uncli/app/internal/core"
 	"github.com/harvey-withington/uncli/app/internal/hook"
@@ -246,22 +246,11 @@ func (a *Adapter) writeFiles(files map[string]any, lookup func(string) (string, 
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 			return err
 		}
-		if err := writeIfChanged(path, b, 0o644); err != nil {
+		if err := statefile.Write(path, b, 0o644); err != nil {
 			return err
 		}
 	}
 	return nil
-}
-
-func writeIfChanged(path string, b []byte, mode os.FileMode) error {
-	if old, err := os.ReadFile(path); err == nil && bytes.Equal(old, b) {
-		return nil
-	}
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, b, mode); err != nil {
-		return err
-	}
-	return os.Rename(tmp, path)
 }
 
 func (a *Adapter) AuthStatusCommand(bin string) core.Command {

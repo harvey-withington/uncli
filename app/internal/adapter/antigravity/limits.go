@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/harvey-withington/uncli/app/internal/adapter/statefile"
 	"github.com/harvey-withington/uncli/app/internal/core"
 )
 
@@ -85,5 +86,5 @@ func (a *Adapter) writeHooks(state string, limits []string) error {
 	if err != nil {
 		return err
 	}
-	return writeIfChanged(path, b, 0o644)
+	return statefile.Write(path, b, 0o644)
 }

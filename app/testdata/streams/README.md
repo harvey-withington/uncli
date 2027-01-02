@@ -92,9 +92,9 @@ never ran `git status`.
 
 The import transcript (`../transcripts/claude/2.1.358`) is a conversation as the CLI saved it: a write, a question, `/compact`, one more turn.
 
-## antigravity/1.6.4
+## antigravity/1.6.7
 
-Recorded with the Antigravity CLI (`agy`) 1.6.4 on Windows on 2026-12-25, over ACP (`agy --gemini_dir=C:\uncli-agy --model gemini-4-hydrogen-low acp`, decision 0050), by `go run ./cmd/uncli-record -cli antigravity -version 1.6.4`. The recorder doesn't replay an older version's fixtures: it runs the fixtures `agyFixtures` in `cmd/uncli-record/agy.go` defines, through the built-in adapter (its command, state folders and the ask rules in `antigravity-cli/settings.json`) and UNCLI's own ACP driver, which sends each turn once the last one has ended and answers each `session/request_permission` (allowing all but the tools the fixture denies). Each `.jsonl` is everything agy printed; `.in.jsonl` is everything the driver wrote, which the adapter's tests check it still writes, line for line; `.args.txt` is agy's arguments. The work folder held a `note.txt` saying "The colour is teal."
+Recorded with the Antigravity CLI (`agy`) 1.6.7 on Windows on 2027-01-01, over ACP (`agy --gemini_dir=C:\uncli-agy --model gemini-4-hydrogen-low acp`, decision 0050), by `go run ./cmd/uncli-record -cli antigravity -version 1.6.7`. The recorder doesn't replay an older version's fixtures: it runs the fixtures `agyFixtures` in `cmd/uncli-record/agy.go` defines, through the built-in adapter (its command, state folders and the ask rules in `antigravity-cli/settings.json`) and UNCLI's own ACP driver, which sends each turn once the last one has ended and answers each `session/request_permission` (allowing all but the tools the fixture denies). Each `.jsonl` is everything agy printed; `.in.jsonl` is everything the driver wrote, which the adapter's tests check it still writes, line for line; `.args.txt` is agy's arguments. The work folder held a `note.txt` saying "The colour is teal."
 
 session/new reports the account's default model (`currentModelId: gemini-4-neon-high`) whatever `--model` says, so the driver's `session/set_model` is what picks the model (a `config_option_update` follows). Every tool call the ask rules cover (`read_file`, `write_file`, `run_command`, `call_mcp_tool`, and the URLs it reads) comes as `session/request_permission` with the call as a `tool_call` (`name`, `args`, `rawInput`, `kind`, `title`) and options `allow` (`allow_once`) and `deny` (`reject_once`); `list_dir`, `grep_search` and `search_web` don't ask.
 
@@ -106,7 +106,7 @@ session/new reports the account's default model (`currentModelId: gemini-4-neon-
 | `multi-turn` | Two prompts in one session |
 | `resume` | `session/load` of `multi-turn`'s session: the CLI replays it (`user_message_chunk`, `agent_message_chunk`) before its answer, then remembers the number |
 | `instructions` | The session's instructions in session/new's `_meta.antigravity.systemPrompt.append`; the answer ends with them |
-| `plan` | `session/set_mode` to `plan` (the CLI ignores `--mode` over ACP; session/new reports `default`), then `current_mode_update`; the CLI writes its plan as `implementation_plan.md` in its brain folder (`write_file` with `ArtifactMetadata`, asked about), not in the workspace |
+| `plan` | `session/set_mode` to `plan` (the CLI ignores `--mode` over ACP; session/new reports `default`), then `current_mode_update`; the CLI reads what it needs (asked about) and answers with the plan, writing nothing in the workspace (1.6.1 wrote it as `implementation_plan.md` in its brain folder) |
 | `subagent` | `invoke_subagent` as a tool call of its own (`kind: "other"`, not asked about); the sub-agent's `read_file` asks as the session's own call, with nothing linking it to the sub-agent |
 | `cancel` | `session/cancel` after three chunks: the prompt's result has `stopReason: "cancelled"` |
 | `error-bad-model` | An unknown model: `session/set_model` fails (`-32602`, `Unknown model ID: no-such-model`), and the turn runs on the default |

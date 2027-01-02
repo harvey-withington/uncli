@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -107,6 +108,34 @@ func TestSearchSnippetsAndFields(t *testing.T) {
 	}
 	if strings.Join(r.Terms, ",") != "weekend" {
 		t.Errorf("terms = %v", r.Terms)
+	}
+}
+
+// An answer saved from several places at once (its summary arriving twice,
+// a rename) is indexed each time: none fails on the entry another made.
+func TestSearchIndexedAtOnce(t *testing.T) {
+	s := searchStore(t)
+	x := Session{ID: "a", Title: "Name", Adapter: "claude", Runtime: "local", ProfileID: "chat", Workdir: "x", Model: "sonnet"}
+	if err := s.CreateSession(&x); err != nil {
+		t.Fatal(err)
+	}
+	p := addPage(t, s, "a", 1, "Q", "kumquat")
+	var wg sync.WaitGroup
+	for range 8 {
+		wg.Go(func() {
+			for range 25 {
+				if err := s.SetPageOutline(p.ID, &PageOutline{Sections: []OutlineSection{{Title: "Quokka facts"}}}); err != nil {
+					t.Error(err)
+					return
+				}
+			}
+		})
+	}
+	wg.Wait()
+	for _, q := range []string{"kumquat", "quokka"} {
+		if r, err := s.Search(SearchQuery{Text: q}); err != nil || len(r.Hits) != 1 {
+			t.Errorf("%s: %d hits, %v", q, len(r.Hits), err)
+		}
 	}
 }
 

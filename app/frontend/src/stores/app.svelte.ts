@@ -156,6 +156,18 @@ export class AppStore extends ChatStore {
     else super.onNotice(n)
   }
 
+  // look says whether the user is looking at the window (lib/looking). Only
+  // then is the session shown read; otherwise an answer ending there is
+  // Unread, and notified.
+  async look(on: boolean) {
+    this.looking = on
+    try {
+      await this.backend.focus(on ? this.currentId ?? '' : '')
+    } catch {
+      // A server that can't be reached shows nothing to anyone.
+    }
+  }
+
   override async select(id: string) {
     saveLastSession(id)
     await super.select(id)

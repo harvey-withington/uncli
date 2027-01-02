@@ -17,6 +17,7 @@
   import type { Backend } from '@goodegg/uncli-chat/lib/api'
   import { provideApp } from './lib/context'
   import { listenForDrops } from './lib/drops'
+  import { watchLooking } from './lib/looking'
   import { tintStyle } from '@goodegg/uncli-chat/lib/tint'
   import { t } from '@goodegg/uncli-chat/lib/i18n.svelte'
   import { commands, matches } from './lib/commands'
@@ -36,8 +37,13 @@
   let failed = $state('')
 
   onMount(() => {
+    const offLooking = watchLooking(on => void app.look(on))
     app.init().catch(e => (failed = String(e)))
-    return listenForDrops(app)
+    const offDrops = listenForDrops(app)
+    return () => {
+      offLooking()
+      offDrops()
+    }
   })
   onDestroy(() => app.destroy())
 
@@ -60,17 +66,9 @@
       }
     }
   }
-
-  // A session only counts as read while the window has focus.
-  function onfocus() {
-    if (app.currentId) app.backend.focus(app.currentId)
-  }
-  function onblur() {
-    app.backend.focus('')
-  }
 </script>
 
-<svelte:window {onkeydown} {onfocus} {onblur} />
+<svelte:window {onkeydown} />
 
 {#if failed}
   <main class="center"><p class="fatal" role="alert"><Icon name="triangle-alert" />{failed}</p></main>

@@ -7,6 +7,7 @@ import (
 
 	plugin "github.com/harvey-withington/uncli/app/internal/adapter/manifest"
 	"github.com/harvey-withington/uncli/app/internal/adapter/mcpconfig"
+	"github.com/harvey-withington/uncli/app/internal/adapter/statefile"
 	"github.com/harvey-withington/uncli/app/internal/core"
 )
 
@@ -53,5 +54,5 @@ func (a *Adapter) guestState(servers map[string]json.RawMessage) error {
 	if err != nil {
 		return err
 	}
-	return writeIfChanged(filepath.Join(a.StateDir, "config", mcpConfigFile), b, 0o600)
+	return statefile.Write(filepath.Join(a.StateDir, "config", mcpConfigFile), b, 0o600)
 }
