@@ -19,6 +19,10 @@ friendly UI: sessions, pages, approvals, artifacts.
   in `packages/`, an npm workspace: `@goodegg/uncli-client` and `@goodegg/uncli-chat`,
   the chat's components and elements; decision 0026), built-in YAML in `app/config/defaults/`,
   recorded CLI streams in `app/testdata/streams/`.
+- `android/`: the Android app (Kotlin, decision 0063). Its screens are
+  `app/frontend/src/native`; `npm run build:android` in `app/frontend`
+  builds them into it, then `./gradlew assembleDebug` in `android/`
+  (`assembleRelease` where the release key is set up).
 - `docs/`: `BRIEF.md` (the frozen design handover), `decisions/`
   (architecture decision records, extending the brief),
   `UI-CONVENTIONS.md` (the frontend contract), `PLUGINS.md` (the provider

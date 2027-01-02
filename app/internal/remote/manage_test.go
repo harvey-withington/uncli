@@ -341,6 +341,31 @@ func TestRevokeFromDevice(t *testing.T) {
 	}
 }
 
+// A device that unpairs is answered, then is off the list and shut out;
+// it needs no unlock, and no other device goes with it.
+func TestUnpair(t *testing.T) {
+	r := newRigWith(t, Config{})
+	p := r.phone("Pixel", Device{})
+	child := r.phone("Child", Device{ID: p.id, Name: "Pixel"})
+	if err := p.call(nil, "Unpair"); err != nil {
+		t.Fatal(err)
+	}
+	for end := time.Now().Add(10 * time.Second); ; time.Sleep(50 * time.Millisecond) {
+		if err := p.call(nil, "RemoteStatus"); err != nil && err.Code == http.StatusUnauthorized {
+			break
+		}
+		if time.Now().After(end) {
+			t.Fatal("still paired")
+		}
+	}
+	if err := child.call(nil, "RemoteStatus"); err != nil {
+		t.Errorf("a device it let in = %+v", err)
+	}
+	if l := r.srv.Devices(); len(l) != 1 || l[0].ID != child.id {
+		t.Errorf("devices = %+v", l)
+	}
+}
+
 // Turning Remote access off answers before it cuts the device off.
 func TestTurnOffFromDevice(t *testing.T) {
 	off := make(chan Status, 8)

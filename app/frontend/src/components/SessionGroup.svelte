@@ -22,9 +22,10 @@
     dot?: PeerState['state'] // a server's connection
     status?: string // what the dot means, for its title and screen readers
     empty: Snippet // what shows with no active sessions
+    actions?: Snippet // more buttons at the heading's right end
   }
 
-  let { key, icon, label, sessions, archived, dot, status, empty }: Props = $props()
+  let { key, icon, label, sessions, archived, dot, status, empty, actions }: Props = $props()
   const app = useApp()
   const g = $derived(app.groupState(key))
   // A toggle: its name stays "Show archived sessions", pressed while they
@@ -55,6 +56,7 @@
     >
       <Icon name="archive" size={13} />
     </button>
+    {@render actions?.()}
   </div>
   {#if !g.collapsed}
     {#if sessions.length}

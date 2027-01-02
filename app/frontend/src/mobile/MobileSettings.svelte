@@ -19,10 +19,11 @@
   // (Appearance), its notifications (Application, from the slot, above the
   // PC's) and, first on Remote access, this device and the server it's
   // paired with: its nickname, shown instead of its address everywhere but
-  // here, and Forget this device, which drops its token here; the server
-  // keeps it listed until it's revoked there.
+  // here, and Forget this device, which drops its token here and takes it
+  // off the server's list.
 
   interface Props {
+    title?: string // names the PC, where there are several
     server: string
     nickname: string
     onrename: (nickname: string) => void
@@ -33,7 +34,7 @@
     notifications?: Snippet
   }
 
-  let { server, nickname, onrename, deviceName, version, onforget, onclose, notifications }: Props = $props()
+  let { title = t('mobile.settings'), server, nickname, onrename, deviceName, version, onforget, onclose, notifications }: Props = $props()
 
   const tabs = $derived(tabsFor(app.boot?.platform))
   const fold = new SettingsFold()
@@ -73,12 +74,12 @@
   }
 
   async function forget() {
-    const ok = await shell.confirm({ title: t('mobile.forgetTitle'), message: t('mobile.forgetBody', { server: nickname || server }), confirmLabel: t('mobile.forget'), danger: true })
+    const ok = await shell.confirm({ title: t('mobile.forgetTitle', { server: nickname || server }), message: t('mobile.forgetBody', { server: nickname || server }), confirmLabel: t('mobile.forget'), danger: true })
     if (ok) onforget()
   }
 </script>
 
-<Modal title={t('mobile.settings')} width={480} {onclose}>
+<Modal {title} width={480} {onclose}>
   <div class="tabs" role="tablist" aria-label={t('settings.tabs')} tabindex="-1" {onkeydown}>
     {#each tabs as k (k)}
       <button

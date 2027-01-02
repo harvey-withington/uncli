@@ -83,6 +83,16 @@ func (c *client) RevokeDevice(id string, approved bool) error {
 	return nil
 }
 
+// Unpair takes the device that asks off this PC's list: its user unpaired
+// it there. Giving access up needs no unlock.
+func (c *client) Unpair() {
+	time.AfterFunc(offAfter, func() {
+		if c.server.shutOut(c.device.ID) == nil {
+			c.server.tell(c.device.Name + " unpaired itself.")
+		}
+	})
+}
+
 // offAfter leaves time for the answer to reach the device that asked.
 const offAfter = 500 * time.Millisecond
 

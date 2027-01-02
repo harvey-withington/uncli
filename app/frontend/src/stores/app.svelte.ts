@@ -88,9 +88,15 @@ export class AppStore extends ChatStore {
     return this.sidebarGroups[key] ?? {}
   }
 
+  // The groups as last saved: the Android app has a store per PC, and each
+  // saves the lot.
+  private allGroups() {
+    return { ...this.sidebarGroups, ...loadGroups() }
+  }
+
   // toggleGroup flips (or sets) one of a sidebar group's flags, remembered.
   toggleGroup(key: string, flag: GroupFlag, on?: boolean) {
-    this.sidebarGroups = toggled(this.sidebarGroups, key, flag, on)
+    this.sidebarGroups = toggled(this.allGroups(), key, flag, on)
     saveGroups(this.sidebarGroups)
   }
 
@@ -99,7 +105,7 @@ export class AppStore extends ChatStore {
   toggleArchived(key: string) {
     const g = this.groupState(key)
     const open = g.collapsed || g.hideArchived ? true : !g.archivedOpen
-    this.sidebarGroups = { ...this.sidebarGroups, [key]: { ...g, collapsed: false, hideArchived: false, archivedOpen: open } }
+    this.sidebarGroups = { ...this.allGroups(), [key]: { ...g, collapsed: false, hideArchived: false, archivedOpen: open } }
     saveGroups(this.sidebarGroups)
   }
 

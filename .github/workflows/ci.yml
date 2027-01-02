@@ -61,3 +61,27 @@ jobs:
       # packages shows here rather than at a release.
       - name: Packages
         run: npm --prefix app/frontend run pack:packages
+
+  # The Android app (decision 0063): its pages built in, its tests and lint.
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Pages
+        run: |
+          npm --prefix app/frontend ci
+          npm --prefix app/frontend run build:android
+
+      - name: Build and test
+        working-directory: android
+        run: ./gradlew --no-daemon assembleDebug testDebugUnitTest lintDebug

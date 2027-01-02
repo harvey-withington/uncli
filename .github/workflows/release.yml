@@ -60,6 +60,57 @@ jobs:
           # v1.0.0a, v1.0.0b1, v1.0.0-rc1 ... publish as pre-releases
           prerelease: ${{ contains(github.ref_name, 'a') || contains(github.ref_name, 'b') || contains(github.ref_name, 'rc') || contains(github.ref_name, '-') }}
 
+  # The Android app (decision 0063), at the release's version, signed with
+  # its permanent key: ANDROID_KEYSTORE (the key file, base64) and
+  # ANDROID_KEYSTORE_PASSWORD. Without them it's left out, with a warning.
+  android:
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      SIGNED: ${{ secrets.ANDROID_KEYSTORE != '' }}
+    steps:
+      - if: env.SIGNED != 'true'
+        run: echo "::warning::No ANDROID_KEYSTORE secret, so this release has no Android app"
+
+      - uses: actions/checkout@v7
+        if: env.SIGNED == 'true'
+
+      - uses: actions/setup-node@v4
+        if: env.SIGNED == 'true'
+        with:
+          node-version-file: .nvmrc
+
+      - uses: actions/setup-java@v4
+        if: env.SIGNED == 'true'
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Build
+        if: env.SIGNED == 'true'
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+          PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          export UNCLI_VERSION="${GITHUB_REF_NAME#v}"
+          export UNCLI_ANDROID_SIGNING="$RUNNER_TEMP/signing"
+          mkdir -m 700 "$UNCLI_ANDROID_SIGNING"
+          trap 'rm -rf "$UNCLI_ANDROID_SIGNING"' EXIT
+          printf %s "$KEYSTORE" | base64 -d > "$UNCLI_ANDROID_SIGNING/uncli-android.p12"
+          printf 'storeFile=uncli-android.p12\npassword=%s\n' "$PASSWORD" > "$UNCLI_ANDROID_SIGNING/android.properties"
+          npm --prefix app/frontend ci
+          npm --prefix app/frontend run build:android
+          (cd android && ./gradlew --no-daemon assembleRelease testReleaseUnitTest)
+          cp android/app/build/outputs/apk/release/app-release.apk "uncli-android-$UNCLI_VERSION.apk"
+
+      - name: Add it to the release
+        if: env.SIGNED == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$GITHUB_REF_NAME" uncli-android-*.apk --clobber
+
   # The Go module (app/go.mod) at the release's version too, so a host's
   # `go get github.com/harvey-withington/uncli/app@<tag>` finds it: Go reads
   # a module in a subfolder only from tags prefixed with that folder, so

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="icon_background">#FFFFFF</color>
+    <!-- The pages' surface token, behind the system bars. -->
+    <color name="surface">#FFFFFF</color>
+    <bool name="light">true</bool>
+</resources>

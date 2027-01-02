@@ -84,7 +84,7 @@ var rpcMethods = []string{
 	"PushKey", "PushState", "PushSubscribe", "PushUnsubscribe", "SetPushNotifications", "TestPush",
 	// Who can reach this PC: its devices, pairing and turning it off, each
 	// change with the device's screen lock and said on this PC (decision 0057).
-	"RemoteStatus", "PairedDevices", "StartPairing", "CancelPairing", "AnswerPairing", "RevokeDevice", "TurnOffRemoteAccess",
+	"RemoteStatus", "PairedDevices", "StartPairing", "CancelPairing", "AnswerPairing", "RevokeDevice", "Unpair", "TurnOffRemoteAccess",
 	"UnlockStart", "UnlockFinish",
 	// UNCLI's own updates (decision 0025): the phone can start one, as a
 	// session on the PC could.
@@ -118,7 +118,7 @@ func EmbeddedMethods() []string {
 // hostManages is what a host decides for its own UNCLI: who can reach it,
 // its preferences, and the servers it's paired with.
 var hostManages = map[string]bool{"RemoteStatus": true, "PairedDevices": true, "StartPairing": true, "CancelPairing": true,
-	"AnswerPairing": true, "RevokeDevice": true, "TurnOffRemoteAccess": true, "UnlockStart": true, "UnlockFinish": true,
+	"AnswerPairing": true, "RevokeDevice": true, "Unpair": true, "TurnOffRemoteAccess": true, "UnlockStart": true, "UnlockFinish": true,
 	"SetResumeCutOff": true, "SetSmartBookmark": true, "SetAutoSummary": true, "SetPreferences": true,
 	"SetDecisionKey": true, "TestDecisionModel": true, "TestNotification": true, "RemoteServers": true, "ThisPCName": true}
 

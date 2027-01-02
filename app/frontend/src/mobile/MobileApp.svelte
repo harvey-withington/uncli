@@ -48,6 +48,18 @@
     token = null
   }
 
+  // unpair takes this phone off the PC's list, where that can be reached
+  // now, and forgets the pairing here either way.
+  const UNPAIR_MS = 3_000
+  async function unpair() {
+    try {
+      await Promise.race([backend?.unpair?.(), new Promise(done => setTimeout(done, UNPAIR_MS))])
+    } catch {
+      // Off, or an older UNCLI: it lists this phone until it's revoked there.
+    }
+    forget(false)
+  }
+
   // A change that needs this phone unlocked (decision 0057): the dialog
   // asks, and the call waiting for it goes on, or fails if it's put away.
   let unlocking = $state.raw<{ u: Unlocking; settle: (e?: Error) => void } | null>(null)
@@ -66,7 +78,7 @@
 
 {#if backend && !code}
   {#key backend}
-    <MobileShell {backend} {server} deviceName={loadDeviceName()} onforget={() => forget(false)} />
+    <MobileShell {backend} {server} deviceName={loadDeviceName()} onforget={unpair} />
   {/key}
 {:else}
   <PairScreen {code} {server} {revoked} onpaired={paired} oncode={c => (code = c)} />
